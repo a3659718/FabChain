@@ -52,7 +52,7 @@ packaging house and test house in first person.
 
 | Choose a facility · 選擇廠區 | CMP, implant and furnaces · CMP、植入、爐管 |
 |---|---|
-| ![Facility chooser with five sites, task progress and a module under construction](docs/screenshots/fab-chooser.png) | ![CMP tools, an ion implanter wheel and furnaces along the aisle](docs/screenshots/fab3d-cmp.png) |
+| ![Facility chooser with seven sites, task progress and a module under construction](docs/screenshots/fab-chooser.png) | ![CMP tools, an ion implanter wheel and furnaces along the aisle](docs/screenshots/fab3d-cmp.png) |
 
 | Overloaded litho bay, EUV being installed · 超載黃光區與安裝中的 EUV | Cowork: clear a tool alarm · 合作任務：排除警報 |
 |---|---|
@@ -65,6 +65,24 @@ packaging house and test house in first person.
 | Packaging: rotating CoWoS model · 封裝廠：CoWoS 模型 | Test house: final test cells · 測試廠：成品測試 |
 |---|---|
 | ![A rotating CoWoS model with a GPU die and HBM stacks](docs/screenshots/pkg3d-cowos.png) | ![ATE testers and handlers sorting chips into pass and fail bins](docs/screenshots/test3d-ft.png) |
+
+### Photomask shop and HBM memory fab · 光罩廠與 HBM 記憶體廠
+
+| Mask shop: e-beam writers · 光罩廠：電子束寫入 | Mask inspection mini-game · 光罩檢測小遊戲 |
+|---|---|
+| ![E-beam writers with electron columns over mask plates](docs/screenshots/mask3d-write.png) | ![Die-to-die comparison: tap where the test die differs](docs/screenshots/mini-mask.png) |
+
+| HBM fab: TC stackers · HBM 廠：堆疊機 | Inside an HBM stacker · HBM 堆疊機內部 |
+|---|---|
+| ![Thermo-compression stackers building 8-high HBM stacks](docs/screenshots/hbm3d-stack.png) | ![Bond head stacking DRAM dies with glowing copper TSVs](docs/screenshots/inside-stack.png) |
+
+| Inside an e-beam writer · 電子束寫入機內部 | Inside a wafer grinder · 晶圓研磨機內部 |
+|---|---|
+| ![Electron column writing a pattern into resist on a mask blank](docs/screenshots/inside-ebeam.png) | ![Diamond wheel thinning a wafer with coolant](docs/screenshots/inside-thin.png) |
+
+| Phone: HBM stacking · 手機：HBM 堆疊 | Phone: pellicle particles · 手機：護膜微粒 | Phone: TSV test · 手機：TSV 測試 |
+|---|---|---|
+| <img src="docs/screenshots/phone-mini-stack-zh.png" width="240" alt="Stack 8 sliding dies with good alignment"> | <img src="docs/screenshots/phone-mini-pellicle-zh.png" width="240" alt="Tap particles off the mask before mounting the pellicle"> | <img src="docs/screenshots/phone-mini-tsv-zh.png" width="240" alt="Flag HBM stacks out of TSV spec"> |
 
 ### Follow a wafer and look inside · 跟著晶圓走與看機台內部
 
@@ -119,9 +137,9 @@ packaging house and test house in first person.
 - **Learning center:** facility quizzes with explanations, a downloadable "Semiconductor Fundamentals" certificate, a
   career guide that maps game tasks to real jobs with interview questions, and SPC chart practice with the Western
   Electric rules at three levels. [More ↓](#learning-center)
-- **3D facility walk:** walk your Taiwan fab, Korea/Arizona modules, CoWoS packaging house and test house in first
-  person; cowork with operators for a bonus; watch the floor react to your plan; follow a wafer through the process;
-  open 12 tools into animated cutaways. [More ↓](#the-3d-facility-walk)
+- **3D facility walk:** walk seven facilities in first person (photomask shop, Taiwan fab, Korea/Arizona modules, HBM
+  memory fab, CoWoS packaging house, test house); cowork with operators for a bonus; watch the floor react to your plan;
+  follow a wafer through the process; open 16 tools into animated cutaways. [More ↓](#the-3d-facility-walk)
 - **Detailed illustrations:** EUV and DUV scanners, the CoWoS package cross-section, ATE testers, fab modules,
   300 mm wafers with a CP bin map, photoresist and the spin coater, and the HBM stack.
 - **Animations, achievements, a daily challenge, history charts and a post-game analysis.**
@@ -188,8 +206,10 @@ Open it from the **Fab card** or the **Fab node** on the map, then choose a faci
 ### Facilities
 | Facility | What you see |
 |---|---|
+| **Photomask shop** | OPC compute racks and a layout screen → mask blank cabinet → e-beam writers (electron column rastering over a moving plate) and mask etch → inspection tools (scanning gantry, a defect that blinks) and FIB repair → pellicle mounter and EUV mask-pod stocker. |
 | **Taiwan GigaFab** (5 zones) | Metrology and stocker → etch/deposition cluster tools (robot arms behind glass lids, an OHT hoist lowering a FOUP) → CMP (spinning platens) and wet bench (dipping carriers) → vertical furnaces (rising boats) and ion implanter (pulsing beam) → yellow-lit litho bay whose EUV and DUV count matches what you bought. OHT vehicles circle on the ceiling rail. |
 | **Korea / Arizona fab modules** | The same process flow with a smaller litho bay. Locked until you build advanced-node capacity there; the chooser shows when a module under construction will be ready. |
+| **HBM memory fab** (Korea partner) | DRAM front end (etch tools, EUV) → TSV deep etch and copper fill → wafer grinder (spinning wheel, coolant) and thermo-compression stackers building 8-high stacks → MR-MUF reflow conveyor → HBM test and the shipping dock to CoWoS. |
 | **Advanced packaging house** | HBM dry cabinets → dicing saws and laser grooving → chip-on-wafer bonders → reflow conveyor and underfill → molding press, plus a rotating CoWoS model. |
 | **Test house (OSAT)** | Stepping wafer probers → ATE + handlers sorting pass/fail → burn-in ovens, SLT racks and tape & reel. |
 
@@ -210,6 +230,10 @@ Each task works once per quarter; the bonus applies to this quarter's results an
 | Test house | Priya, test engineer | Sort chips PASS/FAIL against the datasheet | tester hours +4% |
 | Test house | Tom, probe technician | Probe-card change in the right order | tester hours +4% |
 | Korea / Arizona | Minji / Jake | Read an SPC control chart to qualify a tool (basic, standard or advanced rules) | that site's yield +2.5 pts |
+| Mask shop | Nadia, mask inspection engineer | Die-to-die comparison: tap every cell where the test die differs | GPU fab yield +1 pt |
+| Mask shop | Hiro, pellicle technician | Tap every particle off the mask, then mount the pellicle | masks last 10% longer (less coverage used per wafer) |
+| HBM fab | Seojun, stacking engineer | Drop 8 sliding DRAM dies onto the stack, each within 16 px | +5% HBM kits |
+| HBM fab | Yuna, TSV test engineer | Flag stacks over 45 mΩ TSV resistance or 8 °C thermal rise | HBM kits 5% cheaper |
 
 Arjun, the shift lead in Taiwan, briefs you on this quarter's bottleneck and crisis.
 
@@ -229,6 +253,8 @@ Next; **Stop tour** in the top bar ends it).
 - **Fab:** stocker → wet clean → furnace → EUV → etch → implant → CMP → metrology (one loop of the ~80 a 3 nm wafer makes).
 - **Packaging:** receiving → dicing → bonding → reflow → underfill → molding → CoWoS module.
 - **Test house:** probe → final test → burn-in → system-level test.
+- **Photomask shop:** OPC → blank → e-beam writing → mask etch → inspection → repair → pellicle.
+- **HBM memory fab:** DRAM → TSV → thinning → stacking → MR-MUF → HBM test → shipping to CoWoS.
 
 ### Look inside 🔍
 On kiosk cards and tour stops: an animated cutaway with numbered labels that follow the parts. Drag to rotate; zoom with
@@ -248,6 +274,10 @@ a two-finger pinch, the scroll wheel or − / +.
 | Reflow | solder bumps melting as the heat zone passes |
 | Wafer prober | probe card needles, bin map filling in green and red |
 | Final test | handler plunger, pogo-pin socket, load board, PASS/FAIL |
+| E-beam mask writer | electron column, beam, mask blank with resist, the pattern lighting up shape by shape |
+| Mask inspection | twin optics scanning reference and test dies, a flagged defect |
+| HBM stacker | bond head stacking eight DRAM dies, copper TSVs lining up, base logic die |
+| Wafer grinder | diamond wheel thinning a spinning wafer, coolant |
 
 ### Controls
 | | Desktop | Phone / tablet |
@@ -469,6 +499,8 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
 - `tests/i18n.test.js`: English and Chinese have the same keys and placeholders.
 - `tests/learn.test.js`: SPC rule detection, every generated chart breaks exactly one rule, quiz and career content
   complete in both languages.
+- `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
+  task's bonus exists in the engine within its cap.
 
 GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 
@@ -485,7 +517,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/tour.js             spotlight guided tour and the coach's "Show me"
 ├── js/fab3d.js            3D facility walk (three.js, loaded on demand): facilities, operators and cowork tasks,
 │                          kiosks, live floor state, follow-a-wafer tour, phone controls
-├── js/fab3d-inside.js     animated "look inside" cutaways of 12 tools with labelled parts
+├── js/fab3d-inside.js     animated "look inside" cutaways of 16 tools with labelled parts
 ├── js/learn.js            learning center: quizzes, certificate, career guide, SPC practice (Western Electric rules)
 ├── js/art.js              detailed SVG illustrations of machines and materials
 ├── js/icons.js            small line icons for the map and labels
@@ -495,6 +527,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/i18n-guide.js       text for the example plan, field help and extra glossary terms
 ├── js/i18n-tour.js        text for the guided tour, coach tips and the fab guide
 ├── js/i18n-fab.js         text for facilities, zones, kiosks, cowork tasks, the tour and the cutaways
+├── js/i18n-fab2.js        text for the photomask shop and the HBM memory fab
 ├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
@@ -544,7 +577,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **貼近真實產業的取捨**：7／5／3 nm 製程、以缺陷密度 D0 計算的良率與學習曲線、Chiplet、HBM3／HBM3E、CoWoS-S／R／L 與 SoIC 封裝路線、海外備援廠、長約與現貨、競爭對手、需求預測、貸款。
 - **邊玩邊學**：導覽教學、名詞小方框、範例計畫、每個欄位的「?」、危機與節點的產業背景、名詞解釋。
 - **學習中心**：廠區小測驗（附解說）、可下載的「半導體入門結業證明」、把遊戲任務對應到真實職缺的職務圖鑑（含面試題），以及三種難度的 SPC 管制圖練習（Western Electric 規則）。
-- **3D 廠區**：走進晶圓廠、封裝廠、測試廠，和作業員合作拿加成，工廠會反映你的經營狀況，還能「跟著晶圓走」和「看機台內部」。
+- **3D 廠區**：用第一人稱走進 7 個廠區（光罩廠、台灣晶圓廠、韓國／亞利桑那模組、HBM 記憶體廠、先進封裝廠、測試廠），和作業員合作拿加成，工廠會反映你的經營狀況，還能「跟著晶圓走」和「看機台內部」（16 台）。
 - **精細插圖、季末動畫、成就、每日挑戰、歷史圖表、賽後分析**。
 - **中英文介面**、**電腦／平板／手機三種版面**、可**安裝到手機主畫面離線玩**、**自動存檔**。
 - **不需要編譯**：純 HTML／CSS／JavaScript、沒有追蹤程式；唯一的外部函式庫是 three.js，只在進入 3D 廠區時才從 cdnjs 載入。
@@ -613,8 +646,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
 | 廠區 | 內容 |
 |---|---|
+| **光罩廠** | OPC 運算機櫃與佈局螢幕 → 光罩基板櫃 → 電子束寫入機（電子柱在移動的板子上掃描）與光罩蝕刻 → 檢測機（掃描龍門、缺陷會閃爍）與聚焦離子束修補 → 護膜貼合機與 EUV 光罩盒倉儲。 |
 | **台灣超大晶圓廠**（5 區） | 入口量測與倉儲 → 蝕刻／薄膜叢集機台（玻璃上蓋下的機械手臂在轉、天車把 FOUP 垂降到機台）→ CMP（研磨盤旋轉）與濕式清洗（晶舟依序浸入化學槽）→ 垂直爐管（晶舟升降）與離子植入（離子束閃爍）→ 黃光區。EUV、DUV 台數跟你買的一樣，空位標示「預留機位」。天花板上的天車一直載著 FOUP 跑。 |
 | **韓國／亞利桑那晶圓模組** | 相同的製程流程、較小的黃光區。要先在當地建置先進製程產能才會開放；興建中會顯示第幾季完工。 |
+| **HBM 記憶體廠**（韓國合作廠） | DRAM 前段（蝕刻機、EUV）→ TSV 深蝕刻與銅填充 → 晶圓研磨機（砂輪旋轉、冷卻水）與熱壓堆疊機（一層層疊出 8 層）→ MR-MUF 迴焊輸送帶 → HBM 測試與送往 CoWoS 的出貨區。 |
 | **先進封裝廠** | HBM 防潮櫃 → 切割機與雷射開槽 → CoW 晶片接合機 → 迴焊爐輸送帶與底部填膠 → 封膠壓機，以及旋轉的 CoWoS 模型。 |
 | **測試廠（OSAT）** | 晶圓針測機 → ATE 與分類機（分到良品／不良品區）→ 預燒爐、系統級測試機架、捲帶包裝機。 |
 
@@ -633,6 +668,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 測試廠 | 測試工程師 普莉雅 | 照規格（Fmax ≥ 2.00 GHz、漏電 ≤ 30 mA）分 PASS／FAIL | 測試工時 +4% |
 | 測試廠 | 針測技術員 阿湯 | 依正確順序更換探針卡 | 測試工時 +4% |
 | 韓國／亞利桑那 | 敏智／Jake | 判讀 SPC 管制圖、驗證新機台（可選入門／標準／進階） | 該廠良率 +2.5 點 |
+| 光罩廠 | 光罩檢測工程師 娜迪亞 | 比對參考晶粒與測試晶粒，點出所有不一樣的格子 | GPU 晶圓良率 +1 點 |
+| 光罩廠 | 護膜技術員 阿浩 | 把落在光罩上的微粒全部點掉，再裝上護膜 | 光罩壽命多 10%（每片晶圓用掉較少覆蓋量） |
+| HBM 記憶體廠 | 堆疊工程師 書俊 | 晶粒左右滑動，對準時按「堆疊」，8 層都要在 16 px 內 | HBM 多 5% |
+| HBM 記憶體廠 | TSV 測試工程師 有娜 | 標出 TSV 電阻超過 45 mΩ 或溫升超過 8 °C 的堆疊 | HBM 便宜 5% |
 
 台灣廠的值班主管阿俊會簡報本季的瓶頸和危機。
 
@@ -646,8 +685,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **晶圓廠**：倉儲 → 濕式清洗 → 爐管 → EUV → 蝕刻 → 離子植入 → CMP → 量測（這只是一輪，3nm 晶圓要重複約 80 次）。
 - **先進封裝廠**：進料 → 切割 → CoW 接合 → 迴焊 → 底部填膠 → 封膠 → CoWoS 模組。
 - **測試廠**：晶圓針測 → 成品測試 → 預燒 → 系統級測試。
+- **光罩廠**：OPC → 光罩基板 → 電子束寫入 → 光罩蝕刻 → 檢測 → 修補 → 護膜。
+- **HBM 記憶體廠**：DRAM → TSV → 薄化 → 堆疊 → MR-MUF → HBM 測試 → 出貨到 CoWoS。
 
-**看機台內部 🔍**：資訊站說明卡和導覽每一站都有。打開機台剖面動畫，零件有編號標籤，拖曳旋轉時標籤跟著零件移動；兩指捏合、滾輪或 − ／ ＋ 可縮放。共 12 台：
+**看機台內部 🔍**：資訊站說明卡和導覽每一站都有。打開機台剖面動畫，零件有編號標籤，拖曳旋轉時標籤跟著零件移動；兩指捏合、滾輪或 − ／ ＋ 可縮放。共 16 台：
 
 | 機台 | 動畫內容 |
 |---|---|
@@ -663,6 +704,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 迴焊 | 加熱區經過時錫球熔化 |
 | 晶圓針測 | 探針卡、bin map 逐顆變綠或變紅 |
 | 成品測試 | 分類機壓頭、pogo 針測試座、測試板、PASS／FAIL |
+| 電子束光罩寫入機 | 電子柱、電子束、塗了光阻的光罩基板，圖形一個個亮起來 |
+| 光罩檢測機 | 雙光學系統掃描參考與測試晶粒，標出缺陷 |
+| HBM 堆疊機 | 接合頭疊上 8 層 DRAM、銅 TSV 對齊、底層邏輯晶粒 |
+| 晶圓研磨機 | 鑽石砂輪把旋轉中的晶圓磨薄、冷卻水 |
 
 **操作方式**
 
@@ -749,10 +794,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/terms.js` | 名詞虛線底線與小方框說明 |
 | `js/tour.js` | 導覽教學與教練的「指給我看」 |
 | `js/fab3d.js` | 3D 廠區：廠區、作業員與合作任務、資訊站、反映經營狀況、跟著晶圓走、手機操作（進入時才從 cdnjs 載入 three.js） |
-| `js/fab3d-inside.js` | 看機台內部：12 台機台的剖面動畫與零件標籤 |
+| `js/fab3d-inside.js` | 看機台內部：16 台機台的剖面動畫與零件標籤 |
 | `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
-| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-learn` 學習中心 |
+| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |

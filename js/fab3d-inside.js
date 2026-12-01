@@ -477,6 +477,169 @@
     }
   };
 
+  /* ---------- mask shop and HBM fab ---------- */
+  Object.assign(BUILDERS, {
+    /* E-beam writer: the electron column draws the pattern line by line into resist on the mask blank */
+    ebeam(THREE, K, s) {
+      const { M, glow, glass, box, cyl, V, rod, metal } = K;
+      s.add(cyl(0.45, 0.25, M(0x475569), 0, 3.3, 0));
+      for (let i = 0; i < 4; i++) s.add(cyl(0.34 - i * 0.04, 0.35, i % 2 ? metal : M(0x64748b), 0, 2.95 - i * 0.38, 0));
+      s.add(cyl(0.9, 1.9, glass(0xbfe3ff, 0.1), 0, 1.6, 0));
+      const plate = new THREE.Group();
+      plate.add(box(1.6, 0.08, 1.6, M(0xd9f1ff, { transparent: true, opacity: 0.6 }), 0, 0, 0));
+      plate.add(box(1.5, 0.01, 1.5, M(0x1f2937, { metalness: 0.8, roughness: 0.25 }), 0, 0.045, 0));
+      const resist = box(1.5, 0.01, 1.5, M(0xf472b6, { transparent: true, opacity: 0.35 }), 0, 0.055, 0);
+      plate.add(resist);
+      const written = [];
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+        const w = box(0.16, 0.012, 0.07, glow(0x22d3ee, 0.9), -0.6 + c * 0.24, 0.065, -0.6 + r * 0.24);
+        w.visible = false;
+        plate.add(w);
+        written.push(w);
+      }
+      plate.position.y = 0.7;
+      s.add(plate);
+      s.add(box(2.0, 0.3, 2.0, M(0x334155), 0, 0.5, 0));
+      const beam = rod(V(0, 1.85, 0), V(0, 0.78, 0), 0.012, glow(0x60a5fa, 0.9));
+      s.add(beam);
+      const spot = cyl(0.05, 0.01, glow(0x93c5fd), 0, 0.77, 0);
+      s.add(spot);
+      return {
+        update(dt, time) {
+          const k = (time * 0.18) % 1;
+          const idx = Math.floor(k * written.length);
+          written.forEach((w, i) => { w.visible = i < idx; });
+          const cur = written[Math.min(idx, written.length - 1)];
+          plate.position.x = -cur.position.x + Math.sin(time * 18) * 0.05;
+          plate.position.z = -cur.position.z;
+          beam.material.opacity = 0.5 + Math.abs(Math.sin(time * 30)) * 0.4;
+        },
+        labels: [{ key: 'column', pos: V(0.4, 3.0, 0) }, { key: 'beam', pos: V(0.15, 1.3, 0) }, { key: 'mask', pos: V(-0.9, 0.78, 0.6) }, { key: 'stage', pos: V(1.0, 0.5, 0.8) }],
+        target: V(0, 1.5, 0), radius: 5.4
+      };
+    },
+
+    /* Mask inspection: light scans two identical dies and flags where they differ */
+    inspect(THREE, K, s) {
+      const { M, glow, box, cyl, V, metal } = K;
+      s.add(box(3.0, 0.08, 1.7, M(0xd9f1ff, { transparent: true, opacity: 0.55 }), 0, 0.5, 0));
+      const pat = M(0x1f2937, { metalness: 0.8, roughness: 0.25 });
+      const defects = [];
+      [-0.75, 0.75].forEach((cx, die) => {
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+          if ((r * 3 + c * 5) % 4 === 0) continue;
+          s.add(box(0.18, 0.012, 0.1, pat, cx - 0.5 + c * 0.25, 0.55, -0.5 + r * 0.25));
+        }
+        if (die === 1) {
+          const d = box(0.09, 0.02, 0.09, glow(0xef4444, 0.95), cx - 0.25, 0.56, 0.25);
+          d.visible = false;
+          s.add(d);
+          defects.push(d);
+        }
+      });
+      const gantry = new THREE.Group();
+      gantry.add(box(0.08, 1.0, 0.08, metal, -1.6, 0.5, 0));
+      gantry.add(box(0.08, 1.0, 0.08, metal, 1.6, 0.5, 0));
+      gantry.add(box(3.3, 0.14, 0.2, M(0x64748b), 0, 1.05, 0));
+      const lensL = cyl(0.12, 0.45, M(0x0f172a), -0.75, 0.75, 0);
+      const lensR = cyl(0.12, 0.45, M(0x0f172a), 0.75, 0.75, 0);
+      gantry.add(lensL);
+      gantry.add(lensR);
+      const light = box(3.0, 0.01, 0.08, glow(0x22d3ee, 0.6), 0, 0.03, 0);
+      gantry.add(light);
+      gantry.position.y = 0.52;
+      s.add(gantry);
+      const alarm = box(0.4, 0.25, 0.05, glow(0xef4444), 1.6, 1.9, -0.6);
+      s.add(alarm);
+      return {
+        update(dt, time) {
+          const z = Math.sin(time * 0.6) * 0.62;
+          gantry.position.z = z;
+          const hit = Math.abs(z - 0.25) < 0.1;
+          defects.forEach((d) => { if (hit) d.visible = true; });
+          if (Math.sin(time * 0.6) < -0.95) defects.forEach((d) => { d.visible = false; });
+          alarm.visible = defects.some((d) => d.visible) && Math.sin(time * 8) > 0;
+        },
+        labels: [{ key: 'optics', pos: V(-0.75, 1.9, 0) }, { key: 'ref', pos: V(-1.25, 0.6, 0.8) }, { key: 'test', pos: V(1.25, 0.6, 0.8) }, { key: 'defect', pos: V(0.5, 0.75, 0.35) }],
+        target: V(0, 0.8, 0), radius: 4.4
+      };
+    },
+
+    /* HBM stacking: DRAM dies with TSVs are bonded one by one on the base die */
+    stack(THREE, K, s) {
+      const { M, glow, box, cyl, V, metal } = K;
+      s.add(box(1.8, 0.12, 1.8, M(0x475569), 0, 0.3, 0));
+      const base = box(1.2, 0.1, 1.3, M(0x166534), 0, 0.42, 0);
+      s.add(base);
+      const dieMat = [M(0x2647a6), M(0x3b5fd0)];
+      const dies = [];
+      const tsvMat = glow(0xfbbf24, 0.9);
+      for (let k = 0; k < 8; k++) {
+        const g = new THREE.Group();
+        g.add(box(1.1, 0.08, 1.2, dieMat[k % 2], 0, 0, 0));
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) g.add(cyl(0.025, 0.1, tsvMat, -0.36 + i * 0.24, 0, -0.3 + j * 0.3, 8));
+        g.position.y = 0.52 + k * 0.1;
+        g.visible = false;
+        s.add(g);
+        dies.push(g);
+      }
+      const head = new THREE.Group();
+      head.add(box(1.3, 0.35, 1.4, M(0xf97316), 0, 0.2, 0));
+      head.add(box(0.15, 1.2, 0.15, metal, 0, 0.95, 0));
+      const carried = box(1.1, 0.08, 1.2, dieMat[0], 0, -0.02, 0);
+      head.add(carried);
+      const heat = box(1.1, 0.02, 1.2, glow(0xff7a1a, 0.7), 0, -0.07, 0);
+      head.add(heat);
+      s.add(head);
+      return {
+        update(dt, time) {
+          const tt = time * 0.45;
+          const n = Math.floor(tt) % 10;
+          const c = tt % 1;
+          dies.forEach((d, i) => { d.visible = i < n || (i === n && c > 0.55); });
+          const top = 0.52 + Math.min(n, 8) * 0.1;
+          head.position.y = n >= 8 ? 2.4 : c < 0.55 ? 2.4 - (c / 0.55) * (2.4 - top - 0.04) : top + 0.04 + ((c - 0.55) / 0.45) * (2.4 - top);
+          carried.visible = n < 8 && c < 0.55;
+          heat.visible = n < 8 && c > 0.4 && c < 0.6;
+        },
+        labels: [{ key: 'head', pos: V(0.8, 2.6, 0) }, { key: 'dram', pos: V(-0.8, 0.9, 0.6) }, { key: 'tsv', pos: V(0.4, 0.8, 0.7) }, { key: 'base', pos: V(0.8, 0.45, 0.7) }],
+        target: V(0, 1.1, 0), radius: 4.4
+      };
+    },
+
+    /* Wafer thinning: a diamond grinding wheel takes the wafer down to tens of microns */
+    thin(THREE, K, s) {
+      const { M, box, cyl, ball, V, metal, wafer } = K;
+      const chuck = cyl(1.3, 0.2, M(0x475569), 0, 0.4, 0);
+      s.add(chuck);
+      const w = cyl(1.15, 0.12, wafer, 0, 0.56, 0);
+      s.add(w);
+      const wheel = new THREE.Group();
+      wheel.add(cyl(0.7, 0.18, metal, 0, 0, 0));
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; wheel.add(box(0.14, 0.08, 0.08, M(0x334155), Math.cos(a) * 0.62, -0.12, Math.sin(a) * 0.62)); }
+      wheel.add(cyl(0.12, 1.2, metal, 0, 0.7, 0));
+      wheel.position.set(0.5, 0.9, 0);
+      s.add(wheel);
+      const drops = [];
+      for (let i = 0; i < 18; i++) { const d = ball(0.03, M(0x93c5fd, { transparent: true, opacity: 0.7 })); d.userData = { a: Math.random() * 6.28, o: Math.random() }; s.add(d); drops.push(d); }
+      const gauge = box(0.5, 0.3, 0.05, M(0x0f172a), -1.3, 1.4, -0.4);
+      s.add(gauge);
+      return {
+        update(dt, time) {
+          chuck.rotation.y += dt * 2;
+          wheel.rotation.y -= dt * 12;
+          const k = (time * 0.08) % 1;
+          w.scale.y = 1 - k * 0.8;
+          w.position.y = 0.5 + 0.06 * w.scale.y;
+          wheel.position.y = w.position.y + 0.06 * w.scale.y + 0.21;
+          drops.forEach((d) => { const q = (time * 1.2 + d.userData.o) % 1; d.position.set(0.5 + Math.cos(d.userData.a) * q * 1.2, wheel.position.y - 0.15 + Math.sin(q * Math.PI) * 0.3, Math.sin(d.userData.a) * q * 1.2); });
+        },
+        labels: [{ key: 'wheel', pos: V(0.5, 1.9, 0) }, { key: 'wafer', pos: V(-0.9, 0.7, 0.6) }, { key: 'coolant', pos: V(1.3, 1.0, 0.8) }, { key: 'chuck', pos: V(-1.2, 0.35, -0.7) }],
+        target: V(0, 0.8, 0), radius: 4.4
+      };
+    }
+  });
+
   function build(THREE, id) {
     const K = kit(THREE);
     const scene = new THREE.Scene();

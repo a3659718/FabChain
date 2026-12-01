@@ -34,22 +34,28 @@
 
   // cowork tasks offered in each facility (each works once per quarter)
   const TASKS_BY_FAC = {
-    fabTW: ['align', 'alarm', 'foup', 'binmap'], fabKR: ['qualKR'], fabUS: ['qualUS'], pkg: ['bond', 'hbm'], test: ['sort', 'probe']
+    fabTW: ['align', 'alarm', 'foup', 'binmap'], fabKR: ['qualKR'], fabUS: ['qualUS'], pkg: ['bond', 'hbm'], test: ['sort', 'probe'],
+    mask: ['maskDefect', 'pellicle'], hbm: ['tsvStack', 'tsvCheck']
   };
   const TASKS = Object.keys(TASKS_BY_FAC).reduce((a, k) => a.concat(TASKS_BY_FAC[k]), []);
   const BONUS = {
     align: ['yield', 0.02], alarm: ['capacity', 0.04], foup: ['cowos', 0.05], binmap: ['yield', 0.015],
     bond: ['pkgYield', 0.02], hbm: ['hbm', 0.04], sort: ['test', 0.04], probe: ['test', 0.04],
-    qualKR: ['yieldKR', 0.025], qualUS: ['yieldUS', 0.025]
+    qualKR: ['yieldKR', 0.025], qualUS: ['yieldUS', 0.025],
+    maskDefect: ['maskYield', 0.01], pellicle: ['maskLife', 0.1], tsvStack: ['hbmFab', 0.05], tsvCheck: ['hbmPrice', 0.05]
   };
-  const PCT1 = ['yield', 'pkgYield', 'yieldKR', 'yieldUS']; // shown as points with one decimal
+  const PCT1 = ['yield', 'pkgYield', 'yieldKR', 'yieldUS', 'maskYield']; // shown as points with one decimal
   // follow-a-wafer: the order a lot visits the tools (front end is re-entrant: it loops back up the aisle)
   const FLOW = {
     fab: ['amhs', 'wet', 'furnace', 'euv', 'etch', 'implant', 'cmp', 'metro'],
     pkg: ['receive', 'dicing', 'bonding', 'reflow', 'underfill', 'molding', 'cowos'],
-    test: ['probe', 'ft', 'burnin', 'slt']
+    test: ['probe', 'ft', 'burnin', 'slt'],
+    mask: ['opc', 'blank', 'ebeam', 'maskEtch', 'inspect', 'repair', 'pellicle'],
+    hbm: ['dram', 'tsv', 'thin', 'stack', 'mrmuf', 'hbmTest', 'hbmShip']
   };
-  const FACILITIES = ['fabTW', 'fabKR', 'fabUS', 'pkg', 'test'];
+  const FACILITIES = ['mask', 'fabTW', 'fabKR', 'fabUS', 'hbm', 'pkg', 'test'];
+  // quiz module for each facility in the learning center
+  const QUIZ_OF = { fabTW: 'fab', fabKR: 'fab', fabUS: 'fab', mask: 'fab', pkg: 'pkg', hbm: 'pkg', test: 'test' };
   // touch controls for phones/tablets and any narrow window
   const touchUi = () => ('ontouchstart' in root) || navigator.maxTouchPoints > 0 || (root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || root.innerWidth < 900;
 
@@ -182,7 +188,7 @@
     const isTW = fac === 'fabTW';
     const util = ctx.util || {};
     const events = ctx.events || [];
-    const inTaiwan = fac === 'fabTW' || fac === 'pkg' || fac === 'test';
+    const inTaiwan = fac === 'fabTW' || fac === 'pkg' || fac === 'test' || fac === 'mask';
     ui.loading.classList.add('hidden');
     ui.cross.classList.remove('hidden');
     ui.help.classList.remove('hidden');
@@ -278,7 +284,9 @@
     const ROOMS = {
       fab: { x0: -13.5, x1: 13.5, z0: -44, z1: 6, h: 4.3, yellowBelow: -28.5 },
       pkg: { x0: -12, x1: 12, z0: -30, z1: 6, h: 4.3, yellowBelow: -999 },
-      test: { x0: -12, x1: 12, z0: -26, z1: 6, h: 4.3, yellowBelow: -999 }
+      test: { x0: -12, x1: 12, z0: -26, z1: 6, h: 4.3, yellowBelow: -999 },
+      mask: { x0: -12, x1: 12, z0: -24, z1: 6, h: 4.3, yellowBelow: -999 },
+      hbm: { x0: -12, x1: 12, z0: -30, z1: 6, h: 4.3, yellowBelow: -999 }
     };
     const ROOM = ROOMS[isFab ? 'fab' : fac];
     const floorTex = canvasTex(THREE, 256, 256, (g, w, h) => {
@@ -430,11 +438,13 @@
       tool.g.userData.idle = true;
       if (tool.g.userData.sl) tool.g.userData.sl.setState(how || 'idle');
     }
-    const UTIL_KEY = { fabTW: 'fab', fabKR: 'fabKR', fabUS: 'fabUS', pkg: 'cowos', test: 'test' };
+    const UTIL_KEY = { fabTW: 'fab', fabKR: 'fabKR', fabUS: 'fabUS', pkg: 'cowos', test: 'test', mask: 'mask', hbm: 'hbm' };
     const LOAD_KINDS = {
       fab: { work: ['euv', 'duv', 'etch', 'cmp', 'furnace', 'implant', 'wet'], queue: ['euv', 'duv', 'etch'], item: 'foup' },
       pkg: { work: ['bond', 'saw', 'reflow', 'uf', 'mold', 'laser'], queue: ['bond', 'saw'], item: 'tray' },
-      test: { work: ['probe', 'ft', 'burnin'], queue: ['ft', 'probe'], item: 'tray' }
+      test: { work: ['probe', 'ft', 'burnin'], queue: ['ft', 'probe'], item: 'tray' },
+      mask: { work: ['ebeam', 'maskEtch', 'inspect', 'repair'], queue: ['ebeam', 'inspect'], item: 'tray' },
+      hbm: { work: ['dram', 'tsv', 'thin', 'stackBond', 'mrmuf'], queue: ['stackBond', 'thin'], item: 'tray' }
     };
     function loadLevel(u) {
       if (u == null || !isFinite(u)) return 'na';
@@ -490,7 +500,8 @@
       lines.push({ text: t('st.util', { v: pct }) + ' · ' + t('st.' + level), color: col });
       const evNames = (ctx.eventNames || []).filter(Boolean);
       lines.push({ text: evNames.length ? t('st.events', { list: evNames.join(', ') }) : t('st.noEvents'), color: evNames.length ? '#f87171' : '#94a3b8' });
-      if (fac === 'pkg') lines.push({ text: ctx.hbmShort ? t('st.hbmShort') : t('st.hbmOk', { v: Math.round(Math.min(1, ctx.hbmFill == null ? 1 : ctx.hbmFill) * 100) }), color: ctx.hbmShort ? '#f87171' : '#a5f3fc' });
+      if (fac === 'mask') lines.push({ text: t('st.maskCov', { v: ctx.maskCov == null ? '—' : Math.round(ctx.maskCov).toLocaleString() }), color: uNow > 1 ? '#f87171' : '#a5f3fc' });
+      if (fac === 'pkg' || fac === 'hbm') lines.push({ text: ctx.hbmShort ? t('st.hbmShort') : t('st.hbmOk', { v: Math.round(Math.min(1, ctx.hbmFill == null ? 1 : ctx.hbmFill) * 100) }), color: ctx.hbmShort ? '#f87171' : '#a5f3fc' });
       const inst = (ctx.installs || []).filter((i) => (isFab && fac === 'fabTW' && (i.type === 'euv' || i.type === 'duv')) || (fac === 'pkg' && i.type === 'cowos') || (fac === 'test' && i.type === 'tester'));
       lines.push({ text: inst.length ? t('st.installs', { list: inst.map((i) => i.qty + '× ' + t('st.eq.' + i.type) + ' (Q' + i.ready + ')').join(', ') }) : t('st.noInstalls'), color: '#e2e8f0' });
       return lines;
@@ -1166,8 +1177,266 @@
       }
     }
 
+
+    /* ================= facility: photomask shop ================= */
+    function buildMask() {
+      const quartz = M(0xd9f1ff, { transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1 });
+      const chrome = M(0x1f2937, { metalness: 0.8, roughness: 0.25 });
+      const ledG = M(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 1.2 });
+      const ledOff = M(0x14532d);
+      // data prep: OPC compute racks and a layout screen
+      const racks = new THREE.Group();
+      const leds = [];
+      for (let i = 0; i < 3; i++) {
+        racks.add(box(0.75, 2.2, 0.9, MAT.dark, -0.85 + i * 0.85, 1.1, 0));
+        for (let k = 0; k < 8; k++) { const l = box(0.06, 0.05, 0.02, ledG, -0.85 + i * 0.85 + 0.25, 0.4 + k * 0.22, 0.46); racks.add(l); leds.push(l); }
+      }
+      const layoutTex = canvasTex(THREE, 512, 288, (g, w, h) => {
+        g.fillStyle = '#06131f'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#22d3ee';
+        for (let y = 20; y < h - 20; y += 34) for (let x = 20; x < w - 40; x += 58) {
+          g.fillRect(x, y, 40, 14);
+          g.fillStyle = '#f472b6'; g.fillRect(x - 3, y - 3, 6, 6); g.fillRect(x + 37, y + 11, 6, 6); g.fillStyle = '#22d3ee';
+        }
+        g.fillStyle = '#e2e8f0'; g.font = 'bold 20px monospace'; g.fillText('OPC  v3.2  · layout → mask data', 14, h - 10);
+      });
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.07), new THREE.MeshBasicMaterial({ map: layoutTex }));
+      scr.position.set(0, 1.6, 0.47);
+      racks.add(box(2.0, 1.2, 0.05, MAT.dark, 0, 1.6, 0.44));
+      racks.add(scr);
+      anim(racks, (dt, time) => { leds.forEach((l, i) => { l.material = Math.sin(time * 5 + i * 1.9) > 0 ? ledG : ledOff; }); });
+      place(racks, 6.0, 2.4, 'right', 'opc');
+      // mask blank cabinet
+      const blanks = new THREE.Group();
+      blanks.add(box(2.0, 2.2, 0.9, MAT.white, 0, 1.1, 0));
+      blanks.add(box(1.7, 1.9, 0.02, MAT.clearGlass, 0, 1.15, 0.46));
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+        blanks.add(box(0.42, 0.03, 0.42, quartz, -0.5 + c * 0.5, 0.35 + r * 0.38, 0.1));
+        blanks.add(box(0.36, 0.005, 0.36, chrome, -0.5 + c * 0.5, 0.37 + r * 0.38, 0.1));
+      }
+      place(blanks, -6.0, 2.4, 'left', 'blank');
+      // e-beam writers: electron column over a moving mask plate, the beam spot rasters the pattern
+      const ebeam = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(2.4, 1.0, 2.4, MAT.white, 0, 0.5, 0));
+        g.add(box(2.0, 0.5, 2.0, MAT.clearGlass, 0, 1.25, 0));
+        g.add(box(2.02, 0.04, 2.02, MAT.metal, 0, 1.5, 0));
+        g.add(cyl(0.32, 1.5, MAT.metal, 24, 0, 2.25, 0));
+        g.add(cyl(0.4, 0.2, MAT.grey, 24, 0, 1.6, 0));
+        const stage = new THREE.Group();
+        stage.add(box(0.8, 0.05, 0.8, MAT.dark, 0, 0, 0));
+        stage.add(box(0.6, 0.03, 0.6, quartz, 0, 0.04, 0));
+        stage.add(box(0.52, 0.005, 0.52, chrome, 0, 0.058, 0));
+        stage.position.set(0, 1.04, 0);
+        g.add(stage);
+        const beam = cyl(0.008, 0.42, M(0x60a5fa, { emissive: 0x60a5fa, emissiveIntensity: 1.6, transparent: true, opacity: 0.85 }), 6, 0, 1.3, 0);
+        g.add(beam);
+        const spot = cyl(0.025, 0.005, M(0x93c5fd, { emissive: 0x93c5fd, emissiveIntensity: 2 }), 12, 0, 1.105, 0);
+        g.add(spot);
+        screen(g, 0.6, 0.35, 0.7, 0.6, 1.211);
+        stackLight(g, 1.05, 1.55, 0.9, 'run');
+        anim(g, (dt, time) => {
+          const k = (time * 0.6 + ph) % 1;
+          stage.position.x = (k - 0.5) * 0.5;
+          stage.position.z = Math.sin(time * 9 + ph) * 0.22;
+          beam.material.opacity = 0.5 + Math.abs(Math.sin(time * 40)) * 0.4;
+        });
+        return g;
+      };
+      place(ebeam(0), -5.8, -3.6, 'left', 'ebeam');
+      place(ebeam(0.5), -5.8, -6.8, 'left', 'ebeam');
+      const et = clusterTool('MASK ETCH', 'run');
+      place(et.g, 5.6, -4.8, 'right', 'maskEtch');
+      // inspection: a gantry with a light bar scans the plate; a defect blinks now and then
+      const inspector = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(2.2, 1.0, 2.2, MAT.white2, 0, 0.5, 0));
+        g.add(box(0.9, 0.03, 0.9, quartz, 0, 1.03, 0));
+        g.add(box(0.8, 0.005, 0.8, chrome, 0, 1.05, 0));
+        const gantry = new THREE.Group();
+        gantry.add(box(0.08, 0.6, 0.08, MAT.metal, -0.6, 0.3, 0));
+        gantry.add(box(0.08, 0.6, 0.08, MAT.metal, 0.6, 0.3, 0));
+        gantry.add(box(1.3, 0.12, 0.16, MAT.grey, 0, 0.62, 0));
+        const lens = cyl(0.07, 0.25, MAT.dark, 12, 0, 0.45, 0);
+        gantry.add(lens);
+        const bar = box(0.9, 0.01, 0.04, M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.4, transparent: true, opacity: 0.8 }), 0, 0.03, 0);
+        gantry.add(bar);
+        gantry.position.y = 1.03;
+        g.add(gantry);
+        const defect = ball(0.035, M(0xef4444, { emissive: 0xef4444, emissiveIntensity: 2 }));
+        defect.position.set(0.2, 1.07, -0.15);
+        g.add(defect);
+        screen(g, 0.6, 0.35, 0.6, 0.55, 1.111);
+        stackLight(g, 0.95, 1.0, 0.8, 'run');
+        anim(g, (dt, time) => {
+          gantry.position.z = Math.sin(time * 0.9 + ph) * 0.4;
+          lens.position.x = Math.sin(time * 3.1 + ph) * 0.4;
+          defect.visible = Math.abs(gantry.position.z - defect.position.z) < 0.08 && Math.sin(time * 12) > 0;
+        });
+        return g;
+      };
+      const ball = (rr, mat) => new THREE.Mesh(new THREE.SphereGeometry(rr, 10, 8), mat);
+      place(inspector(0), 5.8, -11.0, 'right', 'inspect');
+      place(inspector(2), 5.8, -14.2, 'right', 'inspect');
+      // repair: focused ion beam column with a sparkle at the plate
+      const fib = new THREE.Group();
+      fib.add(box(2.0, 1.0, 2.0, MAT.white, 0, 0.5, 0));
+      fib.add(box(1.6, 0.5, 1.6, MAT.clearGlass, 0, 1.25, 0));
+      fib.add(box(0.7, 0.03, 0.7, quartz, 0, 1.03, 0));
+      const col = cyl(0.22, 1.2, MAT.metal, 20, 0.25, 2.0, 0);
+      col.rotation.z = 0.5;
+      fib.add(col);
+      const spark = ball(0.06, M(0xc084fc, { emissive: 0xc084fc, emissiveIntensity: 2, transparent: true, opacity: 0.9 }));
+      spark.position.set(0, 1.07, 0);
+      fib.add(spark);
+      screen(fib, 0.5, 0.3, 0.55, 0.55, 1.011);
+      stackLight(fib, 0.85, 1.0, 0.75, 'run');
+      anim(fib, (dt, time) => { spark.scale.setScalar(0.5 + Math.abs(Math.sin(time * 7)) * 1.2); });
+      place(fib, -5.8, -12.4, 'left', 'repair');
+      // pellicle mounter: a frame with a thin membrane comes down onto the mask
+      const pel = new THREE.Group();
+      pel.add(box(2.0, 1.0, 2.0, MAT.white, 0, 0.5, 0));
+      pel.add(box(0.8, 0.03, 0.8, quartz, 0, 1.03, 0));
+      pel.add(box(0.7, 0.005, 0.7, chrome, 0, 1.05, 0));
+      const frame = new THREE.Group();
+      [[0, 0.38, 0.76, 0.04], [0, -0.38, 0.76, 0.04], [0.38, 0, 0.04, 0.76], [-0.38, 0, 0.04, 0.76]].forEach((f) => frame.add(box(f[2], 0.06, f[3], MAT.metal, f[0], 0, f[1])));
+      const membrane = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74), M(0xa5f3fc, { transparent: true, opacity: 0.3, side: THREE.DoubleSide }));
+      membrane.rotation.x = -Math.PI / 2;
+      membrane.position.y = 0.03;
+      frame.add(membrane);
+      pel.add(frame);
+      [-0.9, 0.9].forEach((x) => pel.add(box(0.08, 1.4, 0.08, MAT.metal, x, 1.7, -0.6)));
+      pel.add(box(1.9, 0.08, 0.08, MAT.metal, 0, 2.4, -0.6));
+      screen(pel, 0.5, 0.3, 0.55, 0.55, 1.011);
+      anim(pel, (dt, time) => { const k = 0.5 - 0.5 * Math.cos(time * 0.7); frame.position.y = 1.1 + (1 - k) * 0.9; });
+      place(pel, -5.8, -19.4, 'left', 'pellicle');
+      // EUV mask pod stocker with a lift
+      const pods = new THREE.Group();
+      pods.add(box(2.2, 2.6, 1.0, MAT.white2, 0, 1.3, 0));
+      pods.add(box(1.9, 2.3, 0.02, MAT.clearGlass, 0, 1.35, 0.51));
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) pods.add(box(0.45, 0.22, 0.4, MAT.dark, -0.6 + c * 0.6, 0.4 + r * 0.45, 0.1));
+      const lift = box(0.5, 0.06, 0.5, MAT.orange, 0.95, 0.5, 0.3);
+      pods.add(lift);
+      anim(pods, (dt, time) => { lift.position.y = 0.5 + (Math.sin(time * 0.6) * 0.5 + 0.5) * 1.8; });
+      place(pods, 5.9, -19.4, 'right', 'pods');
+      sign(t('fac.mask.sign'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
+      sign(t('fw.signWrite'), 0, -1.4, 0);
+      sign(t('fw.signInspect'), 0, -8.4, 0);
+      sign(t('fw.signPellicle'), 0, -16.2, 0);
+      kiosk('opc', 3.4, 0.4, -Math.PI / 2);
+      kiosk('blank', -3.4, 2.4, Math.PI / 2);
+      kiosk('ebeam', -3.4, -5.2, Math.PI / 2);
+      kiosk('maskEtch', 3.4, -4.8, -Math.PI / 2);
+      kiosk('inspect', 3.4, -12.6, -Math.PI / 2);
+      kiosk('repair', -3.4, -12.4, Math.PI / 2);
+      kiosk('pellicle', -3.4, -19.4, Math.PI / 2);
+      zones.push({ id: 'maskIn', x: 0, z: 4.5, yaw: 0 }, { id: 'write', x: 0, z: -1.0, yaw: 0 }, { id: 'inspect', x: 0, z: -8.0, yaw: 0 }, { id: 'pellicleZ', x: 0, z: -15.8, yaw: 0 });
+      addNpc({ id: 'nadia', task: 'maskDefect', accent: 0xf472b6, path: [[2.6, -11.0], [2.4, -14.2], [2.8, -12.6]] });
+      addNpc({ id: 'hiro', task: 'pellicle', accent: 0x60a5fa, path: [[-2.6, -18.4], [-2.4, -20.6], [-2.8, -19.4]] });
+      addNpc({ id: null, accent: 0xfacc15, path: [[2.0, 1.0], [2.2, -7.0]] });
+    }
+
+    /* ================= facility: HBM memory fab ================= */
+    function buildHbm() {
+      const ball = (rr, mat) => new THREE.Mesh(new THREE.SphereGeometry(rr, 10, 8), mat);
+      // DRAM front end
+      const c1 = clusterTool('DRAM ETCH', 'run');
+      place(c1.g, -5.6, -1.0, 'left', 'dram');
+      place(euvTool(), 6.2, -1.2, 'right', 'dram');
+      // TSV: deep silicon etch + copper fill
+      const t1 = clusterTool('TSV DRIE', 'run');
+      place(t1.g, -5.6, -6.6, 'left', 'tsv');
+      place(wetBench(), 6.2, -7.6, 'right', 'tsv');
+      // wafer thinning: grinding wheel over a spinning wafer with coolant
+      const grinder = new THREE.Group();
+      grinder.add(box(2.2, 1.0, 2.2, MAT.white, 0, 0.5, 0));
+      grinder.add(box(2.0, 0.6, 2.0, MAT.clearGlass, 0, 1.3, 0));
+      const chuck = cyl(0.55, 0.04, MAT.wafer, 32, 0, 1.03, 0);
+      grinder.add(chuck);
+      const wheel = new THREE.Group();
+      wheel.add(cyl(0.3, 0.08, MAT.metal, 32, 0, 0, 0));
+      wheel.add(cyl(0.32, 0.03, M(0x334155), 32, 0, -0.05, 0));
+      wheel.add(cyl(0.06, 0.5, MAT.metal, 12, 0, 0.29, 0));
+      wheel.position.set(0.25, 1.15, 0);
+      grinder.add(wheel);
+      const drops = [];
+      for (let i = 0; i < 8; i++) { const d = ball(0.02, M(0x93c5fd, { transparent: true, opacity: 0.7 })); grinder.add(d); drops.push(d); }
+      screen(grinder, 0.5, 0.3, 0.6, 0.55, 1.111);
+      stackLight(grinder, 0.95, 1.0, 0.8, 'run');
+      anim(grinder, (dt, time) => {
+        chuck.rotation.y += dt * 3;
+        wheel.rotation.y -= dt * 14;
+        wheel.position.y = 1.15 - (Math.sin(time * 0.4) * 0.5 + 0.5) * 0.04;
+        drops.forEach((d, i) => { const k = (time * 1.5 + i / 8) % 1; d.position.set(0.25 + Math.cos(i) * k * 0.5, 1.12 + Math.sin(k * Math.PI) * 0.15, Math.sin(i) * k * 0.5); });
+      });
+      place(grinder, -5.8, -12.4, 'left', 'thin');
+      // thermo-compression stackers: a bond head builds an 8-high stack, then it is carried away
+      const stacker = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(2.2, 1.0, 2.2, MAT.white, 0, 0.5, 0));
+        g.add(box(0.7, 0.04, 0.7, MAT.dark, 0, 1.02, 0));
+        const dies = [];
+        for (let k = 0; k < 8; k++) { const d = box(0.4, 0.04, 0.46, k % 2 ? MAT.hbm : M(0x3b5fd0), 0, 1.06 + k * 0.045, 0); d.visible = false; g.add(d); dies.push(d); }
+        const head = new THREE.Group();
+        head.add(box(0.5, 0.3, 0.5, MAT.orange, 0, 0.15, 0));
+        head.add(box(0.08, 0.9, 0.08, MAT.metal, 0, 0.75, 0));
+        const carried = box(0.4, 0.04, 0.46, MAT.hbm, 0, -0.02, 0);
+        head.add(carried);
+        g.add(head);
+        [-0.9, 0.9].forEach((x) => g.add(box(0.08, 1.4, 0.08, MAT.metal, x, 1.7, -0.7)));
+        g.add(box(1.9, 0.08, 0.08, MAT.metal, 0, 2.4, -0.7));
+        screen(g, 0.55, 0.32, 0.6, 0.55, 1.111);
+        stackLight(g, 0.95, 1.0, 0.85, 'run');
+        anim(g, (dt, time) => {
+          const tt = time * 0.5 + ph * 9;
+          const n = Math.floor(tt) % 10;
+          const c = tt % 1;
+          dies.forEach((d, i) => { d.visible = i < n || (i === n && c > 0.5); });
+          const topY = 1.06 + Math.min(n, 8) * 0.045;
+          head.position.y = n >= 8 ? 1.7 : c < 0.5 ? 1.7 - (c / 0.5) * (1.7 - topY - 0.02) : topY + 0.02 + ((c - 0.5) / 0.5) * (1.7 - topY);
+          carried.visible = n < 8 && c < 0.5;
+        });
+        return g;
+      };
+      place(stacker(0), 5.8, -12.0, 'right', 'stackBond');
+      place(stacker(0.37), 5.8, -15.2, 'right', 'stackBond');
+      // MR-MUF reflow oven with a conveyor of stacks
+      const muf = new THREE.Group();
+      muf.add(box(4.0, 1.0, 1.2, MAT.grey, 0, 0.9, 0));
+      for (let i = 0; i < 3; i++) muf.add(box(0.8, 0.08, 0.02, M(0xff7a1a, { emissive: 0xff5a00, emissiveIntensity: 1.2 }), -1.2 + i * 1.2, 1.1, 0.61));
+      muf.add(box(5.4, 0.08, 0.6, MAT.dark, 0, 0.5, 0));
+      const packs = [];
+      for (let i = 0; i < 6; i++) { const pk = box(0.3, 0.3, 0.3, MAT.hbm, -2.7 + i * 0.9, 0.7, 0); muf.add(pk); packs.push(pk); }
+      anim(muf, (dt) => { packs.forEach((pk) => { pk.position.x += dt * 0.5; if (pk.position.x > 2.7) pk.position.x -= 5.4; }); });
+      place(muf, -6.4, -18.6, 'left', 'mrmuf');
+      // HBM test cell and the shipping dock to CoWoS
+      place(metroTool(), 5.9, -21.6, 'right', 'hbmTest');
+      const dock = new THREE.Group();
+      for (let i = 0; i < 6; i++) dock.add(box(0.6, 0.45, 0.5, M(0x1d4ed8), (i % 3) * 0.65 - 0.65, 0.23 + Math.floor(i / 3) * 0.46, 0));
+      dock.add(box(2.1, 0.12, 0.9, M(0x8b6b3f), 0, 0.06, 0));
+      place(dock, -6.0, -25.6, 'left', 'hbmShip');
+      if (events.indexOf('typhoon') >= 0 || events.indexOf('exportBlock') >= 0) sign(t('fw.signHold'), -3.6, -25.6, Math.PI / 2, '#b45309', '#fff7ed');
+      sign(t('fac.hbm.sign'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
+      sign(t('fw.signTsv'), 0, -4.2, 0);
+      sign(t('fw.signStack'), 0, -9.8, 0);
+      sign(t('fw.signHbmOut'), 0, -20.0, 0);
+      kiosk('dram', -3.4, -1.0, Math.PI / 2);
+      kiosk('tsv', -3.4, -6.6, Math.PI / 2);
+      kiosk('thin', -3.4, -12.4, Math.PI / 2);
+      kiosk('stack', 3.4, -13.6, -Math.PI / 2);
+      kiosk('mrmuf', -3.4, -18.6, Math.PI / 2);
+      kiosk('hbmTest', 3.4, -21.6, -Math.PI / 2);
+      kiosk('hbmShip', -3.4, -25.6, Math.PI / 2);
+      zones.push({ id: 'hbmIn', x: 0, z: 4.5, yaw: 0 }, { id: 'tsvZ', x: 0, z: -3.8, yaw: 0 }, { id: 'stackZ', x: 0, z: -9.4, yaw: 0 }, { id: 'hbmOut', x: 0, z: -19.6, yaw: 0 });
+      addNpc({ id: 'seojun', task: 'tsvStack', accent: 0xf97316, path: [[2.6, -12.0], [2.4, -15.2], [2.8, -13.6]] });
+      addNpc({ id: 'yuna', task: 'tsvCheck', accent: 0xa78bfa, path: [[2.6, -20.6], [2.4, -22.8], [2.8, -21.6]] });
+      addNpc({ id: null, accent: 0x34d399, path: [[-2.0, 1.0], [-2.2, -9.0]] });
+    }
+
     if (isFab) buildFab();
     else if (fac === 'pkg') buildPkg();
+    else if (fac === 'mask') buildMask();
+    else if (fac === 'hbm') buildHbm();
     else buildTest();
     applyState();
     statusBoard(1.9, ROOM.z1 - 3.0, -0.35);
@@ -1605,7 +1874,7 @@
       if (zonesOpen) toggleZones(false);
       if (document.pointerLockElement) document.exitPointerLock();
       Object.keys(keys).forEach((k) => { keys[k] = false; });
-      root.FabLearn.openQuiz(t, (isFab ? 'fab' : fac));
+      root.FabLearn.openQuiz(t, QUIZ_OF[fac] || 'fab');
     }
     ui.follow.onclick = () => { if (inside) return; if (follow) endFollow(); else startFollow(); };
 
@@ -1747,6 +2016,10 @@
       if (n.task === 'sort') return miniSort();
       if (n.task === 'probe') return miniProbe();
       if (n.task === 'qualKR' || n.task === 'qualUS') return miniSpc(n.task);
+      if (n.task === 'maskDefect') return miniMaskDefect();
+      if (n.task === 'pellicle') return miniPellicle();
+      if (n.task === 'tsvStack') return miniStack();
+      if (n.task === 'tsvCheck') return miniTsv();
       if (n.task === 'foup') {
         foupTask = true;
         hotFoup.visible = true;
@@ -2004,6 +2277,162 @@
       } })));
     }
 
+
+    /** Mask inspection: die-to-die comparison, tap where the right die differs from the left. */
+    function miniMaskDefect() {
+      const N = 6;
+      const ref = [];
+      for (let i = 0; i < N * N; i++) ref.push(Math.random() < 0.45);
+      const test = ref.slice();
+      const diff = new Set();
+      while (diff.size < 3) diff.add(Math.floor(Math.random() * N * N));
+      diff.forEach((i) => { test[i] = !test[i]; });
+      const picked = new Set();
+      ui.line.textContent = t('mini.maskDefect.title');
+      const grid = (cells, clickable) => '<div class="mg-die' + (clickable ? ' click' : '') + '">' + cells.map((on, i) =>
+        (clickable ? '<button type="button" data-i="' + i + '"' : '<span') + ' class="mg-px' + (on ? ' on' : '') + '">' + (clickable ? '</button>' : '</span>')).join('') + '</div>';
+      ui.mini.innerHTML = '<div class="mg-d2d"><div><small>' + escapeHtml(t('mini.maskDefect.ref')) + '</small>' + grid(ref, false) + '</div><div><small>' + escapeHtml(t('mini.maskDefect.test')) + '</small>' + grid(test, true) + '</div></div>';
+      Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-die.click button'), (b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        if (picked.has(i)) picked.delete(i); else picked.add(i);
+        b.classList.toggle('flag', picked.has(i));
+      }));
+      actions([
+        { label: t('mini.maskDefect.go'), primary: true, onClick: () => {
+          const ok = picked.size === diff.size && Array.from(diff).every((i) => picked.has(i));
+          if (ok) done1('maskDefect');
+          else {
+            Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-die.click button'), (b) => { if (diff.has(Number(b.dataset.i))) b.classList.add('truth'); });
+            failRetry(t('mini.maskDefect.fail'), miniMaskDefect);
+          }
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
+    /** Pellicle mounting: tap every particle off the mask before time runs out, then mount. */
+    function miniPellicle() {
+      stopMini();
+      const TOTAL = 8;
+      let shown = 0;
+      let left = 12;
+      ui.line.textContent = t('mini.pellicle.title');
+      ui.mini.innerHTML = '<div class="mg-mask"></div><div class="mg-stat"></div>';
+      const area = ui.mini.querySelector('.mg-mask');
+      const stat = ui.mini.querySelector('.mg-stat');
+      const render = () => { stat.textContent = t('mini.pellicle.stat', { n: area.querySelectorAll('.mg-dust').length, s: left }); };
+      const spawn = () => {
+        if (shown >= TOTAL) return;
+        shown++;
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'mg-dust';
+        d.setAttribute('aria-label', t('mini.pellicle.dust'));
+        d.style.left = (8 + Math.random() * 80) + '%';
+        d.style.top = (10 + Math.random() * 75) + '%';
+        d.addEventListener('click', () => { d.remove(); render(); });
+        area.appendChild(d);
+        render();
+      };
+      spawn();
+      const sp = setInterval(spawn, 700);
+      const tm = setInterval(() => {
+        left--;
+        render();
+        if (left <= 0) failRetry(t('mini.pellicle.timeout'), miniPellicle);
+      }, 1000);
+      miniCleanup = () => { clearInterval(sp); clearInterval(tm); };
+      actions([
+        { label: t('mini.pellicle.go'), primary: true, onClick: () => {
+          if (shown < TOTAL || area.querySelectorAll('.mg-dust').length) failRetry(t('mini.pellicle.dirty'), miniPellicle);
+          else done1('pellicle');
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+      render();
+    }
+
+    /** HBM stacking: drop 8 sliding dies onto the stack; alignment error must stay small. */
+    function miniStack() {
+      stopMini();
+      const MAXOFF = 16;
+      const placed = [];
+      let x = 0;
+      let dir = 1;
+      let speed = 70;
+      ui.line.textContent = t('mini.stack.title');
+      ui.mini.innerHTML = '<div class="mg-stackwrap"><div class="mg-stackbox"><div class="mg-base"></div><div class="mg-slider"></div></div></div><div class="mg-stat"></div>';
+      const boxEl = ui.mini.querySelector('.mg-stackbox');
+      const slider = ui.mini.querySelector('.mg-slider');
+      const stat = ui.mini.querySelector('.mg-stat');
+      const render = () => {
+        slider.style.transform = 'translateX(' + x + 'px)';
+        slider.style.bottom = (16 + placed.length * 12) + 'px';
+        stat.textContent = t('mini.stack.stat', { n: placed.length, err: placed.length ? Math.max.apply(null, placed.map(Math.abs)).toFixed(0) : 0 });
+      };
+      let last = performance.now();
+      let raf = 0;
+      const tick = (now) => {
+        const dt = (now - last) / 1000;
+        last = now;
+        x += dir * speed * dt;
+        if (x > 40) { x = 40; dir = -1; }
+        if (x < -40) { x = -40; dir = 1; }
+        render();
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      miniCleanup = () => cancelAnimationFrame(raf);
+      render();
+      actions([
+        { label: t('mini.stack.go'), primary: true, onClick: () => {
+          const off = Math.round(x);
+          placed.push(off);
+          const d = document.createElement('div');
+          d.className = 'mg-die-layer' + (Math.abs(off) > MAXOFF ? ' bad' : '');
+          d.style.transform = 'translateX(' + off + 'px)';
+          d.style.bottom = (16 + (placed.length - 1) * 12) + 'px';
+          boxEl.appendChild(d);
+          speed += 14;
+          render();
+          if (Math.abs(off) > MAXOFF) failRetry(t('mini.stack.fail', { n: placed.length }), miniStack);
+          else if (placed.length >= 8) done1('tsvStack');
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
+    /** TSV test: flag every stack whose TSV resistance or thermal rise is out of spec. */
+    function miniTsv() {
+      const rows = [];
+      const bad = new Set();
+      const nBad = 2 + Math.floor(Math.random() * 2);
+      while (bad.size < nBad) bad.add(Math.floor(Math.random() * 8));
+      for (let i = 0; i < 8; i++) {
+        let r = Math.round(28 + Math.random() * 14);
+        let h = +(3 + Math.random() * 4.5).toFixed(1);
+        if (bad.has(i)) { if (Math.random() < 0.5) r = Math.round(47 + Math.random() * 20); else h = +(8.4 + Math.random() * 4).toFixed(1); }
+        rows.push({ r, h });
+      }
+      const flagged = new Set();
+      ui.line.textContent = t('mini.tsv.title');
+      ui.mini.innerHTML = '<div class="mg-grid mg-grid4">' + rows.map((x, i) => '<button type="button" class="mg-cell" data-i="' + i + '"><b>HBM ' + (i + 1) + '</b><span>' + x.r + ' mΩ</span><span>+' + x.h + ' °C</span></button>').join('') + '</div>';
+      Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-cell'), (b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        if (flagged.has(i)) flagged.delete(i); else flagged.add(i);
+        b.classList.toggle('flag', flagged.has(i));
+      }));
+      actions([
+        { label: t('mini.tsv.go'), primary: true, onClick: () => {
+          const truth = new Set(rows.map((x, i) => (x.r > 45 || x.h > 8 ? i : -1)).filter((i) => i >= 0));
+          const ok = flagged.size === truth.size && Array.from(truth).every((i) => flagged.has(i));
+          if (ok) done1('tsvCheck');
+          else failRetry(t('mini.tsv.fail', { list: Array.from(truth).map((i) => 'HBM ' + (i + 1)).join(', ') }), miniTsv);
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
     function drawBinMap(c, pattern) {
       const g = c.getContext('2d');
       const R = 84;
@@ -2162,5 +2591,5 @@
     }
   }
 
-  root.FabWalk = { open, TASKS, TASKS_BY_FAC, BONUS, FACILITIES, THREE_URL };
+  root.FabWalk = { open, TASKS, TASKS_BY_FAC, BONUS, FACILITIES, FLOW, THREE_URL };
 })(typeof self !== 'undefined' ? self : this);

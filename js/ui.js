@@ -1198,6 +1198,9 @@
     const live = state.activeEvents.filter((e) => state.quarter >= e.startQuarter && state.quarter <= e.endQuarter);
     const siteUtil = (k) => (st.fab.gpu[k].capacity > 0 ? st.fab.gpu[k].requested / st.fab.gpu[k].capacity : null);
     const gpuPkgLoad = st.packaging.gpu.load;
+    // mask coverage left for the GPU node after this quarter's new mask sets, and the wafers it must cover
+    const maskCov = state.fab.coverage.gpu[decisions.gpuNode || state.gpuNode] + (decisions.gpuBlueprints || 0) * C.products.gpu.blueprintCoverage;
+    const gpuReq = E.SITES.reduce((a, k) => a + (st.fab.gpu[k].requested || 0), 0);
     WALK.open({
       t,
       context: {
@@ -1210,7 +1213,9 @@
         tip: t('fw.tipDefault'),
         sites: { KR: state.sites.KR.adv > 0, US: state.sites.US.adv > 0 },
         // live plan state the 3D floor reflects: queues, idle tools, crises, HBM stock and installs
-        util: { fab: siteUtil('TW'), fabKR: siteUtil('KR'), fabUS: siteUtil('US'), cowos: util.cowos, test: util.test },
+        util: { fab: siteUtil('TW'), fabKR: siteUtil('KR'), fabUS: siteUtil('US'), cowos: util.cowos, test: util.test,
+          mask: maskCov > 0 ? gpuReq / maskCov : (gpuReq > 0 ? 2 : 0), hbm: state.packaging.hbm > 0 ? gpuPkgLoad / state.packaging.hbm : (gpuPkgLoad > 0 ? 2 : 0) },
+        maskCov,
         events: live.map((e) => e.id),
         eventNames: live.map((e) => t('ev.' + e.id + '.name')),
         hbmFill: gpuPkgLoad > 0 ? Math.min(1, state.packaging.hbm / gpuPkgLoad) : 1,

@@ -146,7 +146,8 @@
 
   const LIMIT_KEYS = ['capacity', 'blueprints', 'wafers', 'resist'];
   /** Caps on cowork bonuses (absolute yield points, capacity fractions). */
-  const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05, pkgYield: 0.02, hbm: 0.04, test: 0.08, yieldKR: 0.025, yieldUS: 0.025 };
+  const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05, pkgYield: 0.02, hbm: 0.04, test: 0.08, yieldKR: 0.025, yieldUS: 0.025,
+    maskYield: 0.01, maskLife: 0.1, hbmFab: 0.05, hbmPrice: 0.05 };
 
   const CUSTOMERS = {
     gpu: ['Hyperscaler Alpha', 'AI Lab Borealis', 'Cloud Cirrus', 'Sovereign AI Delta', 'Model Forge Inc.'],
@@ -779,7 +780,7 @@
       }
     }
     const m = getModifiers(state, q);
-    m.coworkYield = d.cowork.yield;
+    m.coworkYield = d.cowork.yield + d.cowork.maskYield;
     m.coworkSiteYield = { KR: d.cowork.yieldKR, US: d.cowork.yieldUS };
     m.cowosFactor *= 1 + d.cowork.cowos;
 
@@ -877,7 +878,7 @@
     const r4 = legRoute(m, 'l4', d.legMode.l4);
     report.routes.l4 = r4;
     if (d.hbmOrder > 0) {
-      pay('materials', d.hbmOrder * C.materials.hbmPrice);
+      pay('materials', d.hbmOrder * C.materials.hbmPrice * (1 - d.cowork.hbmPrice));
       pay('logistics', d.hbmOrder * F.hbm * r4.costMult);
       ship(state, 'l4', { hbm: d.hbmOrder }, r4, q);
       report.flows.l4 = d.hbmOrder;
@@ -960,7 +961,7 @@
       const P = C.products[product];
       const limits = {
         capacity,
-        blueprints: coverageRef.get(),
+        blueprints: Math.floor(coverageRef.get() / (1 - d.cowork.maskLife)),
         wafers: state.fab.rawWafers,
         resist: Math.floor(state.fab.resist / P.resistPerWafer)
       };
@@ -968,7 +969,7 @@
       let limitedBy = null;
       LIMIT_KEYS.forEach((k) => { if (limits[k] < n) { n = limits[k]; limitedBy = k; } });
       n = Math.max(0, Math.floor(n));
-      coverageRef.set(coverageRef.get() - n);
+      coverageRef.set(coverageRef.get() - Math.ceil(n * (1 - d.cowork.maskLife)));
       state.fab.rawWafers -= n;
       state.fab.resist -= n * P.resistPerWafer;
       const nodeCost = product === 'gpu' ? C.nodes[node].processCost : P.processCost;
@@ -998,7 +999,7 @@
     // 13. Packaging (GPU needs one HBM kit per unit)
     const pkgStats = {};
     const hbmDef = C.hbm[d.hbmGen];
-    if (d.cowork.hbm > 0) state.packaging.hbm += Math.round(state.packaging.hbm * d.cowork.hbm);
+    if (d.cowork.hbm + d.cowork.hbmFab > 0) state.packaging.hbm += Math.round(state.packaging.hbm * (d.cowork.hbm + d.cowork.hbmFab));
     PRODUCTS.forEach((p) => {
       const P = C.products[p];
       const qd = state.packaging.queue[p];

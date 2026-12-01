@@ -807,3 +807,24 @@ body.tour-open #toasts { display: none; }
 }
 .quiz-opt:disabled { opacity: 0.55; cursor: default; }
 .quiz-opt.right:disabled, .quiz-opt.wrong:disabled { opacity: 1; }
+
+/* ---------- mask shop and HBM fab mini-games ---------- */
+.mg-d2d { display: flex; gap: 12px; justify-content: center; margin-bottom: 10px; }
+.mg-d2d small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; text-align: center; }
+.mg-die { display: grid; grid-template-columns: repeat(6, 22px); gap: 2px; padding: 4px; border-radius: 6px; background: #c9e7f7; }
+.mg-px { width: 22px; height: 22px; border: 0; padding: 0; border-radius: 2px; background: #e8f6fd; display: block; }
+.mg-px.on { background: #1f2937; }
+.mg-die.click .mg-px { cursor: pointer; }
+.mg-die.click .mg-px.flag { outline: 2px solid #ef4444; outline-offset: -2px; }
+.mg-die.click .mg-px.truth { box-shadow: 0 0 0 2px #facc15 inset; }
+.mg-mask { position: relative; height: 170px; margin-bottom: 8px; border-radius: 8px; border: 6px solid #94a3b8; background: linear-gradient(135deg, #1f2937 25%, #334155 25%, #334155 50%, #1f2937 50%, #1f2937 75%, #334155 75%); background-size: 22px 22px; }
+.mg-dust { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: radial-gradient(circle, #fde68a 0 30%, rgba(253, 230, 138, 0.25) 31% 60%, transparent 61%); }
+.mg-stackwrap { display: flex; justify-content: center; margin-bottom: 8px; }
+.mg-stackbox { position: relative; width: 160px; height: 150px; border-radius: 8px; background: #0a1322; border: 1px solid var(--line-2); overflow: hidden; }
+.mg-base { position: absolute; left: 40px; bottom: 4px; width: 80px; height: 12px; background: #166534; border-radius: 2px; }
+.mg-slider, .mg-die-layer { position: absolute; left: 44px; width: 72px; height: 10px; border-radius: 2px; background: #3b5fd0; }
+.mg-slider { background: #60a5fa; box-shadow: 0 0 8px #60a5fa; }
+.mg-die-layer.bad { background: #ef4444; }
+.mg-grid4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 420px) { .mg-die { grid-template-columns: repeat(6, 18px); } .mg-px { width: 18px; height: 18px; } .mg-grid4 { grid-template-columns: repeat(2, 1fr); } }
