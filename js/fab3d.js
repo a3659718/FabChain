@@ -53,7 +53,7 @@
     el.setAttribute('aria-label', t('fw.titleShort'));
     el.innerHTML =
       '<canvas class="fw-canvas"></canvas>' +
-      '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span><button type="button" class="btn small fw-exit"></button></div>' +
+      '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span><button type="button" class="btn small fw-q"></button><button type="button" class="btn small fw-exit"></button></div>' +
       '<div class="fw-loading"></div>' +
       '<div class="fw-cross" aria-hidden="true"></div>' +
       '<div class="fw-prompt hidden"></div>' +
@@ -66,7 +66,7 @@
     document.body.classList.add('fw-open');
     const q = (s) => el.querySelector(s);
     return {
-      el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), loading: q('.fw-loading'),
+      el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), guide: q('.fw-q'), loading: q('.fw-loading'),
       prompt: q('.fw-prompt'), toast: q('.fw-toast'), dialog: q('.fw-dialog'), who: q('.fw-who'), line: q('.fw-line'),
       mini: q('.fw-mini'), actions: q('.fw-actions'), help: q('.fw-help'), joy: q('.fw-joy'), knob: q('.fw-knob'), use: q('.fw-use')
     };
@@ -95,6 +95,7 @@
     ui.loading.classList.add('hidden');
     ui.title.textContent = t('fw.title', { q: ctx.quarter });
     ui.exit.textContent = t('fw.exit');
+    ui.guide.textContent = t('fw.guideBtn');
     ui.use.textContent = t('fw.use');
     ui.help.textContent = isTouch() ? t('fw.helpTouch') : t('fw.help');
 
@@ -469,6 +470,7 @@
     ui.canvas.addEventListener('touchcancel', endTouch);
     ui.use.addEventListener('click', () => { if (!dialogOpen) interact(); });
     ui.exit.addEventListener('click', close);
+    ui.guide.addEventListener('click', () => { if (!dialogOpen) introGuide(); });
 
     /* ---------- interaction ---------- */
     let target = null;
@@ -759,6 +761,25 @@
     root.addEventListener('resize', resize);
     resize();
     flash(t('fw.intro'));
+    let introSeen = false;
+    try { introSeen = localStorage.getItem('fabchain_fab_intro') === '1'; } catch (e) { /* storage unavailable */ }
+    if (!introSeen) introGuide();
+
+    /** First-visit guide: controls, the four operators, where they are and what each task gives. */
+    function introGuide() {
+      dialogOpen = true;
+      if (document.pointerLockElement) document.exitPointerLock();
+      ui.dialog.classList.remove('hidden');
+      ui.el.classList.add('dialog-open');
+      ui.prompt.classList.add('hidden');
+      ui.who.innerHTML = '<b>' + escapeHtml(t('fw.guideTitle')) + '</b>';
+      ui.line.innerHTML = '<ul class="fw-guide">' + [1, 2, 3, 4, 5].map((i) => '<li>' + escapeHtml(t('fw.guide' + i)) + '</li>').join('') + '</ul>';
+      ui.mini.innerHTML = '';
+      actions([{ label: t('fw.guideGo'), primary: true, onClick: () => {
+        try { localStorage.setItem('fabchain_fab_intro', '1'); } catch (e) { /* ignore */ }
+        closeDialog();
+      } }]);
+    }
 
     function frame() {
       if (closed) return;

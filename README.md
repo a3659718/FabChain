@@ -99,6 +99,14 @@ and ship to customers around the world, while a crisis hits every two quarters.
    starting cash, holds the first crisis until Q5 and shows a coach tip every quarter.
 2. Use the **中文 / EN** button at the top right to switch language.
 
+### Guided tour
+The first time you start a game, a 13-step tour dims the screen and spotlights one area at a time: the scoreboard,
+the map and its bottlenecks, orders (it asks you to tick one and moves on when you do), the demand forecast, the plan
+cards, wafer starts, the packaging route, the example plan, the projected P&L and the ⋯ menu. Use Next / Back / Skip
+or the arrow keys. Replay it any time from **How to play** or **⋯ → Guided tour**. In the Tutorial scenario, each coach
+tip has a **Show me** button that spotlights the control it talks about, and the first visit to the 3D fab opens a
+short guide to the controls and the four operators.
+
 ### Each quarter
 1. **Sign orders** in **Customer Orders**. Tick the offers you want; unticked offers expire at the end of the
    quarter. Long-term agreements (LTA) are signed as a group of several deliveries.
@@ -331,6 +339,7 @@ compression, caching, MIME types and security headers.
 ├── js/meta.js            achievements, daily challenge seed, history charts, post-game analysis
 ├── js/guide.js           explained example plan for the current quarter
 ├── js/terms.js           dotted-underline term tooltips (hover on desktop, tap on phones)
+├── js/tour.js            spotlight guided tour and the coach's "Show me"
 ├── js/fab3d.js           first-person 3D fab (three.js, loaded on demand) with operators and cowork tasks
 ├── js/art.js             detailed SVG illustrations of machines and materials
 ├── js/icons.js           small line icons for the map and labels
@@ -460,6 +469,14 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 |---|---|
 | ![歷史圖表](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="手機版 bin map 問答"> |
 
+### 導覽教學
+- **第一次開始遊戲**時，會自動播放 13 步的導覽：畫面變暗，一次只亮起一個區域並說明。依序介紹計分板、地圖與瓶頸、客戶訂單（會請你**實際勾選一張訂單**，勾好就自動進到下一步）、需求預測、計畫卡片、投片量、封裝路線、範例計畫、損益預估與結束本季、⋯ 選單。可用「下一步／上一步／跳過」或鍵盤方向鍵操作。
+- **重看導覽**：「玩法說明」或「⋯ → 導覽教學」。
+- **教練提示「指給我看」**：新手教學情境的每則教練提示都有這個按鈕，會把提示提到的欄位或卡片亮起來。第 8～11 季也新增了提示，介紹封裝路線、需求預測與競爭對手、3D 晶圓廠、圖表。
+- **晶圓廠第一次進入**時會出現說明：操作方式、四位作業員在哪裡、各自的任務與加成。之後可按上方「說明」再看一次。
+
+<img src="docs/screenshots/tour-phone-zh.png" width="300" alt="手機導覽：亮起客戶訂單並請你勾選一張">
+
 ### 名詞小方框說明
 介面上出現的專有名詞（CoWoS、HBM、EUV、CP／FT、RMA、D0、長約、TSV、Chiplet、SoIC、FOUP、天車⋯）都有**虛線底線**。電腦把滑鼠移上去、手機點一下，就會跳出小方框，用一兩句話說明這是什麼；點其他地方就會關閉。同樣的說明也收錄在「⋯ → 名詞解釋」。
 
@@ -531,6 +548,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/fx.js` | 季末播放動畫、危機特效、數字動畫、通知 |
 | `js/guide.js` | 本季範例計畫與每個數字的理由 |
 | `js/terms.js` | 名詞虛線底線與小方框說明（電腦滑過、手機點擊） |
+| `js/tour.js` | 導覽教學（聚光燈逐步說明）與教練的「指給我看」 |
 | `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
 | `js/fab3d.js` | 第一人稱 3D 晶圓廠與作業員合作任務（進入時才從 cdnjs 載入 three.js） |
 | `js/i18n-extra.js` | 上述新功能的中英文文字 |

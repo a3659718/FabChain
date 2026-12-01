@@ -27,6 +27,7 @@
   const SAVE_KEY = 'fabchain_save_v2';
   const RECORDS_KEY = 'fabchain_records_v1';
   const COACH_KEY = 'fabchain_coach_hidden';
+  const TOUR_KEY = 'fabchain_tour_done';
   const PHONE_MAX = 720;
   const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -858,7 +859,66 @@
     const hidden = store.get(COACH_KEY) === '1';
     if (!tip || tip === 'coach.' + state.quarter || hidden || state.gameOver) { box.classList.add('hidden'); return; }
     $('#coach-text').textContent = tip;
+    let show = $('#coach-show');
+    if (!show) {
+      show = document.createElement('button');
+      show.type = 'button';
+      show.id = 'coach-show';
+      show.className = 'btn small coach-show';
+      $('#coach-hide').before(show);
+      show.addEventListener('click', () => {
+        const el = coachTarget(state.quarter);
+        if (el) window.FabTour.spot(el, t('ui.tutorialTip'), esc(t('coach.' + state.quarter)), tourLabels());
+      });
+    }
+    show.textContent = t('coach.show');
+    show.classList.toggle('hidden', !coachTarget(state.quarter));
     box.classList.remove('hidden');
+  }
+
+  /** The control each tutorial coach tip talks about. */
+  function coachTarget(q) {
+    const field = (id) => { const el = $(id); return el ? (el.closest('.field') || el) : null; };
+    const map = {
+      1: () => $('#sec-orders'), 2: () => field('#in-gpuBlueprints'), 3: () => field('#in-leg_l1'),
+      4: () => $('.card[data-node=equipment]'), 5: () => field('#in-dispatchEngineers'), 6: () => field('#in-testMode'),
+      7: () => $('.card[data-node=finance]'), 8: () => $('.card[data-node=packaging]'), 9: () => $('.forecast'),
+      10: () => $('.card[data-node=fab] [data-walk]'), 11: () => $('#btn-more')
+    };
+    return map[q] ? map[q]() : null;
+  }
+
+  function tourLabels() {
+    return { skip: t('tour.skip'), back: t('tour.back'), next: t('tour.next'), finish: t('tour.finishBtn'), gotIt: t('tour.gotIt'),
+      step: t('tour.step'), nice: t('tour.nice') };
+  }
+
+  function tourSteps() {
+    const step = (key, target, extra) => Object.assign({ target, title: t('tour.' + key + '.t'), text: esc(t('tour.' + key + '.d')) }, extra || {});
+    return [
+      step('welcome', null),
+      step('hud', () => $('.hud-stats')),
+      step('map', () => $('#map')),
+      step('pkg', () => $('#node-packaging')),
+      step('orders', () => $('#sec-orders'), {
+        waitFor: () => decisions.acceptOrders.length > 0 || !state.orders.some((o) => o.status === 'offer'),
+        tryText: t('tour.orders.try')
+      }),
+      step('forecast', () => $('.forecast') || $('#sec-orders')),
+      step('cards', () => $('.card[data-node=design]')),
+      step('fab', () => $('.card[data-node=fab]')),
+      step('packaging', () => $('.card[data-node=packaging]')),
+      step('example', () => $('#btn-example')),
+      step('end', () => (window.innerWidth <= 1180 ? $('#bottombar') : $('.projection'))),
+      step('more', () => $('#btn-more')),
+      step('finish', null)
+    ];
+  }
+
+  function startTour() {
+    closeModal();
+    if (!window.FabTour) return;
+    window.FabTour.start(tourSteps(), { labels: tourLabels(), onEnd: () => store.set(TOUR_KEY, '1') });
   }
 
   function toggleOffer(o, checked) {
@@ -1242,6 +1302,7 @@
     const isGl = tab === 'glossary';
     openModal('<h2 id="modal-title">' + (isGl ? t('ui.glossary') : t('ui.howTo')) + '</h2>' + (isGl ? gl : how), [
       { label: t('ui.gotIt'), primary: true },
+      { label: t('tour.replay'), onClick: startTour },
       { label: isGl ? t('ui.howTo') : t('ui.glossary'), onClick: () => showHelp(isGl ? 'how' : 'glossary') }
     ]);
   }
@@ -1265,6 +1326,7 @@
 
   function showMore() {
     const h = '<h2 id="modal-title">' + t('ui.more') + '</h2><div class="menu">' +
+      '<button type="button" class="btn ghost" id="m-tour">' + t('tour.replay') + '</button>' +
       '<button type="button" class="btn ghost" id="m-charts">' + t('ui.charts') + '</button>' +
       '<button type="button" class="btn ghost" id="m-ach">' + t('ui.achievements') + '</button>' +
       '<button type="button" class="btn ghost" id="m-records">' + t('ui.records') + '</button>' +
@@ -1276,6 +1338,7 @@
     $('#m-records').addEventListener('click', () => openModal('<h2 id="modal-title">' + t('ui.records') + '</h2>' + recordsHtml(20), [{ label: t('ui.close'), primary: true }]));
     $('#m-glossary').addEventListener('click', () => showHelp('glossary'));
     $('#m-charts').addEventListener('click', showCharts);
+    $('#m-tour').addEventListener('click', startTour);
     $('#m-ach').addEventListener('click', showAchievements);
     $('#m-share').addEventListener('click', () => copyLink(challengeLink(state.scenarioId, state.seed)));
     $('#m-export').addEventListener('click', exportSave);
@@ -1355,6 +1418,7 @@
       renderAll();
       selectNode('fab', true);
       window.scrollTo(0, 0);
+      if (store.get(TOUR_KEY) !== '1') setTimeout(startTour, 450);
     };
     if (E.SCENARIOS[scenarioId] && E.SCENARIOS[scenarioId].needsMarketData) {
       fetch('data/market.json', { cache: 'no-cache' })
