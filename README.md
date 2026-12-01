@@ -52,6 +52,16 @@ and ship to customers around the world, while a crisis hits every two quarters.
 |---|---|---|
 | <img src="docs/screenshots/phone-map-zh.png" width="260" alt="Phone: portrait supply chain map"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="Phone: customer orders"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="Phone: equipment card with machine illustrations"> |
 
+**First-person fab walk:** gown up and walk the Taiwan cleanroom, then cowork with operators for a bonus this quarter.
+
+| Litho bay under yellow light | Coworking with the equipment engineer |
+|---|---|
+| ![First-person view of the yellow-lit lithography bay with an EUV scanner and a technician](docs/screenshots/fab3d-litho.png) | ![Clearing a tool alarm with the equipment engineer](docs/screenshots/fab3d-cowork.png) |
+
+| History charts | Phone: CP bin map quiz (Traditional Chinese) |
+|---|---|
+| ![Cash, profit, utilization, yield and reputation charts](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="Phone: yield engineer asks you to read a CP bin map"> |
+
 ---
 
 ## Features
@@ -69,7 +79,16 @@ and ship to customers around the world, while a crisis hits every two quarters.
 - **English and Traditional Chinese**, switchable at any time.
 - **Desktop, tablet and phone layouts**, installable as a PWA, works offline, autosaves.
 - **Five scenarios** including a guided tutorial, plus shareable challenge links so friends can play the same seed.
-- **No dependencies:** plain HTML, CSS and JavaScript, with no build step and no tracking.
+- **First-person fab walk (3D):** walk the Taiwan cleanroom: metrology, etch and deposition cluster tools, a yellow-lit litho bay
+  whose EUV and DUV count matches what you bought, and AMHS carriers on the overhead rail. Talk to five operators in
+  bunny suits and cowork on four tasks (stage alignment, clearing a tool alarm, hand-carrying a hot-lot FOUP, reading a CP
+  bin map) for a bonus this quarter. Keyboard and mouse on desktop, a virtual joystick on phones.
+- **Animations:** each quarter replays on the map (wafers, dies, packages and revenue flowing stage by stage), crises hit
+  with effects (earthquake shake, a blocked lane snapping red, an AI boom surge), and cash and reputation count up and down.
+- **Achievements, a daily challenge, history charts and a post-game analysis** that shows where the money went, which
+  stage was the bottleneck each quarter, and what to try next time.
+- **No build step:** plain HTML, CSS and JavaScript with no tracking. The only external library is three.js, loaded from
+  cdnjs only when you enter the 3D fab.
 
 ---
 
@@ -102,7 +121,11 @@ and ship to customers around the world, while a crisis hits every two quarters.
 5. Press **End Quarter**. A report shows the results and any new crisis.
 
 ### Other controls
-- **⋯ menu:** records, glossary, copy a challenge link, export or import a save.
+- **⋯ menu:** charts, achievements, records, glossary, copy a challenge link, export or import a save.
+- **Walk the fab floor** (Fab card or Fab node): WASD / arrow keys to move, drag or click to look, E to interact, Esc to
+  leave. On phones, use the left thumb to move, drag on the right to look and tap Use. Each cowork task can be done once
+  per quarter: stage alignment and the bin-map quiz raise fab yield, clearing the alarm raises Taiwan GPU capacity, and
+  the hot-lot FOUP raises CoWoS throughput.
 - Progress is saved automatically in your browser, so you can close the page and continue later.
 
 ---
@@ -165,6 +188,7 @@ OSAT → Customers.
 | **2023 AI Boom** | Fast GPU demand growth and two AI booms. CoWoS and HBM decide everything. |
 | **Geopolitical Storm** | Route blocks, a typhoon and an earthquake. Build backup fabs before the TW → MY lane closes. |
 | **Market-linked** | Demand and spot prices follow `data/market.json`, which you can replace with your own series. |
+| **Daily challenge** | Everyone gets the same seed on the same day (YYYYMMDD), so you can compare scores with friends. |
 
 ---
 
@@ -258,6 +282,10 @@ compression, caching, MIME types and security headers.
 ├── js/engine.js          game rules: deterministic, seeded RNG, no DOM; all balance numbers live in CONFIG
 ├── js/ui.js              map, controls, live preview, dialogs, saves, records, PWA registration
 ├── js/i18n.js            English / Traditional Chinese text, industry notes, glossary, tutorial tips
+├── js/i18n-extra.js      text for animations, achievements, charts and the fab walk
+├── js/fx.js              animations: quarter playback, crisis effects, number tweens, toasts
+├── js/meta.js            achievements, daily challenge seed, history charts, post-game analysis
+├── js/fab3d.js           first-person 3D fab (three.js, loaded on demand) with operators and cowork tasks
 ├── js/art.js             detailed SVG illustrations of machines and materials
 ├── js/icons.js           small line icons for the map and labels
 ├── js/balance.js         bot strategies for the balance lab
@@ -306,7 +334,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **邊玩邊學**：每個危機和每個節點都有「產業背景」說明，另有名詞解釋（EUV、CoWoS、HBM、CP、FT、RMA、D0⋯）。
 - **精細插圖**：EUV／DUV 曝光機、CoWoS 剖面、ATE 測試機、晶圓廠，以及晶圓 bin map、光阻與塗佈機、HBM 堆疊。
 - **中英文介面**、**電腦／平板／手機三種版面**、可**安裝到手機主畫面離線玩**、**自動存檔**。
-- **零依賴**：純 HTML／CSS／JavaScript，不需要編譯、沒有追蹤程式。
+- **不需要編譯**：純 HTML／CSS／JavaScript、沒有追蹤程式；唯一的外部函式庫是 three.js，只在進入 3D 晶圓廠時才從 cdnjs 載入。
 
 ### 畫面導覽
 整個遊戲是**單一畫面**，由下面幾個區塊組成。
@@ -359,6 +387,32 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 |---|---|---|
 | <img src="docs/screenshots/phone-map-zh.png" width="260" alt="手機版地圖"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="手機版訂單"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="手機版設備卡片"> |
 
+### 第一人稱晶圓廠、動畫與成就
+- **走進晶圓廠（3D 第一人稱）**：在「晶圓代工」卡片或地圖上的晶圓廠節點，點「走進晶圓廠」。換好無塵衣進入台灣廠：入口有量測機台與倉儲，中段是蝕刻／薄膜機台，最裡面是黃光區。黃光區裡 EUV、DUV 的台數會跟你在遊戲中買的一樣，空位會標示「預留機位」。天花板軌道上的天車（OHT）會一直載著 FOUP 跑。
+- **和作業員合作**：五位穿無塵衣的作業員會在廠內走動，靠近後按 E（手機按「互動」）就能說話，他們會依你目前的遊戲狀況說不同的話。四個合作任務每季各能做一次，完成後本季就有加成：
+
+  | 作業員 | 任務 | 本季加成 |
+  |---|---|---|
+  | 黃光技術員 小美 | 晶圓平台校正（抓準時機按「鎖定」） | 晶圓良率 +2 點 |
+  | 設備工程師 俊浩 | 排除蝕刻機警報（記住並重複按鈕順序） | 台灣 GPU 產能 +4% |
+  | 天車操作員 阿健 | 親手把急件 FOUP 從倉儲搬到機台 | CoWoS 產能 +5% |
+  | 良率工程師 蘇菲 | 看 CP bin map 判斷原因（問答） | 晶圓良率 +1.5 點 |
+
+  值班主管 阿俊則會做本季簡報：目前的瓶頸和危機。
+- **操作方式**：電腦用 WASD／方向鍵移動、按住滑鼠拖曳轉視角、E 互動、Esc 離開；手機用左手拇指搖桿移動、右側拖曳轉視角、「互動」鍵互動。
+- **季末動畫**：按「結束本季」後，地圖會依序播放材料投片、晶圓出廠、封裝、測試到出貨營收，塞車處會標出「排隊中」，可按「略過」。
+- **危機特效**：地震時地圖會震動、航線被封鎖時會斷成紅線、AI 算力爆發時客戶端會發光。
+- **成就與每日挑戰**：有 13 個成就，例如第一次交貨、邁入 3nm、零缺陷、S 級，解鎖時會跳出通知；「每日挑戰」讓所有人當天玩同一個種子。
+- **圖表與賽後分析**：「⋯ → 圖表」可看現金、損益、產能使用率、良率、商譽的走勢。遊戲結束時會顯示錢花到哪裡、每季瓶頸在哪，以及下次可以改進的地方。
+
+| 黃光區（第一人稱） | 和設備工程師合作 |
+|---|---|
+| ![黃光區](docs/screenshots/fab3d-litho.png) | ![排除機台警報](docs/screenshots/fab3d-cowork.png) |
+
+| 歷史圖表 | 手機：CP bin map 問答 |
+|---|---|
+| ![歷史圖表](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="手機版 bin map 問答"> |
+
 ### 怎麼玩
 1. 打開網址，在「New game／新遊戲」選 **Tutorial（新手教學）**。右上角「中文／EN」可切換語言。
 2. **每一季的流程**：
@@ -390,6 +444,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/ui.js` | 地圖、輸入卡片、即時試算、彈出視窗、存檔、戰績 |
 | `js/i18n.js` | 中英文文字、產業背景、名詞解釋、教學提示 |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
+| `js/fx.js` | 季末播放動畫、危機特效、數字動畫、通知 |
+| `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
+| `js/fab3d.js` | 第一人稱 3D 晶圓廠與作業員合作任務（進入時才從 cdnjs 載入 three.js） |
+| `js/i18n-extra.js` | 上述新功能的中英文文字 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |
