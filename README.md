@@ -71,6 +71,21 @@ house or the test house), walk it, read the ⓘ kiosks and cowork with operators
 |---|---|
 | ![ATE testers and handlers sorting chips into pass and fail bins](docs/screenshots/test3d-ft.png) | ![Burn-in kiosk explanation card](docs/screenshots/test3d-kiosk.png) |
 
+**The floor reflects your plan:** an overloaded litho bay with FOUPs queuing and a new EUV being installed; the packaging
+house during an HBM shortage with the line-status board; trays queuing at the bonders; the bonding mini-game.
+
+| Overloaded fab, EUV being installed | HBM short, line-status board |
+|---|---|
+| ![FOUPs queuing in red-marked areas in front of litho tools and a crated EUV under installation](docs/screenshots/live-litho.png) | ![Line-status board showing 140% utilization, events, HBM shortage and installs](docs/screenshots/live-pkg-hbm.png) |
+
+| Trays queuing at the bonders | Bonding alignment mini-game |
+|---|---|
+| ![Trays waiting in front of chip-on-wafer bonders](docs/screenshots/live-pkg-queue.png) | ![Align the die to the interposer target before it drifts](docs/screenshots/mini-bond.png) |
+
+| Phone: bin sorting at final test | Phone: SPC chart in the Korea fab |
+|---|---|
+| <img src="docs/screenshots/phone-mini-sort-zh.png" width="260" alt="Phone: sort chips into PASS or FAIL against the datasheet"> | <img src="docs/screenshots/phone-mini-spc-zh.png" width="260" alt="Phone: read an SPC control chart to qualify a tool"> |
+
 | History charts | Phone: D-pad and zones (Traditional Chinese) |
 |---|---|
 | ![Cash, profit, utilization, yield and reputation charts](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="260" alt="Phone: fab walk with the left-thumb D-pad"> <img src="docs/screenshots/phone-zones-zh.png" width="260" alt="Phone: zones panel to jump between areas"> |
@@ -98,12 +113,30 @@ house or the test house), walk it, read the ⓘ kiosks and cowork with operators
     an ion implanter with a pulsing beam, and a yellow-lit litho bay whose EUV and DUV count matches what you bought.
     Five operators in bunny suits and four cowork tasks (stage alignment, clearing a tool alarm, carrying a hot-lot FOUP,
     reading a CP bin map) give a bonus this quarter.
-  - **Korea / Arizona fab modules:** unlocked once you build advanced-node capacity there.
+  - **Korea / Arizona fab modules:** unlocked once you build advanced-node capacity there (the chooser shows when a
+    module under construction will be ready).
   - **Advanced packaging house:** HBM dry cabinets, dicing saws and laser grooving, chip-on-wafer bonders, a reflow
     conveyor, underfill dispensing, a molding press and a rotating CoWoS model.
   - **Test house:** stepping wafer probers, ATE + handlers sorting pass/fail, burn-in ovens, SLT racks and tape & reel.
   - Every site has glowing **ⓘ kiosks** that explain the process and its main vendors, and a **Zones** button to jump
-    between areas or change facility. Keyboard and mouse on desktop; on phones a fixed left-thumb **D-pad** (push to the
+    between areas or change facility.
+  - **Cowork in every facility** (each task once per quarter, bonus applies to this quarter's results):
+
+    | Facility | Operator and task | Bonus |
+    |---|---|---|
+    | Taiwan fab | Mei: stage alignment · Sofia: CP bin map | fab yield +2 / +1.5 pts |
+    | Taiwan fab | Joon: clear a tool alarm · Ken: carry a hot-lot FOUP | Taiwan capacity +4% · CoWoS +5% |
+    | Packaging | Hana: align a die to the interposer before it drifts, then bond | GPU packaging yield +2 pts |
+    | Packaging | Luis: flag HBM dry cabinets above 5% RH | +4% usable HBM kits |
+    | Test house | Priya: sort chips PASS/FAIL against the datasheet · Tom: probe-card change in order | tester hours +4% each |
+    | Korea / Arizona | Minji / Jake: read an SPC control chart to qualify a tool | that site's yield +2.5 pts |
+  - **The floor reflects your plan:** an entrance **line-status board** shows this quarter's utilization, live events,
+    HBM stock and equipment being installed. Overloaded sites show lots queuing in red-marked areas in front of the
+    bottleneck tools; under-used sites have tools idle on yellow lights; earthquakes shake the floor and trip tools, a
+    photoresist shortage idles litho, a substrate crunch stops a bonder, an AI boom piles rush lots, HBM cabinets empty out
+    when HBM is short, typhoons and export blocks leave shipments on hold, and newly bought EUV/DUV, CoWoS lines and testers
+    appear as crates under installation with the quarter they will be ready.
+  - Keyboard and mouse on desktop; on phones a fixed left-thumb **D-pad** (push to the
     edge to run), drag on the right to look and a Use button.
 - **Animations:** each quarter replays on the map (wafers, dies, packages and revenue flowing stage by stage), crises hit
   with effects (earthquake shake, a blocked lane snapping red, an AI boom surge), and cash and reputation count up and down.
@@ -169,8 +202,8 @@ close it. The same explanations are in the glossary (⋯ → Glossary).
 - **Walk the fabs** (Fab card or Fab node): choose a facility, then WASD / arrow keys to move (Shift runs), drag or click
   to look, E to interact or read a kiosk, Zones to jump to an area or change facility, Esc to leave. On phones, use the
   D-pad at the bottom left (push to the edge to run), drag on the right to look and tap Use. Each cowork task can be done once
-  per quarter: stage alignment and the bin-map quiz raise fab yield, clearing the alarm raises Taiwan GPU capacity, and
-  the hot-lot FOUP raises CoWoS throughput.
+  per quarter, and the Fab card shows every bonus earned this quarter (yield, capacity, CoWoS, packaging yield, HBM, tester
+  hours, Korea/Arizona yield).
 - Progress is saved automatically in your browser, so you can close the page and continue later.
 
 ---
@@ -470,7 +503,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 ### 第一人稱晶圓廠、動畫與成就
 - **走進工廠（3D 第一人稱）**：在「晶圓代工」卡片或地圖上的晶圓廠節點，點「走進工廠」，先**選擇要參觀的廠區**：
   - **台灣超大晶圓廠**（依製程分 5 區）：入口的量測機台與倉儲 → 蝕刻／薄膜叢集機台（玻璃上蓋下的機械手臂在轉、天車把 FOUP 垂降到機台上）→ CMP 研磨（研磨盤旋轉、研磨頭來回）與濕式清洗（機械手臂把晶圓依序浸入化學槽）→ 垂直爐管（晶舟升降、管子發光）與離子植入機（離子束閃爍、晶圓轉盤）→ 黃光區。黃光區裡 EUV、DUV 的台數會跟你在遊戲中買的一樣，空位會標示「預留機位」。天花板軌道上的天車（OHT）會一直載著 FOUP 跑。
-  - **韓國／亞利桑那晶圓模組**：要先在「設備」卡片於當地建置先進製程產能才會開放。
+  - **韓國／亞利桑那晶圓模組**：要先在「設備」卡片於當地建置先進製程產能才會開放；興建中的模組會顯示第幾季完工。
   - **先進封裝廠（CoWoS）**：進料與 HBM 防潮櫃 → 切割機（刀片高速旋轉）與雷射開槽 → CoW 晶片接合機（接合頭把晶粒放上中介層）→ 迴焊爐輸送帶與底部填膠 → 封膠壓機，以及一座會旋轉的 CoWoS 剖面模型。
   - **測試廠（OSAT）**：晶圓針測機（載台一格一格移動）→ ATE 與分類機（把晶片分到良品／不良品區）→ 預燒爐、系統級測試機架、捲帶包裝機。
   - 每個區域都有發光的 **ⓘ 資訊站**，靠近按 E（手機按「互動」）就會說明這台機台在做什麼、主要廠商是誰。上方的 **「區域」** 按鈕可以直接傳送到某個區域，或「換廠區」。
@@ -484,6 +517,23 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   | 良率工程師 蘇菲 | 看 CP bin map 判斷原因（問答） | 晶圓良率 +1.5 點 |
 
   值班主管 阿俊則會做本季簡報：目前的瓶頸和危機。
+
+  **其他廠區也有合作任務**（每季各一次，加成套用在本季結果）：
+
+  | 廠區 | 作業員 | 任務 | 本季加成 |
+  |---|---|---|---|
+  | 先進封裝廠 | 接合工程師 花子 | 用方向鍵把晶粒對準中介層標記，趁漂移前按「接合」 | GPU 封裝良率 +2 點 |
+  | 先進封裝廠 | 物料技術員 路易 | 找出濕度超過 5% RH 的 HBM 防潮櫃 | 可用 HBM 多 4% |
+  | 測試廠 | 測試工程師 普莉雅 | 照規格（Fmax ≥ 2.00 GHz、漏電 ≤ 30 mA）把晶片分成 PASS／FAIL | 測試工時 +4% |
+  | 測試廠 | 針測技術員 阿湯 | 依正確順序更換探針卡 | 測試工時 +4% |
+  | 韓國／亞利桑那 | 敏智／Jake | 判讀 SPC 管制圖，驗證新機台 | 該廠良率 +2.5 點 |
+
+- **工廠會反映你的經營狀況**：
+  - **產線狀態看板**：每個廠區入口都有一塊看板，顯示本季計畫的產能使用率、進行中的事件、HBM 庫存、安裝中的設備，靠近按 E 可看說明。
+  - **超載**：使用率超過 100% 時，瓶頸機台前面會出現紅色排隊區，堆滿 FOUP（晶圓廠）或 Tray 盤（封裝／測試廠）。
+  - **閒置**：使用率太低時，部分機台亮黃燈、動畫停止，提醒你閒置機台一樣要攤提折舊。
+  - **危機畫面**：地震時畫面會搖晃、部分機台亮紅燈；光阻短缺時黃光區大多停機；載板短缺讓接合機停擺；AI 爆發時接合機前堆滿急件；HBM 缺料時防潮櫃幾乎是空的；颱風或出口管制時測試廠門口堆著「出貨暫停」的貨。
+  - **新設備安裝**：買了 EUV／DUV、CoWoS 產線或測試機，下一季就會看到木箱、鷹架和施工人員，上面標示第幾季完成。
 - **操作方式**：電腦用 WASD／方向鍵移動（Shift 跑步）、按住滑鼠拖曳轉視角、E 互動、Esc 離開。**手機／平板**：左下角有固定的**方向鍵（▲▼◀▶ 搖桿）**，用左手拇指推動就能走，推到最外圈會跑步；右半邊螢幕拖曳轉視角；右下「互動」鍵和作業員說話或看資訊站。
 - **季末動畫**：按「結束本季」後，地圖會依序播放材料投片、晶圓出廠、封裝、測試到出貨營收，塞車處會標出「排隊中」，可按「略過」。
 - **危機特效**：地震時地圖會震動、航線被封鎖時會斷成紅線、AI 算力爆發時客戶端會發光。
@@ -505,6 +555,18 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 測試廠：成品測試 | 測試廠：資訊站說明 |
 |---|---|
 | ![ATE 與分類機](docs/screenshots/test3d-ft.png) | ![預燒資訊站](docs/screenshots/test3d-kiosk.png) |
+
+| 超載的黃光區與安裝中的 EUV | HBM 缺料與產線狀態看板 |
+|---|---|
+| ![FOUP 在紅色區域排隊](docs/screenshots/live-litho.png) | ![產線狀態看板](docs/screenshots/live-pkg-hbm.png) |
+
+| 接合機前排隊的 Tray 盤 | 晶片接合對位小遊戲 |
+|---|---|
+| ![Tray 盤排隊](docs/screenshots/live-pkg-queue.png) | ![接合對位](docs/screenshots/mini-bond.png) |
+
+| 手機：成品測試分 bin | 手機：韓國廠 SPC 管制圖 |
+|---|---|
+| <img src="docs/screenshots/phone-mini-sort-zh.png" width="260" alt="手機分 bin 小遊戲"> | <img src="docs/screenshots/phone-mini-spc-zh.png" width="260" alt="手機 SPC 管制圖"> |
 
 | 手機：選擇廠區 | 手機：左手方向鍵 | 手機：區域快速移動 |
 |---|---|---|

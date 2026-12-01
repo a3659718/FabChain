@@ -140,7 +140,7 @@
 
   const LIMIT_KEYS = ['capacity', 'blueprints', 'wafers', 'resist'];
   /** Caps on cowork bonuses (absolute yield points, capacity fractions). */
-  const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05 };
+  const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05, pkgYield: 0.02, hbm: 0.04, test: 0.08, yieldKR: 0.025, yieldUS: 0.025 };
 
   const CUSTOMERS = {
     gpu: ['Hyperscaler Alpha', 'AI Lab Borealis', 'Cloud Cirrus', 'Sovereign AI Delta', 'Model Forge Inc.'],
@@ -422,11 +422,10 @@
       spotMcu: clampInt(d.spotMcu, 0, 100000000),
       acceptOrders: Array.isArray(d.acceptOrders) ? d.acceptOrders.slice() : [],
       // one-quarter bonuses earned by coworking with operators in the first-person fab
-      cowork: {
-        yield: clamp(Number((d.cowork || {}).yield) || 0, 0, COWORK_MAX.yield),
-        capacity: clamp(Number((d.cowork || {}).capacity) || 0, 0, COWORK_MAX.capacity),
-        cowos: clamp(Number((d.cowork || {}).cowos) || 0, 0, COWORK_MAX.cowos)
-      }
+      cowork: Object.keys(COWORK_MAX).reduce((o, k) => {
+        o[k] = clamp(Number((d.cowork || {})[k]) || 0, 0, COWORK_MAX[k]);
+        return o;
+      }, {})
     };
     CONFIG.equipmentOrder.forEach((k) => { out[k] = clampInt(d[k], 0, 5); });
     SITES.forEach((s) => { out['gpuStarts' + s] = clampInt(d['gpuStarts' + s], 0, 100000); });
@@ -507,7 +506,8 @@
     const P = CONFIG.products.gpu;
     const area = P.dieArea * CONFIG.arch[arch || 'mono'].areaFactor;
     const y = Math.exp(-area * state.d0[node] * CONFIG.sites[site].d0Mult);
-    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty + (m.coworkYield || 0), 0.05, 0.99);
+    const siteBonus = (m.coworkSiteYield && m.coworkSiteYield[site]) || 0;
+    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty + (m.coworkYield || 0) + siteBonus, 0.05, 0.99);
   }
   function mcuYield(state, m) {
     const P = CONFIG.products.mcu;
@@ -773,6 +773,7 @@
     }
     const m = getModifiers(state, q);
     m.coworkYield = d.cowork.yield;
+    m.coworkSiteYield = { KR: d.cowork.yieldKR, US: d.cowork.yieldUS };
     m.cowosFactor *= 1 + d.cowork.cowos;
 
     // 4. Field returns
@@ -976,6 +977,7 @@
     // 13. Packaging (GPU needs one HBM kit per unit)
     const pkgStats = {};
     const hbmDef = C.hbm[d.hbmGen];
+    if (d.cowork.hbm > 0) state.packaging.hbm += Math.round(state.packaging.hbm * d.cowork.hbm);
     PRODUCTS.forEach((p) => {
       const P = C.products[p];
       const qd = state.packaging.queue[p];
@@ -985,7 +987,7 @@
       if (p === 'gpu' && state.packaging.hbm < Math.min(load, cap)) { cap = state.packaging.hbm; hbmLimited = true; }
       const lot = takeFromLot(qd, cap);
       const n = lot.good + lot.bad;
-      const yieldEff = p === 'gpu' ? gpuPkgYield(state, arch, d.hbmGen, techKey, stackKey) : state.pkgYield.mcu;
+      const yieldEff = p === 'gpu' ? Math.min(0.995, gpuPkgYield(state, arch, d.hbmGen, techKey, stackKey) + d.cowork.pkgYield) : state.pkgYield.mcu;
       const newlyBad = Math.round(lot.good * (1 - yieldEff));
       let cost = n * P.pkgCostPerUnit;
       let vm = lot.vm;
@@ -1014,10 +1016,11 @@
     // 14. Final test (FT + burn-in) → ship to customers
     const r3 = legRoute(m, 'l3', d.legMode.l3);
     report.routes.l3 = r3;
-    let hoursLeft = state.capacity.testHours;
+    const testCap = Math.round(state.capacity.testHours * (1 + d.cowork.test));
+    let hoursLeft = testCap;
     let hoursNeeded = 0;
     let hoursUsed = 0;
-    const testStats = { mode: tp.mode, coverage: tp.coverage, catchRate: tp.catchRate, timeFactor: tp.timeFactor, hoursCap: state.capacity.testHours };
+    const testStats = { mode: tp.mode, coverage: tp.coverage, catchRate: tp.catchRate, timeFactor: tp.timeFactor, hoursCap: testCap };
     PRODUCTS.forEach((p) => {
       const P = C.products[p];
       const hpu = P.testHoursPerUnit * tp.timeFactor;

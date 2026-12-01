@@ -546,7 +546,7 @@ details summary { cursor: pointer; color: var(--muted); margin: 6px 0; }
 .linkbtn.walk { color: var(--c-fab); display: block; }
 .cowork-hint { margin: -4px 0 8px; }
 body.fw-open { overflow: hidden; }
-.fabwalk { position: fixed; inset: 0; z-index: 80; background: #0b1220; touch-action: none; user-select: none; -webkit-user-select: none; }
+.fabwalk { position: fixed; inset: 0; z-index: 120; background: #0b1220; touch-action: none; user-select: none; -webkit-user-select: none; }
 .fw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .fw-top {
   position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
@@ -680,3 +680,21 @@ body.tour-open #toasts { display: none; }
   .fw-zones-btn { margin-left: auto; }
   .fw-zones { top: calc(84px + var(--safe-t)); }
 }
+
+/* ---------- facility cowork mini-games ---------- */
+.fw-fac-tasks { font: 600 11px var(--mono); color: #fde68a; }
+.fw-fac-tasks.all { color: #86efac; }
+.mg-sq { border-radius: 10px; }
+.mg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.mg-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line-2); background: #0a1322; color: #e2e8f0; font: 12px var(--mono); cursor: pointer; }
+.mg-cell b { color: var(--muted); font-size: 11px; }
+.mg-cell.flag { border-color: #f87171; background: rgba(248, 113, 113, 0.18); color: #fecaca; }
+.mg-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.mg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px var(--mono); }
+.mg-bin { min-width: 64px; }
+.mg-bin.pass { border-color: #34d399; color: #86efac; }
+.mg-bin.fail { border-color: #f87171; color: #fca5a5; }
+.mg-steps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.mg-step { justify-content: flex-start; text-align: left; }
+.mg-step.ok { border-color: #34d399; color: #86efac; }
+.mg-chart { display: block; margin: 0 auto 10px; border-radius: 8px; max-width: 100%; }

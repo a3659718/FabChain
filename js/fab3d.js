@@ -32,8 +32,17 @@
     return threePromise;
   }
 
-  const TASKS = ['align', 'alarm', 'foup', 'binmap'];
-  const BONUS = { align: ['yield', 0.02], alarm: ['capacity', 0.04], foup: ['cowos', 0.05], binmap: ['yield', 0.015] };
+  // cowork tasks offered in each facility (each works once per quarter)
+  const TASKS_BY_FAC = {
+    fabTW: ['align', 'alarm', 'foup', 'binmap'], fabKR: ['qualKR'], fabUS: ['qualUS'], pkg: ['bond', 'hbm'], test: ['sort', 'probe']
+  };
+  const TASKS = Object.keys(TASKS_BY_FAC).reduce((a, k) => a.concat(TASKS_BY_FAC[k]), []);
+  const BONUS = {
+    align: ['yield', 0.02], alarm: ['capacity', 0.04], foup: ['cowos', 0.05], binmap: ['yield', 0.015],
+    bond: ['pkgYield', 0.02], hbm: ['hbm', 0.04], sort: ['test', 0.04], probe: ['test', 0.04],
+    qualKR: ['yieldKR', 0.025], qualUS: ['yieldUS', 0.025]
+  };
+  const PCT1 = ['yield', 'pkgYield', 'yieldKR', 'yieldUS']; // shown as points with one decimal
   const FACILITIES = ['fabTW', 'fabKR', 'fabUS', 'pkg', 'test'];
   // touch controls for phones/tablets and any narrow window
   const touchUi = () => ('ontouchstart' in root) || navigator.maxTouchPoints > 0 || (root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || root.innerWidth < 900;
@@ -63,13 +72,21 @@
     ui.zonesBtn.classList.add('hidden');
     ui.guide.classList.add('hidden');
     ui.exit.textContent = t('fw.exit');
+    const doneList = opts.done || [];
+    const installs = opts.context.installs || [];
     ui.chooser.innerHTML = '<p class="fw-choose-hint">' + escapeHtml(t('fw.chooseHint')) + '</p><div class="fw-fac-grid">' +
       FACILITIES.map((f) => {
         const locked = facilityLocked(f, opts.context);
+        const list = TASKS_BY_FAC[f];
+        const nDone = list.filter((k) => doneList.indexOf(k) >= 0).length;
+        const build = installs.find((i) => i.type === f);
+        const lockText = build ? t('fw.building', { q: build.ready }) : t('fw.lockedSite');
         return '<button type="button" class="fw-fac' + (locked ? ' locked' : '') + '" data-fac="' + f + '"' + (locked ? ' disabled' : '') + '>' +
           '<span class="fw-fac-top"><b>' + escapeHtml(t('fac.' + f + '.name')) + '</b><small>' + escapeHtml(t('fac.' + f + '.loc')) + '</small></span>' +
           '<span class="fw-fac-desc">' + escapeHtml(t('fac.' + f + '.desc')) + '</span>' +
-          '<span class="fw-fac-zones">' + escapeHtml(locked ? t('fw.lockedSite') : t('fac.' + f + '.zones')) + '</span></button>';
+          '<span class="fw-fac-zones">' + escapeHtml(locked ? lockText : t('fac.' + f + '.zones')) + '</span>' +
+          (locked ? '' : '<span class="fw-fac-tasks' + (nDone === list.length ? ' all' : '') + '">' + escapeHtml(t('fw.facTasks', { n: nDone, total: list.length })) + '</span>') +
+          '</button>';
       }).join('') + '</div>';
     Array.prototype.forEach.call(ui.chooser.querySelectorAll('.fw-fac'), (b) => {
       b.addEventListener('click', () => enter(ui, opts, b.dataset.fac));
@@ -147,12 +164,16 @@
     const ctx = opts.context;
     const done = new Set(opts.done || []);
     const isFab = fac.indexOf('fab') === 0;
-    const hasTasks = fac === 'fabTW';
+    const facTasks = TASKS_BY_FAC[fac] || [];
+    const isTW = fac === 'fabTW';
+    const util = ctx.util || {};
+    const events = ctx.events || [];
+    const inTaiwan = fac === 'fabTW' || fac === 'pkg' || fac === 'test';
     ui.loading.classList.add('hidden');
     ui.cross.classList.remove('hidden');
     ui.help.classList.remove('hidden');
     ui.zonesBtn.classList.remove('hidden');
-    ui.guide.classList.toggle('hidden', !hasTasks);
+    ui.guide.classList.toggle('hidden', !isTW);
     ui.tasks.classList.remove('hidden');
     ui.title.textContent = t('fac.' + fac + '.name') + ' · Q' + ctx.quarter;
     ui.exit.textContent = t('fw.exit');
@@ -190,6 +211,9 @@
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
     const cyl = (r, h, mat, seg, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 20), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
     const updaters = [];
+    const tools = [];
+    // tool animation that stops while the tool is idle (low utilization, crisis)
+    const anim = (g, fn) => updaters.push((dt, time) => { if (!g.userData.idle) fn(dt, time); });
     const interactables = [];
     const colliders = [];
     const npcs = [];
@@ -278,6 +302,7 @@
         lights.green.material.emissiveIntensity = s === 'run' ? 1.2 : 0.1;
       };
       setState(st);
+      parent.userData.sl = { setState, red: lights.red };
       return { setState, red: lights.red };
     }
     function loadPorts(g, n, w, z, foups) {
@@ -292,11 +317,12 @@
       m.position.set(x, y, z);
       parent.add(m);
     }
-    function place(g, x, z, side) {
+    function place(g, x, z, side, kind) {
       g.position.set(x, 0, z);
       g.rotation.y = side === 'left' ? Math.PI / 2 : side === 'right' ? -Math.PI / 2 : 0;
       scene.add(g);
       addCollider(g, 0.05);
+      tools.push({ g, kind: kind || 'other', side });
       return g;
     }
     function reserved(x, z, w, d) {
@@ -333,6 +359,146 @@
       });
     }
 
+    function pendingInstall(type) {
+      const list = (ctx.installs || []).filter((i) => i.type === type);
+      if (!list.length) return null;
+      return { qty: list.reduce((a, i) => a + i.qty, 0), ready: Math.min.apply(null, list.map((i) => i.ready)) };
+    }
+    // crate, scaffold and a crew where newly bought equipment is being installed
+    function installSite(x, z, side, what, ready) {
+      const g = new THREE.Group();
+      const wood = M(0xc8a165, { roughness: 0.9 });
+      g.add(box(2.0, 1.5, 1.8, wood, 0, 0.75, -0.2));
+      [[-1.2, -1.2], [1.2, -1.2], [-1.2, 0.9], [1.2, 0.9]].forEach((q) => g.add(box(0.06, 2.6, 0.06, MAT.orange, q[0], 1.3, q[1])));
+      g.add(box(2.46, 0.06, 0.06, MAT.orange, 0, 2.6, -1.2));
+      g.add(box(2.46, 0.06, 0.06, MAT.orange, 0, 2.6, 0.9));
+      g.add(box(2.3, 1.6, 2.0, MAT.clearGlass, 0, 0.8, -0.2));
+      const ph = Math.random() * 6;
+      const beacon = cyl(0.08, 0.12, M(0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 1 }), 12, 1.2, 2.72, 0.9);
+      g.add(beacon);
+      tag(g, t('fw.installing', { what, q: ready }), 0, 2.15, 1.0, 2.2);
+      updaters.push((dt, time) => { beacon.material.emissiveIntensity = Math.sin(time * 6 + ph) > 0 ? 1.4 : 0.1; });
+      place(g, x, z, side, 'install');
+      const wx = x + (x < 0 ? 2.1 : -2.1);
+      addNpc({ id: null, accent: 0xf59e0b, path: [[wx, z + 0.7], [wx, z - 0.7]] });
+    }
+    function frontOf(tool) {
+      const b = new THREE.Box3().setFromObject(tool.g);
+      const left = tool.side === 'left';
+      return { x: left ? b.max.x + 0.32 : b.min.x - 0.32, z: (b.min.z + b.max.z) / 2 };
+    }
+    // a waiting queue in front of an overloaded tool: FOUPs in the fab, trays in packaging/test
+    function queueAt(tool, n, kind) {
+      const f = frontOf(tool);
+      for (let i = 0; i < n; i++) {
+        const col = i % 3;
+        const lvl = Math.floor(i / 3);
+        const m = kind === 'foup'
+          ? box(0.42, 0.36, 0.38, M(0xfca5a5, { emissive: 0x7f1d1d, emissiveIntensity: 0.25 }), f.x, 0.18 + lvl * 0.37, f.z - 0.5 + col * 0.5)
+          : box(0.4, 0.08, 0.34, MAT.green, f.x, 0.04 + lvl * 0.09, f.z - 0.5 + col * 0.5);
+        scene.add(m);
+      }
+      const mark = box(0.5, 0.01, 1.6, M(0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5, transparent: true, opacity: 0.45 }), f.x, 0.006, f.z);
+      scene.add(mark);
+    }
+    function setIdle(tool, how) {
+      tool.g.userData.idle = true;
+      if (tool.g.userData.sl) tool.g.userData.sl.setState(how || 'idle');
+    }
+    const UTIL_KEY = { fabTW: 'fab', fabKR: 'fabKR', fabUS: 'fabUS', pkg: 'cowos', test: 'test' };
+    const LOAD_KINDS = {
+      fab: { work: ['euv', 'duv', 'etch', 'cmp', 'furnace', 'implant', 'wet'], queue: ['euv', 'duv', 'etch'], item: 'foup' },
+      pkg: { work: ['bond', 'saw', 'reflow', 'uf', 'mold', 'laser'], queue: ['bond', 'saw'], item: 'tray' },
+      test: { work: ['probe', 'ft', 'burnin'], queue: ['ft', 'probe'], item: 'tray' }
+    };
+    function loadLevel(u) {
+      if (u == null || !isFinite(u)) return 'na';
+      if (u > 1.02) return 'over';
+      if (u < 0.35) return 'low';
+      if (u < 0.7) return 'mid';
+      return 'ok';
+    }
+    const uNow = util[UTIL_KEY[fac]];
+    const level = loadLevel(uNow);
+    let shake = 0;
+
+    /** Make the floor match the plan: idle tools, queues at the bottleneck, crisis effects. */
+    function applyState() {
+      const L = LOAD_KINDS[isFab ? 'fab' : fac];
+      const work = tools.filter((x) => L.work.indexOf(x.kind) >= 0 && !(alarmTool && x.g === alarmTool.g));
+      if (level === 'low' || level === 'mid') {
+        const every = level === 'low' ? 2 : 3;
+        work.forEach((x, i) => { if (i % every === 1) setIdle(x); });
+      }
+      if (level === 'over') {
+        const n = Math.max(2, Math.min(6, Math.round((uNow - 1) * 12) + 2));
+        tools.filter((x) => L.queue.indexOf(x.kind) >= 0).forEach((x) => queueAt(x, n, L.item));
+      }
+      if (inTaiwan && events.indexOf('earthquake') >= 0) {
+        work.filter((x, i) => i % 4 === 0).forEach((x) => setIdle(x, 'alarm'));
+        updaters.push((dt, time) => { shake = (time % 7) < 1.1 ? 0.035 : 0; });
+        sign(t('fw.signQuake'), 0, isFab ? -8.4 : -5.2, 0, '#ef4444', '#ffffff');
+      }
+      if (isFab && events.indexOf('resistShortage') >= 0) {
+        tools.filter((x) => x.kind === 'euv' || x.kind === 'duv').forEach((x, i) => { if (i > 0) setIdle(x); });
+        sign(t('fw.signResist'), 0, -33.6, 0, '#b45309', '#fff7ed');
+      }
+      if (fac === 'pkg') {
+        if (events.indexOf('cowosCrunch') >= 0) {
+          const b = tools.find((x) => x.kind === 'bond');
+          if (b) setIdle(b, 'alarm');
+          sign(t('fw.signCrunch'), 0, -11.4, 0, '#ef4444', '#ffffff');
+        }
+        if (events.indexOf('aiBoom') >= 0) {
+          tools.filter((x) => x.kind === 'bond').forEach((x) => queueAt(x, 3, 'tray'));
+          sign(t('fw.signBoom'), 0, -4.8, 0, '#7c3aed', '#f5f3ff');
+        }
+        if (ctx.hbmShort) sign(t('fw.signHbmShort'), 4.6, 2.5, -Math.PI / 2, '#ef4444', '#ffffff');
+      }
+    }
+
+    // line-status board at the entrance: explains what the floor is showing
+    function statusLines() {
+      const lines = [];
+      const pct = uNow != null && isFinite(uNow) ? Math.round(uNow * 100) + '%' : '—';
+      const col = { over: '#f87171', low: '#fbbf24', mid: '#fde68a', ok: '#34d399', na: '#94a3b8' }[level];
+      lines.push({ text: t('st.util', { v: pct }) + ' · ' + t('st.' + level), color: col });
+      const evNames = (ctx.eventNames || []).filter(Boolean);
+      lines.push({ text: evNames.length ? t('st.events', { list: evNames.join(', ') }) : t('st.noEvents'), color: evNames.length ? '#f87171' : '#94a3b8' });
+      if (fac === 'pkg') lines.push({ text: ctx.hbmShort ? t('st.hbmShort') : t('st.hbmOk', { v: Math.round(Math.min(1, ctx.hbmFill == null ? 1 : ctx.hbmFill) * 100) }), color: ctx.hbmShort ? '#f87171' : '#a5f3fc' });
+      const inst = (ctx.installs || []).filter((i) => (isFab && fac === 'fabTW' && (i.type === 'euv' || i.type === 'duv')) || (fac === 'pkg' && i.type === 'cowos') || (fac === 'test' && i.type === 'tester'));
+      lines.push({ text: inst.length ? t('st.installs', { list: inst.map((i) => i.qty + '× ' + t('st.eq.' + i.type) + ' (Q' + i.ready + ')').join(', ') }) : t('st.noInstalls'), color: '#e2e8f0' });
+      return lines;
+    }
+    function statusBoard(x, z, ry) {
+      const lines = statusLines();
+      const tex = canvasTex(THREE, 768, 420, (g, w, h) => {
+        g.fillStyle = '#0b1726'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#22d3ee'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+        g.fillStyle = '#22d3ee'; g.font = 'bold 40px system-ui, sans-serif'; g.fillText(t('st.title', { q: ctx.quarter }), 28, 62);
+        g.font = '30px system-ui, sans-serif';
+        lines.forEach((l, i) => {
+          g.fillStyle = l.color;
+          let txt = l.text;
+          while (g.measureText(txt).width > w - 56 && txt.length > 4) txt = txt.slice(0, -2);
+          if (txt !== l.text) txt += '…';
+          g.fillText(txt, 28, 132 + i * 72);
+        });
+      });
+      const grp = new THREE.Group();
+      grp.add(box(0.08, 1.4, 0.08, MAT.metal, -0.7, 0.7, -0.05));
+      grp.add(box(0.08, 1.4, 0.08, MAT.metal, 0.7, 0.7, -0.05));
+      grp.add(box(1.72, 0.98, 0.06, MAT.dark, 0, 1.75, -0.04));
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 0.9), new THREE.MeshBasicMaterial({ map: tex }));
+      face.position.set(0, 1.75, 0);
+      grp.add(face);
+      grp.position.set(x, 0, z);
+      grp.rotation.y = ry;
+      scene.add(grp);
+      addCollider(grp, 0.02);
+      interactables.push({ x, z, r: 2.0, label: () => t('fw.readStatus'), act: () => statusCard(lines) });
+    }
+
     /* ---------- tool builders (front faces local +z) ---------- */
     function euvTool() {
       const g = new THREE.Group();
@@ -347,7 +513,7 @@
       screen(g, 0.7, 0.4, 0.9, 1.8, 2.012);
       loadPorts(g, 2, 1.4, 2.35, [true, false]);
       stackLight(g, 1.45, 2.5, 1.7, 'run');
-      updaters.push((dt, time) => { glow.material.emissiveIntensity = 0.7 + Math.sin(time * 9 + g.position.z) * 0.3; });
+      anim(g, (dt, time) => { glow.material.emissiveIntensity = 0.7 + Math.sin(time * 9 + g.position.z) * 0.3; });
       return g;
     }
     function duvTool() {
@@ -386,7 +552,7 @@
       const sl = stackLight(g, 1.05, 1.7, 1.0, st);
       tag(g, label, -0.4, 1.5, 1.31);
       const phase = Math.random() * 6;
-      updaters.push((dt, time) => { arm.rotation.y = phase + Math.sin(time * 0.8 + phase) * 2.4; });
+      anim(g, (dt, time) => { arm.rotation.y = phase + Math.sin(time * 0.8 + phase) * 2.4; });
       return { g, sl };
     }
     function metroTool() {
@@ -417,7 +583,7 @@
       screen(g, 0.6, 0.35, 0.7, 1.25, 1.511);
       loadPorts(g, 2, 1.4, 1.75, [true, true]);
       stackLight(g, 1.1, 1.5, 1.0, 'run');
-      updaters.push((dt, time) => {
+      anim(g, (dt, time) => {
         platens.forEach((p) => { p.rotation.y += dt * 4; });
         heads.forEach((h, i) => { h.m.position.x = h.x + Math.sin(time * 1.3 + i) * 0.25; h.m.rotation.y -= dt * 6; });
       });
@@ -436,7 +602,7 @@
       carrier.add(box(0.5, 0.32, 0.45, MAT.foup, 0, -0.05, 0));
       g.add(carrier);
       screen(g, 0.6, 0.3, 2.3, 0.6, 0.661);
-      updaters.push((dt, time) => {
+      anim(g, (dt, time) => {
         const cycle = (time * 0.18) % 1;
         const slot = Math.min(4, Math.floor(cycle * 5));
         const within = (cycle * 5) % 1;
@@ -460,7 +626,7 @@
       screen(g, 0.5, 0.3, 0, 0.6, 0.661);
       stackLight(g, 0.5, 3.2, 0.4, 'run');
       const ph = Math.random() * 6;
-      updaters.push((dt, time) => {
+      anim(g, (dt, time) => {
         tube.material.emissiveIntensity = 0.9 + Math.sin(time * 2 + ph) * 0.35;
         boat.position.y = 1.0 + (Math.sin(time * 0.35 + ph) * 0.5 + 0.5) * 0.55;
       });
@@ -484,7 +650,7 @@
       g.add(wheel);
       screen(g, 0.6, 0.35, 0.65, 0.5, 2.201);
       stackLight(g, 0.85, 2.0, 1.6, 'run');
-      updaters.push((dt, time) => { beam.material.opacity = 0.45 + Math.abs(Math.sin(time * 6)) * 0.45; wheel.rotation.y += dt * 3; });
+      anim(g, (dt, time) => { beam.material.opacity = 0.45 + Math.abs(Math.sin(time * 6)) * 0.45; wheel.rotation.y += dt * 3; });
       return g;
     }
 
@@ -535,34 +701,46 @@
     function buildFab() {
       const code = fac.slice(3);
       // entrance: metrology + stocker
-      place(metroTool(), -6.0, 2.6, 'left');
-      place(metroTool(), -6.0, -0.2, 'left');
+      place(metroTool(), -6.0, 2.6, 'left', 'metro');
+      place(metroTool(), -6.0, -0.2, 'left', 'metro');
       const stocker = new THREE.Group();
       stocker.add(box(2.2, 3.4, 2.6, MAT.white, 0, 1.7, 0));
       stocker.add(box(1.4, 2.2, 0.02, MAT.glass, 0, 1.8, 1.31));
       for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) stocker.add(box(0.32, 0.28, 0.05, MAT.foup, -0.42 + c * 0.42, 1.0 + r * 0.5, 1.29));
       stocker.add(box(0.6, 0.9, 0.5, MAT.white2, 0, 0.45, 1.6));
-      place(stocker, 6.2, 1.4, 'right');
+      place(stocker, 6.2, 1.4, 'right', 'stocker');
       // etch / deposition cluster tools
       const etch = [];
-      ['ETCH 1', 'ETCH 2', 'ETCH 3'].forEach((n, i) => { const c = clusterTool(n, 'run'); place(c.g, -5.6, -4 - i * 3.6, 'left'); etch.push(c); });
+      ['ETCH 1', 'ETCH 2', 'ETCH 3'].forEach((n, i) => { const c = clusterTool(n, 'run'); place(c.g, -5.6, -4 - i * 3.6, 'left', 'etch'); etch.push(c); });
       const dep = [];
-      ['ETCH 4', 'CVD 1', 'PVD 1'].forEach((n, i) => { const c = clusterTool(n, hasTasks && i === 0 ? 'alarm' : 'run'); place(c.g, 5.6, -4 - i * 3.6, 'right'); dep.push(c); });
+      ['ETCH 4', 'CVD 1', 'PVD 1'].forEach((n, i) => { const c = clusterTool(n, isTW && i === 0 ? 'alarm' : 'run'); place(c.g, 5.6, -4 - i * 3.6, 'right', 'etch'); dep.push(c); });
       alarmTool = dep[0];
       // CMP and wet clean
-      place(cmpTool(), -5.9, -16.2, 'left');
-      place(cmpTool(), -5.9, -19.8, 'left');
-      place(wetBench(), 6.2, -18, 'right');
+      place(cmpTool(), -5.9, -16.2, 'left', 'cmp');
+      place(cmpTool(), -5.9, -19.8, 'left', 'cmp');
+      place(wetBench(), 6.2, -18, 'right', 'wet');
       // furnaces and implanter
-      [-23.2, -25.0, -26.8].forEach((z) => place(furnace(), 6.4, z, 'right'));
-      place(implanter(), -6.2, -25, 'left');
+      [-23.2, -25.0, -26.8].forEach((z) => place(furnace(), 6.4, z, 'right', 'furnace'));
+      place(implanter(), -6.2, -25, 'left', 'implant');
       // lithography bay (machine counts follow the game)
       const euvSlots = [-31.6, -35.2, -38.8];
       const duvSlots = [-31.0, -34.0, -37.0, -40.0];
       const euvCount = Math.min(euvSlots.length, Math.max(1, code === 'TW' ? ctx.euv : 1));
       const duvCount = Math.min(duvSlots.length, Math.max(1, code === 'TW' ? ctx.duv : 1));
-      euvSlots.forEach((z, i) => { if (i < euvCount) euvs.push(place(euvTool(), -6.2, z, 'left')); else reserved(-6.2, z, 3.6, 3.0); });
-      duvSlots.forEach((z, i) => { if (i < duvCount) place(duvTool(), 5.9, z, 'right'); else reserved(5.9, z, 2.8, 2.4); });
+      const instEuv = code === 'TW' ? pendingInstall('euv') : null;
+      const instDuv = code === 'TW' ? pendingInstall('duv') : null;
+      let euvLeft = instEuv ? instEuv.qty : 0;
+      let duvLeft = instDuv ? instDuv.qty : 0;
+      euvSlots.forEach((z, i) => {
+        if (i < euvCount) euvs.push(place(euvTool(), -6.2, z, 'left', 'euv'));
+        else if (euvLeft-- > 0) installSite(-6.2, z, 'left', 'EUV', instEuv.ready);
+        else reserved(-6.2, z, 3.6, 3.0);
+      });
+      duvSlots.forEach((z, i) => {
+        if (i < duvCount) place(duvTool(), 5.9, z, 'right', 'duv');
+        else if (duvLeft-- > 0) installSite(5.9, z, 'right', 'DUV', instDuv.ready);
+        else reserved(5.9, z, 2.8, 2.4);
+      });
       const yellow = new THREE.PointLight(0xffc94d, 1.4, 22, 1.6);
       yellow.position.set(0, 3.6, -35.5);
       scene.add(yellow);
@@ -574,7 +752,7 @@
       sign(t('fw.signFurnace'), 0, -21.6, 0);
       sign(t('fw.signLitho'), 0, -28.6, 0, '#facc15', '#1c1917');
       sign(t('fac.' + fac + '.sign'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
-      if (hasTasks && ctx.yieldCrisis) sign(t('fw.signCrisis'), 0, -28.6, Math.PI, '#ef4444', '#ffffff');
+      if (isTW && ctx.yieldCrisis) sign(t('fw.signCrisis'), 0, -28.6, Math.PI, '#ef4444', '#ffffff');
       // AMHS overhead rail loop with OHT vehicles
       const RAIL = { x: 2.3, z0: -42, z1: 3, y: 3.75 };
       [-RAIL.x, RAIL.x].forEach((x) => scene.add(box(0.08, 0.06, RAIL.z1 - RAIL.z0, MAT.metal, x, RAIL.y, (RAIL.z0 + RAIL.z1) / 2)));
@@ -644,7 +822,7 @@
       zones.push({ id: 'entrance', x: 0, z: 4.6, yaw: 0 }, { id: 'etch', x: 0, z: -2.8, yaw: 0 }, { id: 'cmp', x: 0, z: -14.8, yaw: 0 },
         { id: 'furnace', x: 0, z: -21.9, yaw: 0 }, { id: 'litho', x: 0, z: -29.2, yaw: 0 });
       // people: named operators with cowork tasks in Taiwan, generic staff elsewhere
-      if (hasTasks) {
+      if (isTW) {
         [
           { id: 'mei', task: 'align', accent: 0xfacc15, path: [[-2.6, -31.6], [-2.6, -38.8], [-2.2, -35.2]] },
           { id: 'joon', task: 'alarm', accent: 0xef4444, path: [[2.5, -4.6], [2.6, -8.0], [2.4, -4.0]] },
@@ -664,7 +842,8 @@
         interactables.push({ x: hotFoup.position.x, z: hotFoup.position.z, r: 1.8, when: () => foupTask && !carrying, label: () => t('fw.pick'), act: pickFoup });
         interactables.push({ x: portPos.x, z: portPos.z, r: 1.9, when: () => carrying, label: () => t('fw.place'), act: placeFoup });
       } else {
-        [[[2.0, -3.0], [2.4, -12.0]], [[-2.2, -16.0], [-2.0, -26.0]], [[2.2, -30.0], [2.0, -40.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x22d3ee, 0xfacc15, 0x34d399][i], path }));
+        addNpc({ id: code === 'KR' ? 'minji' : 'jake', task: 'qual' + code, accent: 0xf472b6, path: [[-2.4, -16.4], [-2.6, -19.6], [-2.2, -18.0]] });
+        [[[2.0, -3.0], [2.4, -12.0]], [[2.2, -30.0], [2.0, -40.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x22d3ee, 0x34d399][i], path }));
       }
     }
 
@@ -674,12 +853,13 @@
       const rack = new THREE.Group();
       rack.add(box(2.4, 2.4, 1.0, MAT.white2, 0, 1.2, 0));
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) rack.add(box(0.4, 0.3, 0.05, MAT.foup, -0.8 + c * 0.53, 0.5 + r * 0.5, 0.51));
-      place(rack, -6.0, 2.5, 'left');
+      place(rack, -6.0, 2.5, 'left', 'rack');
       const dry = new THREE.Group();
       dry.add(box(2.0, 2.2, 0.9, MAT.white, 0, 1.1, 0));
       dry.add(box(1.6, 1.8, 0.02, MAT.clearGlass, 0, 1.15, 0.46));
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) dry.add(box(0.4, 0.06, 0.4, MAT.hbm, -0.5 + c * 0.5, 0.4 + r * 0.34, 0.1));
-      place(dry, 6.0, 2.5, 'right');
+      const hbmN = ctx.hbmFill == null ? 15 : Math.max(0, Math.min(15, Math.round(15 * ctx.hbmFill)));
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (r * 3 + c < hbmN) dry.add(box(0.4, 0.06, 0.4, MAT.hbm, -0.5 + c * 0.5, 0.4 + r * 0.34, 0.1));
+      place(dry, 6.0, 2.5, 'right', 'dry');
       // dicing saws (spinning blade over a moving wafer) and a laser grooving tool
       const saw = () => {
         const g = new THREE.Group();
@@ -698,19 +878,19 @@
         g.add(spray);
         screen(g, 0.5, 0.3, 0.55, 0.65, 0.961);
         stackLight(g, 0.8, 1.6, 0.7, 'run');
-        updaters.push((dt, time) => { blade.rotation.x += dt * 30; chuck.position.x = Math.sin(time * 0.9) * 0.3; chuck.position.z = Math.floor((time * 0.9) / Math.PI) % 6 * 0.08 - 0.2; });
+        anim(g, (dt, time) => { blade.rotation.x += dt * 30; chuck.position.x = Math.sin(time * 0.9) * 0.3; chuck.position.z = Math.floor((time * 0.9) / Math.PI) % 6 * 0.08 - 0.2; });
         return g;
       };
-      place(saw(), -5.8, -3.2, 'left');
-      place(saw(), -5.8, -6.2, 'left');
+      place(saw(), -5.8, -3.2, 'left', 'saw');
+      place(saw(), -5.8, -6.2, 'left', 'saw');
       const laser = new THREE.Group();
       laser.add(box(2.0, 1.6, 2.2, MAT.white2, 0, 0.8, 0));
       laser.add(box(1.2, 0.6, 0.02, MAT.clearGlass, 0, 1.1, 1.11));
       const beam = cyl(0.015, 0.5, M(0xef4444, { emissive: 0xff0000, emissiveIntensity: 1.5 }), 6, 0, 1.0, 0.9);
       laser.add(beam);
       screen(laser, 0.5, 0.3, 0.6, 0.55, 1.111);
-      updaters.push((dt, time) => { beam.visible = Math.sin(time * 14) > -0.3; beam.position.x = Math.sin(time * 1.5) * 0.4; });
-      place(laser, 5.8, -4.6, 'right');
+      anim(laser, (dt, time) => { beam.visible = Math.sin(time * 14) > -0.3; beam.position.x = Math.sin(time * 1.5) * 0.4; });
+      place(laser, 5.8, -4.6, 'right', 'laser');
       // chip-on-wafer bonders: gantry + bond head picking dies from a tray onto the interposer wafer
       const bonder = (ph) => {
         const g = new THREE.Group();
@@ -730,7 +910,7 @@
         g.add(head);
         screen(g, 0.6, 0.35, 0.6, 0.55, 1.211);
         stackLight(g, 1.0, 1.0, 0.9, 'run');
-        updaters.push((dt, time) => {
+        anim(g, (dt, time) => {
           const c = ((time * 0.35 + ph) % 1);
           const pick = { x: -0.6, z: -0.2 };
           const putX = 0.5 + Math.cos(ph * 9) * 0.2;
@@ -746,9 +926,9 @@
         });
         return g;
       };
-      place(bonder(0), -5.9, -9.6, 'left');
-      place(bonder(0.33), -5.9, -12.8, 'left');
-      place(bonder(0.66), 5.9, -11.2, 'right');
+      place(bonder(0), -5.9, -9.6, 'left', 'bond');
+      place(bonder(0.33), -5.9, -12.8, 'left', 'bond');
+      place(bonder(0.66), 5.9, -11.2, 'right', 'bond');
       // reflow oven tunnel with a conveyor of packages
       const oven = new THREE.Group();
       oven.add(box(6, 1.1, 1.3, MAT.grey, 0, 0.9, 0));
@@ -764,8 +944,8 @@
         pkgs.push(p);
       }
       screen(oven, 0.6, 0.35, 2.4, 0.55, 0.661);
-      updaters.push((dt) => { pkgs.forEach((p) => { p.position.x += dt * 0.6; if (p.position.x > 3.8) p.position.x -= 7.6; }); });
-      place(oven, 6.3, -18, 'right');
+      anim(oven, (dt) => { pkgs.forEach((p) => { p.position.x += dt * 0.6; if (p.position.x > 3.8) p.position.x -= 7.6; }); });
+      place(oven, 6.3, -18, 'right', 'reflow');
       // underfill dispenser
       const uf = new THREE.Group();
       uf.add(box(2.0, 1.0, 2.0, MAT.white, 0, 0.5, 0));
@@ -778,7 +958,7 @@
       [-0.9, 0.9].forEach((x) => uf.add(box(0.08, 0.9, 0.08, MAT.metal, x, 1.45, -0.6)));
       uf.add(box(1.9, 0.08, 0.08, MAT.metal, 0, 1.9, -0.6));
       screen(uf, 0.5, 0.3, 0.55, 0.55, 1.011);
-      updaters.push((dt, time) => {
+      anim(uf, (dt, time) => {
         const a = (time * 0.6) % 4;
         const s = a % 1;
         const p = [[-0.2, -0.32], [0.2, -0.32], [0.2, 0.12], [-0.2, 0.12]];
@@ -786,7 +966,7 @@
         const j = (i + 1) % 4;
         needle.position.set(p[i][0] + (p[j][0] - p[i][0]) * s, 1.18, p[i][1] + (p[j][1] - p[i][1]) * s);
       });
-      place(uf, -5.9, -17.4, 'left');
+      place(uf, -5.9, -17.4, 'left', 'uf');
       // molding press
       const press = new THREE.Group();
       press.add(box(2.2, 1.0, 2.0, MAT.white2, 0, 0.5, 0));
@@ -797,8 +977,8 @@
       press.add(box(1.4, 0.06, 1.2, MAT.green, 0, 1.03, 0));
       screen(press, 0.5, 0.3, 0.6, 0.55, 1.011);
       stackLight(press, 1.0, 3.25, 0.8, 'run');
-      updaters.push((dt, time) => { const k = 0.5 - 0.5 * Math.cos(time * 0.8); platen.position.y = 1.25 + (1 - k) * 1.1; });
-      place(press, -5.9, -24.0, 'left');
+      anim(press, (dt, time) => { const k = 0.5 - 0.5 * Math.cos(time * 0.8); platen.position.y = 1.25 + (1 - k) * 1.1; });
+      place(press, -5.9, -24.0, 'left', 'mold');
       // CoWoS showcase on a turntable
       const show = new THREE.Group();
       show.add(cyl(0.9, 0.9, MAT.dark, 32, 0, 0.45, 0));
@@ -816,7 +996,7 @@
       show.add(model);
       show.add(box(1.8, 1.0, 1.8, MAT.clearGlass, 0, 1.4, 0));
       updaters.push((dt) => { model.rotation.y += dt * 0.5; });
-      place(show, 5.8, -24.0, 'right');
+      place(show, 5.8, -24.0, 'right', 'show');
       sign(t('fw.signReceive'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
       sign(t('fw.signDicing'), 0, -1.6, 0);
       sign(t('fw.signBonding'), 0, -8.0, 0);
@@ -831,7 +1011,10 @@
       kiosk('cowos', 3.4, -22.2, -Math.PI / 2);
       zones.push({ id: 'pkgIn', x: 0, z: 4.5, yaw: 0 }, { id: 'dicing', x: 0, z: -1.0, yaw: 0 }, { id: 'bonding', x: 0, z: -7.6, yaw: 0 },
         { id: 'reflow', x: 0, z: -14.2, yaw: 0 }, { id: 'molding', x: 0, z: -21.0, yaw: 0 });
-      [[[2.0, 1.0], [2.2, -12.0]], [[-2.0, -14.0], [-2.2, -26.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x60a5fa, 0xf97316][i], path }));
+      addNpc({ id: 'hana', task: 'bond', accent: 0xf97316, path: [[-2.4, -9.6], [-2.6, -12.8], [-2.2, -11.2]] });
+      addNpc({ id: 'luis', task: 'hbm', accent: 0x60a5fa, path: [[3.0, 2.4], [2.6, 0.6], [3.2, 3.4]] });
+      addNpc({ id: null, accent: 0xfacc15, path: [[-2.0, -15.0], [-2.2, -26.0]] });
+      if (pendingInstall('cowos')) installSite(5.8, -27.6, 'right', 'CoWoS', pendingInstall('cowos').ready);
     }
 
     /* ================= facility: test house (OSAT) ================= */
@@ -850,7 +1033,7 @@
         stackLight(g, 0.85, 1.3, 0.8, 'run');
         let step = 0;
         let acc = 0;
-        updaters.push((dt) => {
+        anim(g, (dt) => {
           acc += dt;
           if (acc > 0.35) { acc = 0; step = (step + 1) % 36; }
           chuck.position.x = ((step % 6) - 2.5) * 0.05;
@@ -859,13 +1042,13 @@
         });
         return g;
       };
-      place(prober(), -5.8, -2.6, 'left');
-      place(prober(), -5.8, -5.6, 'left');
+      place(prober(), -5.8, -2.6, 'left', 'probe');
+      place(prober(), -5.8, -5.6, 'left', 'probe');
       const cabinet = new THREE.Group();
       cabinet.add(box(1.2, 1.9, 1.0, MAT.dark, 0, 0.95, 0));
       screen(cabinet, 0.8, 0.5, 0, 1.4, 0.511);
       for (let r = 0; r < 4; r++) cabinet.add(box(0.9, 0.08, 0.02, M(0x151e2d), 0, 0.3 + r * 0.22, 0.51));
-      place(cabinet, 6.0, -4.0, 'right');
+      place(cabinet, 6.0, -4.0, 'right', 'ate');
       // final test: ATE + handler moving chips input → socket → pass/fail bins
       const failMat = M(0x7f1d1d);
       const ftCell = (ph) => {
@@ -886,7 +1069,7 @@
         pick.add(chip);
         g.add(pick);
         stackLight(g, 1.6, 1.0, 0.6, 'run');
-        updaters.push((dt, time) => {
+        anim(g, (dt, time) => {
           const c = (time * 0.4 + ph) % 1;
           const pass = Math.floor(time * 0.4 + ph) % 5 !== 3;
           const P = [[0.0, 0.35], [0.6, 0.0], [pass ? 1.1 : 1.45, 0.35]];
@@ -901,8 +1084,8 @@
         });
         return g;
       };
-      place(ftCell(0), 5.8, -9.8, 'right');
-      place(ftCell(0.5), 5.8, -13.0, 'right');
+      place(ftCell(0), 5.8, -9.8, 'right', 'ft');
+      place(ftCell(0.5), 5.8, -13.0, 'right', 'ft');
       // burn-in ovens with blinking LED arrays
       const ledOn = M(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 1.2 });
       const ledOff = M(0x14532d);
@@ -912,17 +1095,17 @@
         g.add(box(0.9, 1.2, 0.02, M(0xff8a3d, { emissive: 0xff6a00, emissiveIntensity: 0.6, transparent: true, opacity: 0.8 }), 0, 1.6, 0.61));
         const leds = [];
         for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { const l = box(0.06, 0.06, 0.02, ledOn, -0.3 + c * 0.12, 0.6 + r * 0.12, 0.61); g.add(l); leds.push(l); }
-        updaters.push((dt, time) => { leds.forEach((l, i) => { l.material = Math.sin(time * 4 + i * 1.7) > 0.2 ? ledOn : ledOff; }); });
+        anim(g, (dt, time) => { leds.forEach((l, i) => { l.material = Math.sin(time * 4 + i * 1.7) > 0.2 ? ledOn : ledOff; }); });
         return g;
       };
-      [-16.0, -17.8, -19.6].forEach((z) => place(burnIn(), -6.0, z, 'left'));
+      [-16.0, -17.8, -19.6].forEach((z) => place(burnIn(), -6.0, z, 'left', 'burnin'));
       // system-level test racks and tape & reel
       const slt = new THREE.Group();
       slt.add(box(1.4, 2.2, 1.0, MAT.dark, 0, 1.1, 0));
       const sltLeds = [];
       for (let r = 0; r < 6; r++) { const b = box(1.1, 0.18, 0.02, M(0x0f3d2e), 0, 0.4 + r * 0.3, 0.51); slt.add(b); const l = box(0.06, 0.06, 0.02, ledOn, 0.45, 0.4 + r * 0.3, 0.52); slt.add(l); sltLeds.push(l); }
       updaters.push((dt, time) => { sltLeds.forEach((l, i) => { l.material = Math.sin(time * 6 + i * 2.3) > 0 ? ledOn : ledOff; }); });
-      place(slt, 6.0, -19.0, 'right');
+      place(slt, 6.0, -19.0, 'right', 'slt');
       const reel = new THREE.Group();
       reel.add(box(1.6, 1.0, 1.2, MAT.white, 0, 0.5, 0));
       const spool = cyl(0.4, 0.08, MAT.blue, 32, 0, 1.4, 0.2);
@@ -934,7 +1117,7 @@
       const tape = box(1.2, 0.02, 0.06, MAT.dark, -0.2, 1.02, 0.3);
       reel.add(tape);
       updaters.push((dt) => { spool.rotation.y += dt * 2; });
-      place(reel, 6.0, -22.4, 'right');
+      place(reel, 6.0, -22.4, 'right', 'reel');
       sign(t('fw.signTestIn'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
       sign(t('fw.signProbe'), 0, -1.4, 0);
       sign(t('fw.signFt'), 0, -8.2, 0);
@@ -945,12 +1128,24 @@
       kiosk('slt', 3.4, -20.6, -Math.PI / 2);
       zones.push({ id: 'testIn', x: 0, z: 4.5, yaw: 0 }, { id: 'probe', x: 0, z: -1.0, yaw: 0 }, { id: 'ft', x: 0, z: -7.8, yaw: 0 },
         { id: 'burnin', x: 0, z: -14.2, yaw: 0 });
-      [[[2.0, 1.0], [2.2, -12.0]], [[-2.0, -13.0], [-2.2, -22.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x34d399, 0xa78bfa][i], path }));
+      addNpc({ id: 'tom', task: 'probe', accent: 0x34d399, path: [[-2.6, -2.6], [-2.4, -5.6], [-2.8, -4.4]] });
+      addNpc({ id: 'priya', task: 'sort', accent: 0xa78bfa, path: [[2.6, -9.8], [2.4, -13.0], [2.8, -11.6]] });
+      addNpc({ id: null, accent: 0xfacc15, path: [[-2.0, -13.0], [-2.2, -22.0]] });
+      if (pendingInstall('tester')) installSite(-6.0, -23.2, 'left', 'ATE', pendingInstall('tester').ready);
+      if (events.indexOf('typhoon') >= 0 || events.indexOf('exportBlock') >= 0) {
+        const hold = new THREE.Group();
+        for (let i = 0; i < 6; i++) hold.add(box(0.6, 0.45, 0.5, M(0xc8a165), (i % 3) * 0.65 - 0.65, 0.23 + Math.floor(i / 3) * 0.46, 0));
+        hold.add(box(2.1, 0.12, 0.9, M(0x8b6b3f), 0, 0.06, 0));
+        place(hold, 5.6, 2.4, 'right', 'hold');
+        sign(t('fw.signHold'), 3.6, 2.4, -Math.PI / 2, '#b45309', '#fff7ed');
+      }
     }
 
     if (isFab) buildFab();
     else if (fac === 'pkg') buildPkg();
     else buildTest();
+    applyState();
+    statusBoard(1.9, ROOM.z1 - 3.0, -0.35);
 
     /* ================= player and input ================= */
     const player = { x: 0, z: ROOM.z1 - 1.4, yaw: 0, pitch: -0.05, speed: 2.6 };
@@ -1129,7 +1324,7 @@
       toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 3200);
     }
     function updateTasks() {
-      ui.tasks.textContent = hasTasks ? t('fw.tasks', { n: TASKS.filter((k) => done.has(k)).length, total: TASKS.length }) : t('fw.noTasks');
+      ui.tasks.textContent = facTasks.length ? t('fw.tasks', { n: facTasks.filter((k) => done.has(k)).length, total: facTasks.length }) : t('fw.noTasks');
     }
     updateTasks();
     function complete(task) {
@@ -1139,8 +1334,8 @@
       opts.onBonus(b[0], b[1], task);
       if (opts.done && opts.done.indexOf(task) < 0) opts.done.push(task);
       updateTasks();
-      flash(t('fw.bonus.' + b[0], { v: b[0] === 'yield' ? (b[1] * 100).toFixed(1) : Math.round(b[1] * 100) }));
-      if (TASKS.every((k) => done.has(k))) setTimeout(() => flash(t('fw.allDone')), 3300);
+      flash(t('fw.bonus.' + b[0], { v: PCT1.indexOf(b[0]) >= 0 ? (b[1] * 100).toFixed(1) : Math.round(b[1] * 100) }));
+      if (facTasks.every((k) => done.has(k))) setTimeout(() => flash(isTW ? t('fw.allDone') : t('fw.allDoneFac')), 3300);
     }
 
     function openCard(whoHtml) {
@@ -1153,7 +1348,10 @@
       ui.mini.innerHTML = '';
       ui.actions.innerHTML = '';
     }
+    let miniCleanup = null;
+    function stopMini() { if (miniCleanup) { miniCleanup(); miniCleanup = null; } }
     function closeDialog() {
+      stopMini();
       dialogOpen = false;
       npcs.forEach((n) => { n.talking = false; });
       ui.dialog.classList.add('hidden');
@@ -1176,6 +1374,12 @@
     function infoCard(id) {
       openCard('<b>' + escapeHtml(t('kiosk.' + id + '.t')) + '</b>');
       ui.line.textContent = t('kiosk.' + id + '.d');
+      actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+    }
+    function statusCard(lines) {
+      openCard('<b>' + escapeHtml(t('st.title', { q: ctx.quarter })) + '</b>');
+      ui.line.innerHTML = lines.map((l) => '<span style="color:' + l.color + '">• ' + escapeHtml(l.text) + '</span>').join('<br>') +
+        '<br><br><small>' + escapeHtml(t('st.explain.' + level)) + '</small>';
       actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
     }
     function introGuide() {
@@ -1211,6 +1415,11 @@
       if (n.task === 'align') return miniAlign();
       if (n.task === 'alarm') return miniAlarm();
       if (n.task === 'binmap') return miniBinmap();
+      if (n.task === 'bond') return miniBond();
+      if (n.task === 'hbm') return miniHbm();
+      if (n.task === 'sort') return miniSort();
+      if (n.task === 'probe') return miniProbe();
+      if (n.task === 'qualKR' || n.task === 'qualUS') return miniSpc(n.task);
       if (n.task === 'foup') {
         foupTask = true;
         hotFoup.visible = true;
@@ -1309,6 +1518,172 @@
         actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
       } })));
     }
+    const done1 = (task) => {
+      stopMini();
+      ui.line.textContent = t('fw.doneThanks');
+      complete(task);
+      actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+    };
+    const failRetry = (text, again) => {
+      stopMini();
+      ui.line.textContent = text;
+      actions([{ label: t('fw.retry'), primary: true, onClick: again }, { label: t('fw.close'), onClick: closeDialog }]);
+    };
+
+    /** Bonding: nudge the die onto the interposer target before thermal drift moves it again. */
+    function miniBond() {
+      stopMini();
+      const rnd = () => { let v = 0; while (!v) v = Math.round(Math.random() * 8 - 4); return v; };
+      let dx = rnd();
+      let dy = rnd();
+      let left = 25;
+      ui.line.textContent = t('mini.bond.title');
+      ui.mini.innerHTML = '<canvas class="mg-map mg-sq" width="200" height="200"></canvas><div class="mg-stat"></div>';
+      const c = ui.mini.querySelector('canvas');
+      const stat = ui.mini.querySelector('.mg-stat');
+      const draw = () => {
+        const g = c.getContext('2d');
+        g.fillStyle = '#0b1220'; g.fillRect(0, 0, 200, 200);
+        g.strokeStyle = 'rgba(148,163,184,0.25)';
+        for (let i = 10; i < 200; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 200); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(200, i); g.stroke(); }
+        g.strokeStyle = '#34d399'; g.lineWidth = 2;
+        g.strokeRect(70, 70, 60, 60);
+        g.beginPath(); g.moveTo(100, 60); g.lineTo(100, 140); g.moveTo(60, 100); g.lineTo(140, 100); g.stroke();
+        const ok = dx === 0 && dy === 0;
+        g.fillStyle = ok ? 'rgba(52,211,153,0.35)' : 'rgba(249,115,22,0.35)';
+        g.strokeStyle = ok ? '#34d399' : '#f97316';
+        g.fillRect(70 + dx * 12, 70 + dy * 12, 60, 60);
+        g.strokeRect(70 + dx * 12, 70 + dy * 12, 60, 60);
+        stat.textContent = t('mini.bond.stat', { e: (Math.hypot(dx, dy) * 0.5).toFixed(1), s: left });
+      };
+      draw();
+      const nudge = (x, y) => { dx += x; dy += y; draw(); };
+      const timer = setInterval(() => {
+        left--;
+        if (left % 4 === 0) { if (Math.random() < 0.5) dx += Math.random() < 0.5 ? -1 : 1; else dy += Math.random() < 0.5 ? -1 : 1; }
+        draw();
+        if (left <= 0) failRetry(t('mini.bond.timeout'), miniBond);
+      }, 1000);
+      miniCleanup = () => clearInterval(timer);
+      actions([
+        { label: '◀', onClick: () => nudge(-1, 0) }, { label: '▲', onClick: () => nudge(0, -1) },
+        { label: '▼', onClick: () => nudge(0, 1) }, { label: '▶', onClick: () => nudge(1, 0) },
+        { label: t('mini.bond.go'), primary: true, onClick: () => {
+          if (dx === 0 && dy === 0) done1('bond');
+          else failRetry(t('mini.bond.fail', { e: (Math.hypot(dx, dy) * 0.5).toFixed(1) }), miniBond);
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
+    /** HBM dry cabinets: flag every cabinet above the humidity spec. */
+    function miniHbm() {
+      const vals = [];
+      const nBad = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < 9; i++) vals.push(+(1.4 + Math.random() * 3.4).toFixed(1));
+      const bad = new Set();
+      while (bad.size < nBad) bad.add(Math.floor(Math.random() * 9));
+      bad.forEach((i) => { vals[i] = +(5.3 + Math.random() * 3.5).toFixed(1); });
+      const flagged = new Set();
+      ui.line.textContent = t('mini.hbm.title');
+      ui.mini.innerHTML = '<div class="mg-grid">' + vals.map((v, i) => '<button type="button" class="mg-cell" data-i="' + i + '"><b>#' + (i + 1) + '</b><span>' + v.toFixed(1) + '% RH</span></button>').join('') + '</div>';
+      Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-cell'), (b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        if (flagged.has(i)) flagged.delete(i); else flagged.add(i);
+        b.classList.toggle('flag', flagged.has(i));
+      }));
+      actions([
+        { label: t('mini.hbm.go'), primary: true, onClick: () => {
+          const ok = flagged.size === bad.size && Array.from(bad).every((i) => flagged.has(i));
+          if (ok) done1('hbm');
+          else failRetry(t('mini.hbm.fail', { list: Array.from(bad).map((i) => '#' + (i + 1)).sort().join(', ') }), miniHbm);
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
+    /** Final test: sort six chips into PASS / FAIL against the datasheet limits. */
+    function miniSort() {
+      const chips = [];
+      const nFail = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < 6; i++) chips.push({ f: +(2.05 + Math.random() * 0.4).toFixed(2), l: Math.round(12 + Math.random() * 16) });
+      const fails = new Set();
+      while (fails.size < nFail) fails.add(Math.floor(Math.random() * 6));
+      fails.forEach((i) => { if (Math.random() < 0.5) chips[i].f = +(1.78 + Math.random() * 0.2).toFixed(2); else chips[i].l = Math.round(31 + Math.random() * 14); });
+      const pick = chips.map(() => null);
+      ui.line.textContent = t('mini.sort.title');
+      ui.mini.innerHTML = '<div class="mg-rows">' + chips.map((c, i) => '<div class="mg-row"><span>' + escapeHtml(t('mini.sort.chip', { n: i + 1, f: c.f.toFixed(2), l: c.l })) +
+        '</span><button type="button" class="btn small mg-bin" data-i="' + i + '">?</button></div>').join('') + '</div>';
+      Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-bin'), (b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.i);
+        pick[i] = pick[i] === 'pass' ? 'fail' : 'pass';
+        b.textContent = pick[i] === 'pass' ? 'PASS' : 'FAIL';
+        b.classList.toggle('pass', pick[i] === 'pass');
+        b.classList.toggle('fail', pick[i] === 'fail');
+      }));
+      actions([
+        { label: t('mini.sort.go'), primary: true, onClick: () => {
+          const wrong = chips.map((c, i) => ((c.f < 2 || c.l > 30) ? 'fail' : 'pass') !== pick[i] ? i + 1 : 0).filter(Boolean);
+          if (!wrong.length) done1('sort');
+          else failRetry(t('mini.sort.fail', { list: wrong.join(', ') }), miniSort);
+        } },
+        { label: t('fw.later'), onClick: closeDialog }
+      ]);
+    }
+
+    /** Probe card change: click the five steps in the right order. */
+    function miniProbe() {
+      const order = [1, 2, 3, 4, 5];
+      const shown = order.slice().sort(() => Math.random() - 0.5);
+      let next = 1;
+      ui.line.textContent = t('mini.probe.title');
+      ui.mini.innerHTML = '<div class="mg-steps">' + shown.map((k) => '<button type="button" class="btn ghost mg-step" data-k="' + k + '">' + escapeHtml(t('mini.probe.s' + k)) + '</button>').join('') + '</div>';
+      Array.prototype.forEach.call(ui.mini.querySelectorAll('.mg-step'), (b) => b.addEventListener('click', () => {
+        const k = Number(b.dataset.k);
+        if (k === next) {
+          b.disabled = true;
+          b.classList.add('ok');
+          b.textContent = next + '. ' + b.textContent;
+          next++;
+          if (next > 5) done1('probe');
+        } else {
+          failRetry(t('mini.probe.fail', { step: t('mini.probe.s' + next) }), miniProbe);
+        }
+      }));
+      actions([{ label: t('fw.later'), onClick: closeDialog }]);
+    }
+
+    /** New-fab tool qualification: read an SPC control chart. */
+    function miniSpc(task) {
+      const KINDS = ['beyond', 'run', 'trend', 'ok'];
+      const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+      const pts = [];
+      for (let i = 0; i < 14; i++) pts.push((Math.random() - 0.5) * 1.6);
+      if (kind === 'beyond') pts[6 + Math.floor(Math.random() * 6)] = (Math.random() < 0.5 ? -1 : 1) * (3.3 + Math.random() * 0.5);
+      if (kind === 'run') { const s = Math.random() < 0.5 ? -1 : 1; for (let i = 5; i < 13; i++) pts[i] = s * (0.3 + Math.random() * 1.1); }
+      if (kind === 'trend') for (let i = 6; i < 13; i++) pts[i] = -1.8 + (i - 6) * 0.55 + Math.random() * 0.15;
+      ui.line.textContent = t('mini.spc.ask');
+      ui.mini.innerHTML = '<canvas class="mg-chart" width="280" height="150"></canvas>';
+      const g = ui.mini.querySelector('canvas').getContext('2d');
+      const Y = (v) => 75 - v * 18;
+      g.fillStyle = '#0b1220'; g.fillRect(0, 0, 280, 150);
+      [[3, '#f87171', 'UCL'], [0, '#34d399', 'CL'], [-3, '#f87171', 'LCL']].forEach((l) => {
+        g.strokeStyle = l[1]; g.setLineDash(l[0] ? [6, 4] : []); g.beginPath(); g.moveTo(30, Y(l[0])); g.lineTo(276, Y(l[0])); g.stroke();
+        g.fillStyle = l[1]; g.font = '10px monospace'; g.fillText(l[2], 2, Y(l[0]) + 3);
+      });
+      g.setLineDash([]);
+      g.strokeStyle = '#a5f3fc'; g.lineWidth = 1.5; g.beginPath();
+      pts.forEach((v, i) => { const x = 38 + i * 17.5; if (i) g.lineTo(x, Y(v)); else g.moveTo(x, Y(v)); });
+      g.stroke();
+      pts.forEach((v, i) => { g.fillStyle = Math.abs(v) > 3 ? '#f87171' : '#e2e8f0'; g.beginPath(); g.arc(38 + i * 17.5, Y(v), 3, 0, Math.PI * 2); g.fill(); });
+      const opts2 = KINDS.slice().sort(() => Math.random() - 0.5);
+      actions(opts2.map((k) => ({ label: t('mini.spc.' + k), onClick: () => {
+        if (k === kind) { ui.line.textContent = t('mini.bin.right') + ' ' + t('mini.spc.why.' + kind); complete(task); }
+        else ui.line.textContent = t('mini.bin.wrong', { why: t('mini.spc.why.' + kind) });
+        actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+      } })));
+    }
+
     function drawBinMap(c, pattern) {
       const g = c.getContext('2d');
       const R = 84;
@@ -1353,7 +1728,7 @@
     flash(t('fac.' + fac + '.welcome'));
     let introSeen = false;
     try { introSeen = localStorage.getItem('fabchain_fab_intro') === '1'; } catch (e) { /* storage unavailable */ }
-    if (hasTasks && !introSeen) introGuide();
+    if (isTW && !introSeen) introGuide();
 
     function frame() {
       if (closed) return;
@@ -1381,7 +1756,7 @@
         }
       }
       const walking = keys.KeyW || keys.KeyS || keys.ArrowUp || keys.ArrowDown || Math.abs(joy.y) > 0.1 || Math.abs(joy.x) > 0.1;
-      camera.position.set(player.x, 1.62 + (walking ? Math.sin(time * 7) * 0.015 : 0), player.z);
+      camera.position.set(player.x + (shake ? (Math.random() - 0.5) * shake : 0), 1.62 + (walking ? Math.sin(time * 7) * 0.015 : 0) + (shake ? (Math.random() - 0.5) * shake : 0), player.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
 
       updaters.forEach((u) => u(dt, time));
@@ -1428,6 +1803,9 @@
       npcs: () => npcs.filter((n) => n.id).map((n) => ({ id: n.id, x: +n.g.position.x.toFixed(2), z: +n.g.position.z.toFixed(2) })),
       blocked: (x, z) => blocked(x, z),
       interact: () => interact(),
+      tasks: () => facTasks.slice(),
+      level: () => level,
+      idle: () => tools.filter((x) => x.g.userData.idle).map((x) => x.kind),
       stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })
     };
 
@@ -1457,5 +1835,5 @@
     }
   }
 
-  root.FabWalk = { open, TASKS, BONUS, FACILITIES, THREE_URL };
+  root.FabWalk = { open, TASKS, TASKS_BY_FAC, BONUS, FACILITIES, THREE_URL };
 })(typeof self !== 'undefined' ? self : this);

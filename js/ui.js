@@ -1043,12 +1043,18 @@
       '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3" class="cash-dot"/>';
   }
 
+  function emptyCowork() {
+    return Object.keys(E.COWORK_MAX).reduce((o, k) => { o[k] = 0; return o; }, {});
+  }
+
   function coworkText() {
     const c = decisions.cowork || {};
     const parts = [];
-    if (c.yield > 0) parts.push(t('cw.yield', { v: (c.yield * 100).toFixed(1) }));
-    if (c.capacity > 0) parts.push(t('cw.capacity', { v: Math.round(c.capacity * 100) }));
-    if (c.cowos > 0) parts.push(t('cw.cowos', { v: Math.round(c.cowos * 100) }));
+    Object.keys(E.COWORK_MAX).forEach((k) => {
+      if (!(c[k] > 0)) return;
+      const pts = k === 'yield' || k === 'pkgYield' || k === 'yieldKR' || k === 'yieldUS';
+      parts.push(t('cw.' + k, { v: pts ? (c[k] * 100).toFixed(1) : Math.round(c[k] * 100) }));
+    });
     return parts.length ? '<b class="good">' + t('h.cowork', { list: parts.join(' · ') }) + '</b>' : t('ui.walkHint');
   }
 
@@ -1127,7 +1133,7 @@
     decisions.hbmStack = state.hbmStack || 'mrmuf';
     decisions.rdProject = 'none';
     decisions.acceptOrders = [];
-    decisions.cowork = { yield: 0, capacity: 0, cowos: 0 };
+    decisions.cowork = emptyCowork();
     coworkDone = [];
     save();
     try {
@@ -1157,6 +1163,8 @@
     Object.keys(util).forEach((k) => { if (util[k] > worst) { worst = util[k]; bn = k; } });
     if (!bn && st.packaging.gpu.hbmLimited) bn = 'hbm';
     const live = state.activeEvents.filter((e) => state.quarter >= e.startQuarter && state.quarter <= e.endQuarter);
+    const siteUtil = (k) => (st.fab.gpu[k].capacity > 0 ? st.fab.gpu[k].requested / st.fab.gpu[k].capacity : null);
+    const gpuPkgLoad = st.packaging.gpu.load;
     WALK.open({
       t,
       context: {
@@ -1167,11 +1175,18 @@
         crisisName: live.length ? t('ev.' + live[0].id + '.name') : '',
         bottleneck: bn ? t('an.bn.' + bn) : '',
         tip: t('fw.tipDefault'),
-        sites: { KR: state.sites.KR.adv > 0, US: state.sites.US.adv > 0 }
+        sites: { KR: state.sites.KR.adv > 0, US: state.sites.US.adv > 0 },
+        // live plan state the 3D floor reflects: queues, idle tools, crises, HBM stock and installs
+        util: { fab: siteUtil('TW'), fabKR: siteUtil('KR'), fabUS: siteUtil('US'), cowos: util.cowos, test: util.test },
+        events: live.map((e) => e.id),
+        eventNames: live.map((e) => t('ev.' + e.id + '.name')),
+        hbmFill: gpuPkgLoad > 0 ? Math.min(1, state.packaging.hbm / gpuPkgLoad) : 1,
+        hbmShort: !!st.packaging.gpu.hbmLimited,
+        installs: state.pendingInstalls.map((i) => ({ type: i.type, qty: i.qty, ready: i.readyQuarter }))
       },
       done: coworkDone,
       onBonus: (key, amount, task) => {
-        const c = decisions.cowork || (decisions.cowork = { yield: 0, capacity: 0, cowos: 0 });
+        const c = decisions.cowork || (decisions.cowork = emptyCowork());
         c[key] = Math.min(E.COWORK_MAX[key], (c[key] || 0) + amount);
         if (coworkDone.indexOf(task) < 0) coworkDone.push(task);
         save();
