@@ -12,9 +12,12 @@ and ship to customers around the world, while a crisis hits every two quarters.
 
 [中文介紹 ↓](#中文介紹)
 
+![FabChain desktop dashboard: supply chain map, CoWoS bottleneck, inspector and customer orders](docs/screenshots/desktop-overview.png)
+
 ---
 
 ## Contents
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [How to play](#how-to-play)
 - [Game mechanics](#game-mechanics)
@@ -26,6 +29,28 @@ and ship to customers around the world, while a crisis hits every two quarters.
 - [Run it yourself](#run-it-yourself)
 - [Project structure](#project-structure)
 - [Development](#development)
+
+---
+
+## Screenshots
+
+**Quarter plan:** every decision is an exact number, with live hints and the projected P&L.
+
+![Quarter plan cards: design, materials, equipment, fab, testing, logistics and finance](docs/screenshots/desktop-plan.png)
+
+| Equipment showroom | Materials showroom |
+|---|---|
+| ![EUV scanner illustration in the equipment showroom](docs/screenshots/showroom-euv.png) | ![300 mm wafer with CP bin map in the materials showroom](docs/screenshots/showroom-wafer.png) |
+
+**Quarter report with a crisis event** and its industry background:
+
+![Quarter report announcing a photoresist supply shock](docs/screenshots/crisis-report.png)
+
+**Phone layout (Traditional Chinese):** portrait map, orders and plan, with the End Quarter button always at the bottom.
+
+| Map | Orders | Equipment |
+|---|---|---|
+| <img src="docs/screenshots/phone-map-zh.png" width="260" alt="Phone: portrait supply chain map"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="Phone: customer orders"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="Phone: equipment card with machine illustrations"> |
 
 ---
 
@@ -243,6 +268,7 @@ compression, caching, MIME types and security headers.
 ├── icons/                app icons
 ├── tools/build_artifact.py  builds a claude.ai artifact bundle into dist-artifact/
 ├── .htaccess             Apache compression, caching and security headers
+├── docs/screenshots/     README screenshots
 └── .nojekyll             tells GitHub Pages to serve the files as-is
 ```
 
@@ -262,30 +288,112 @@ compression, caching, MIME types and security headers.
 
 ## 中文介紹
 
-**▶ 立即遊玩：https://a3659718.github.io/FabChain/**
+**▶ 立即遊玩：https://a3659718.github.io/FabChain/**（免註冊、免下載，電腦、平板、手機都能玩）
 
-FabChain 是一款回合制的半導體供應鏈策略遊戲。你擔任一家垂直整合晶片公司的營運長，在 12 季內設計 AI GPU 與車用 MCU：採購晶圓、光阻劑與 HBM，購買 EUV 曝光機，在台灣、韓國、美國經營晶圓廠，爭取 CoWoS 先進封裝產能，決定測試嚴格程度，再把晶片出貨到全球客戶手上。每兩季還會遇到一次危機事件。
+### 專案簡介
+FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，也是一個純前端網頁專案。
 
-**特色**
-- 一個畫面看完整條供應鏈：IC 設計 → 材料 → 設備 → 晶圓代工 → CoWoS 先進封裝 → CP／FT 測試 → 客戶，世界地圖上有物流流動動畫，瓶頸會變紅。
-- 每輸入一個數字就即時試算本季損益與瓶頸。
-- 真實的產業取捨：7／5／3 nm 製程、缺陷密度良率模型、Chiplet、HBM3 與 HBM3E、空運與海運、嚴格測試與快速抽測、海外備援廠、長約與現貨、貸款。
-- 每個危機與節點都附產業背景說明，並內建名詞解釋。
-- 機台與材料的精細插圖：EUV、DUV、CoWoS 剖面、ATE 測試機、晶圓廠、晶圓 bin map、光阻與塗佈機、HBM 堆疊。
-- 中英文介面可隨時切換（右上角「中文 / EN」）。
-- 支援電腦、平板、手機，可加入手機主畫面離線遊玩，進度自動儲存。
+你扮演一家垂直整合晶片公司的營運長，要在 **12 季**內把兩種產品做出來、賣出去：
+- **AI GPU**：先進製程、需要 CoWoS 先進封裝與 HBM 記憶體，單價高但最容易塞車。
+- **車用 MCU**：28nm 成熟製程、量大價低，對品質要求極嚴，不良品退貨要賠售價的 15 倍。
 
-**怎麼玩**
-1. 打開網址，在「New game」選 **Tutorial（新手教學）**開始。
-2. 每一季：在「客戶訂單」勾選要接的單 → 看地圖上的紅色瓶頸 → 在「本季計畫」填入投片、採購、設備、測試、物流與財務 → 確認損益預估 → 按「結束本季」。
-3. 12 季後依「淨現金（百萬美元）＋ 商譽 × 8」評分，等級 S～D；現金低於 −$300M 即破產。
+過程中要採購晶圓、光阻劑與 HBM，購買 EUV／DUV 曝光機，在台灣、韓國、美國設廠，爭取 CoWoS 封裝產能，決定測試嚴格程度與空運／海運，還要處理每兩季一次的危機（AI 算力爆發、CoWoS 產能緊縮、出口管制封鎖航線、廠區微震、光阻劑斷鏈⋯）。
 
-**新手提示**
-- GPU 投片量要配合 CoWoS 產能。
-- 本季投片下季才出廠，海運再多一季，要提前規劃。
-- 光罩快用完前就要補。
-- 車用 MCU 不要隨便用快速抽測，不良品的退貨賠償是售價的 15 倍。
+**這個專案的特點**
+- **整條供應鏈在一個畫面**：IC 設計 → 材料 → 設備 → 晶圓代工 → 先進封裝 → 測試 → 客戶，畫在世界地圖上，有物流流動動畫。
+- **即時試算**：每輸入一個數字，遊戲就先模擬一次本季結果，地圖立刻標出瓶頸（紅色），右下角顯示預估損益。
+- **貼近真實產業的取捨**：7／5／3 nm 製程、以缺陷密度 D0 計算的良率與學習曲線、Chiplet、HBM3／HBM3E、海外備援廠、長約與現貨、貸款。
+- **邊玩邊學**：每個危機和每個節點都有「產業背景」說明，另有名詞解釋（EUV、CoWoS、HBM、CP、FT、RMA、D0⋯）。
+- **精細插圖**：EUV／DUV 曝光機、CoWoS 剖面、ATE 測試機、晶圓廠，以及晶圓 bin map、光阻與塗佈機、HBM 堆疊。
+- **中英文介面**、**電腦／平板／手機三種版面**、可**安裝到手機主畫面離線玩**、**自動存檔**。
+- **零依賴**：純 HTML／CSS／JavaScript，不需要編譯、沒有追蹤程式。
 
-**安裝到手機**
-- iPhone：用 Safari 打開網址，點「分享」，再選「加入主畫面」。
-- Android：用 Chrome 打開網址，選「安裝應用程式」。
+### 畫面導覽
+整個遊戲是**單一畫面**，由下面幾個區塊組成。
+
+![遊戲主畫面](docs/screenshots/desktop-overview.png)
+
+| 區塊 | 位置 | 說明 |
+|---|---|---|
+| **頂部資訊列** | 最上方 | 目前季度（Q1／12）、現金與上季損益、商譽（0–100）、貸款／剩餘信用額度、近四季 ROIC；進行中的危機會以紅色標籤顯示。右側按鈕：**中文／EN** 切換語言、**玩法說明**、**新遊戲**、**⋯ 更多**。 |
+| **教練提示** | 資訊列下方 | 只在「新手教學」情境出現，每季給一個提示，可按「隱藏」關掉。 |
+| **全球供應鏈地圖** | 左上主區 | 7 個節點分布在美洲、歐洲、東亞、東南亞與全球需求區。每個節點顯示存量與「本季計畫的預估負載」進度條：綠色正常、黃色接近滿載、**紅框＋▲瓶頸**代表塞車。連線上的光點是物流：青色＝空運、藍色虛線＝海運、紫色＝光罩資料、紅色虛線＝航線被封鎖。 |
+| **節點檢視** | 右上 | 點地圖上任一節點即可查看細節：產能、良率、排隊量、積壓、最終良品計算式，以及「產業背景」說明。點「設備」或「材料」節點會出現插圖圖鑑。 |
+| **客戶訂單** | 右側中間 | 本季新訂單（勾選即簽約，未勾選的季末失效）、進行中與最近完成／違約的訂單。每張單顯示客戶、數量×單價、交期，以及依目前計畫「預估能交多少」。標有「長約 1/3」的是多季分批的長期合約，會整組一起簽。 |
+| **本季計畫** | 地圖下方 | 輸入本季所有決策的卡片區（見下表），每個欄位都是精確數字，可直接輸入或按 − ／ +。 |
+| **本季損益預估** | 計畫區最後 | 預估營收、生產成本、物流、資本支出、費用、RMA 與罰款、本季淨利、季末現金，加上現金走勢小圖與 ⚠ 警告，最下方是 **結束本季** 按鈕。 |
+| **事件紀錄** | 右下 | 每季發生的事：簽約、出貨、交貨、瓶頸、RMA、危機⋯ 依顏色區分（綠＝好事、黃＝警告、紅＝問題）。 |
+
+#### 本季計畫的七張卡片
+![本季計畫卡片](docs/screenshots/desktop-plan.png)
+
+| 卡片 | 可以決定的事 |
+|---|---|
+| **IC 設計／EDA** | GPU 製程世代（7／5／3nm，3nm 需先研發）、單晶片或 Chiplet、啟動研發專案、購買 GPU／MCU 藍圖（光罩）套數。沒有光罩覆蓋量就不能投片。 |
+| **材料** | 訂購空白晶圓、光阻劑、HBM 記憶體套件，以及選擇 HBM3 或 HBM3E。每個欄位旁有插圖，點「查看材料 →」可放大觀看。 |
+| **設備與建廠** | 購買 EUV、DUV 曝光機、CoWoS 產線、ATE 測試機台，或在韓國、美國新建晶圓廠模組；提示會顯示價格、效果與第幾季上線。點「查看機台 →」進入設備展示間。 |
+| **晶圓代工 Fab** | 台灣／韓國／美國各廠的 GPU 投片量、台灣的 MCU 投片量，以及遇到良率危機時「派駐設備工程師搶修」（$40M）。投片量受產能、光罩、晶圓、光阻限制時會以紅字提示。 |
+| **測試／OSAT** | 嚴格測試（攔截 99%）或快速抽測（攔截率＝90%×覆蓋率），以及抽測覆蓋率。 |
+| **物流** | 四條航線各自選空運（當季到、運費 3 倍）或海運（多一季）：材料→晶圓廠、晶圓廠→封裝、HBM→封裝、OSAT→客戶。航線被封鎖時會強制空運並標紅。 |
+| **財務** | 借款、還款（百萬美元）、把多餘的 GPU／MCU 賣到現貨市場。 |
+
+#### 彈出視窗
+| 視窗 | 什麼時候出現 |
+|---|---|
+| **新遊戲** | 第一次開啟或按「新遊戲」時，選擇情境（標準、新手教學、2023 AI 爆發、地緣政治風暴、市場連動），也可輸入種子。 |
+| **季度結算** | 每按一次「結束本季」：營收、成本、淨利、現金、成本明細；若有新危機，會附上效果與產業背景。 |
+| **設備／材料展示間** | 點任何機台或材料插圖：大圖、說明、目前數量／庫存與價格，可用 ← → 或下方縮圖切換。 |
+| **遊戲結束** | 第 12 季結算或破產時：評級（S～D／F）、淨現金、商譽、累計營收、ROIC、戰績排行，以及「複製挑戰連結」。 |
+| **⋯ 更多** | 戰績、名詞解釋、複製挑戰連結、匯出／匯入存檔。 |
+
+![季度結算與危機事件](docs/screenshots/crisis-report.png)
+
+| 設備展示間 | 材料展示間 |
+|---|---|
+| ![EUV 曝光機](docs/screenshots/showroom-euv.png) | ![晶圓與 CP bin map](docs/screenshots/showroom-wafer.png) |
+
+#### 手機版
+手機上地圖改成直式排列；最上方有「地圖／訂單／計畫／紀錄」快速跳轉按鈕；**本季淨利與「結束本季」按鈕固定在畫面底部**；所有輸入框與 − ／ + 按鈕都放大方便點按，彈出視窗改為從底部滑出。平板則是地圖在上、訂單與節點檢視左右並排。
+
+| 地圖 | 訂單 | 設備卡片 |
+|---|---|---|
+| <img src="docs/screenshots/phone-map-zh.png" width="260" alt="手機版地圖"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="手機版訂單"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="手機版設備卡片"> |
+
+### 怎麼玩
+1. 打開網址，在「New game／新遊戲」選 **Tutorial（新手教學）**。右上角「中文／EN」可切換語言。
+2. **每一季的流程**：
+   1. 在「客戶訂單」勾選要接的單。
+   2. 看地圖上哪個節點變紅（瓶頸）。
+   3. 在「本季計畫」填入投片、採購、設備、測試、物流與財務。
+   4. 確認「本季損益預估」與 ⚠ 警告。
+   5. 按「結束本季」。
+3. **計分**：12 季後，分數 ＝ 淨現金（百萬美元，現金減貸款）＋ 商譽 × 8。評級 S ≥ 2600、A ≥ 2000、B ≥ 1500、C ≥ 1000，其餘為 D；現金低於 −$300M 即破產（F）。
+
+### 新手提示
+- **GPU 投片量要配合 CoWoS 產能**，多投的晶圓只會卡在封裝排隊。
+- **本季投片、下季出廠**，海運再多一季，材料要提前訂。
+- **光罩快用完前就要補**，否則投片會被砍。
+- **車用 MCU 不要隨便用快速抽測**，漏網不良品的退貨賠償是售價的 15 倍。
+- **設備要提早買**，第 12 季之後才上線的設備等於白花錢。
+- **留一點現金應付危機**，派工程師與空運都能救一季。
+
+### 安裝到手機
+- **iPhone**：用 Safari 打開網址，點「分享」，再選「加入主畫面」。
+- **Android**：用 Chrome 打開網址，選「安裝應用程式」，或從 ⋮ 選單安裝。
+
+### 專案結構（給開發者）
+| 檔案 | 用途 |
+|---|---|
+| `index.html` | 單一畫面主頁 |
+| `css/style.css` | 主題與電腦／平板／手機版面 |
+| `js/engine.js` | 遊戲規則與計算（固定亂數種子、不碰畫面）；所有平衡數值都在最上方的 `CONFIG` |
+| `js/ui.js` | 地圖、輸入卡片、即時試算、彈出視窗、存檔、戰績 |
+| `js/i18n.js` | 中英文文字、產業背景、名詞解釋、教學提示 |
+| `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
+| `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
+| `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
+| `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |
+| `.htaccess` | 架在 Apache 時的壓縮、快取與安全設定 |
+| `docs/screenshots/` | README 用的截圖 |
+
+在本機執行：`python -m http.server 8080` 後打開 http://localhost:8080 。推送到 `main` 後約一分鐘，GitHub Pages 上的網站就會更新；改動 CSS／JS 時記得同步調高 `index.html` 的 `?v=` 與 `sw.js` 的 `CACHE` 版本，玩家才會拿到新版。
