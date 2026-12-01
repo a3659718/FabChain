@@ -460,7 +460,7 @@ Then open http://localhost:8080. To try it on a phone on the same Wi-Fi, add `--
 The engine is deterministic and has no DOM, so it is tested in Node with no dependencies:
 
 ```bash
-npm test                    # or: node --test tests/
+npm test                    # or: node --test tests/*.test.js
 node tools/balance_report.js 40 standard   # bot score table for balancing
 ```
 - `tests/engine.test.js`: same seed → same game, preview does not change the state, every strategy finishes every
@@ -758,7 +758,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |
 | `.htaccess` | 架在 Apache 時的壓縮、快取與安全設定 |
 | `docs/screenshots/` | README 用的截圖 |
-| `tests/`、`package.json`、`.github/workflows/` | 自動化測試：`npm test`（或 `node --test tests/`），每次推送到 GitHub 都會自動跑 |
+| `tests/`、`package.json`、`.github/workflows/` | 自動化測試：`npm test`（或 `node --test tests/*.test.js`），每次推送到 GitHub 都會自動跑 |
 | `tools/balance_report.js` | 平衡報表：用 Node 讓電腦策略跑很多局 |
 
 在本機執行：`python -m http.server 8080` 後打開 http://localhost:8080 。推送到 `main` 後約一分鐘，GitHub Pages 上的網站就會更新；改動 CSS／JS 時記得同步調高 `index.html` 的 `?v=` 與 `sw.js` 的 `CACHE` 版本，玩家才會拿到新版。
