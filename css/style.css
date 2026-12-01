@@ -698,3 +698,27 @@ body.tour-open #toasts { display: none; }
 .mg-step { justify-content: flex-start; text-align: left; }
 .mg-step.ok { border-color: #34d399; color: #86efac; }
 .mg-chart { display: block; margin: 0 auto 10px; border-radius: 8px; max-width: 100%; }
+
+/* ---------- follow a wafer + look inside (fab3d.js / fab3d-inside.js) ---------- */
+.fw-follow { margin-left: 8px; border-color: rgba(34, 211, 238, 0.7); }
+.fabwalk.following .fw-joy, .fabwalk.following .fw-use, .fabwalk.following .fw-cross { display: none; }
+.fabwalk.inside-open .fw-joy, .fabwalk.inside-open .fw-use, .fabwalk.inside-open .fw-help,
+.fabwalk.inside-open .fw-cross, .fabwalk.inside-open .fw-prompt, .fabwalk.inside-open .fw-toast,
+.fabwalk.inside-open .fw-follow, .fabwalk.inside-open .fw-zones-btn, .fabwalk.inside-open .fw-q { display: none; }
+.fw-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.fw-label { position: absolute; left: 0; top: 0; margin: -11px 0 0 8px; white-space: nowrap; padding: 3px 8px 3px 3px; border-radius: 999px;
+  background: rgba(7, 11, 20, 0.82); border: 1px solid rgba(34, 211, 238, 0.6); color: #e0f2fe; font-size: 12px; font-weight: 600; }
+.fw-label i { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%;
+  background: var(--cyan); color: #0b1220; font-style: normal; font-size: 11px; }
+.fw-label::before { content: ''; position: absolute; left: -8px; top: 50%; width: 7px; height: 7px; margin-top: -3px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.fw-inside { position: absolute; right: 16px; bottom: calc(16px + var(--safe-b)); width: min(380px, calc(100% - 32px)); max-height: calc(100% - 90px); overflow: auto;
+  padding: 14px 16px; border-radius: 14px; background: rgba(11, 19, 33, 0.92); color: var(--text); border: 1px solid rgba(34, 211, 238, 0.5); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+.fw-in-text { margin: 0 0 8px; line-height: 1.5; font-size: 13px; }
+.fw-in-legend { margin: 0 0 6px; padding-left: 20px; font-size: 12px; color: #a5f3fc; columns: 2; column-gap: 18px; }
+.fw-in-hint { display: block; color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+@media (max-width: 640px) {
+  .fw-inside { left: 12px; right: 12px; width: auto; max-height: 44%; }
+  .fw-in-legend { display: none; }
+  .fw-label { font-size: 11px; }
+  .fw-follow { margin-left: 0; }
+}

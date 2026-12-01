@@ -86,6 +86,25 @@ house during an HBM shortage with the line-status board; trays queuing at the bo
 |---|---|
 | <img src="docs/screenshots/phone-mini-sort-zh.png" width="260" alt="Phone: sort chips into PASS or FAIL against the datasheet"> | <img src="docs/screenshots/phone-mini-spc-zh.png" width="260" alt="Phone: read an SPC control chart to qualify a tool"> |
 
+**Follow a wafer and look inside the tools:** a guided camera follows a glowing lot through the process in order, and
+12 tools open into animated cutaways with labelled parts.
+
+| Follow a wafer: stop 4 of 8, EUV | Inside an EUV scanner |
+|---|---|
+| ![Guided tour card at the EUV scanner with Look inside, Back, Next stop and End tour](docs/screenshots/follow-euv.png) | ![EUV cutaway: tin droplets and laser, collector, multilayer mirrors, reticle and wafer stage](docs/screenshots/inside-euv.png) |
+
+| Inside a chip-on-wafer bonder | Inside an ion implanter |
+|---|---|
+| ![Bond head placing an 8-high HBM stack beside the GPU die on the interposer](docs/screenshots/inside-bonding.png) | ![Ion source, analyser magnet, beam and spinning wafer wheel](docs/screenshots/inside-implant.png) |
+
+| Inside a vertical furnace | Inside a wafer prober |
+|---|---|
+| ![Heater coils, quartz tube, rising wafer boat and process gas](docs/screenshots/inside-furnace.png) | ![Probe card needles over a wafer whose bin map fills in green and red](docs/screenshots/inside-probe.png) |
+
+| Phone: follow a wafer (Traditional Chinese) | Phone: inside a CMP polisher |
+|---|---|
+| <img src="docs/screenshots/phone-follow-zh.png" width="260" alt="Phone: guided tour at the bonding station"> | <img src="docs/screenshots/phone-inside-cmp-zh.png" width="260" alt="Phone: CMP cutaway with pad, head, slurry and conditioner"> |
+
 | History charts | Phone: D-pad and zones (Traditional Chinese) |
 |---|---|
 | ![Cash, profit, utilization, yield and reputation charts](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="260" alt="Phone: fab walk with the left-thumb D-pad"> <img src="docs/screenshots/phone-zones-zh.png" width="260" alt="Phone: zones panel to jump between areas"> |
@@ -136,6 +155,16 @@ house during an HBM shortage with the line-status board; trays queuing at the bo
     photoresist shortage idles litho, a substrate crunch stops a bonder, an AI boom piles rush lots, HBM cabinets empty out
     when HBM is short, typhoons and export blocks leave shipments on hold, and newly bought EUV/DUV, CoWoS lines and testers
     appear as crates under installation with the quarter they will be ready.
+  - **Follow a wafer ▶** (top bar): the camera follows a glowing lot through the facility in process order, flying from
+    tool to tool. Taiwan/Korea/Arizona fab: stocker → wet clean → furnace → EUV → etch → implant → CMP → metrology (one
+    loop of the ~80 a 3nm wafer makes). Packaging: receiving → dicing → bonding → reflow → underfill → molding → CoWoS
+    module. Test house: probe → final test → burn-in → SLT. Each stop explains the step, with Back / Next / End tour.
+  - **Look inside 🔍** (on kiosk cards and tour stops): an animated cutaway of the tool with numbered labels that follow
+    the parts as you drag to rotate. 12 tools: EUV (tin droplets, laser, collector, mirrors, reticle, wafer stage), DUV
+    immersion (laser, lens column, water layer), plasma etch (RF coil, plasma, ions), CMP (pad, carrier head, slurry,
+    conditioner), vertical furnace (heaters, quartz tube, rising boat), ion implanter (source, analyser magnet, beam,
+    wafer wheel), wet bench, dicing saw (blade cutting streets), chip-on-wafer bonder (HBM stacks placed on the interposer),
+    reflow (bumps melting), wafer prober (bin map filling in) and final test (handler, pogo-pin socket, PASS/FAIL).
   - Keyboard and mouse on desktop; on phones a fixed left-thumb **D-pad** (push to the
     edge to run), drag on the right to look and a Use button.
 - **Animations:** each quarter replays on the map (wafers, dies, packages and revenue flowing stage by stage), crises hit
@@ -396,7 +425,8 @@ compression, caching, MIME types and security headers.
 ├── js/guide.js           explained example plan for the current quarter
 ├── js/terms.js           dotted-underline term tooltips (hover on desktop, tap on phones)
 ├── js/tour.js            spotlight guided tour and the coach's "Show me"
-├── js/fab3d.js           first-person 3D facilities (three.js, loaded on demand): fab, packaging, test; operators, kiosks
+├── js/fab3d.js           first-person 3D facilities (three.js, loaded on demand): fab, packaging, test; operators, kiosks, follow-a-wafer tour
+├── js/fab3d-inside.js    animated "look inside" cutaways of 12 tools with labelled parts
 ├── js/i18n-fab.js        facility, zone and kiosk text (English and Chinese)
 ├── js/art.js             detailed SVG illustrations of machines and materials
 ├── js/icons.js           small line icons for the map and labels
@@ -534,6 +564,18 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   - **閒置**：使用率太低時，部分機台亮黃燈、動畫停止，提醒你閒置機台一樣要攤提折舊。
   - **危機畫面**：地震時畫面會搖晃、部分機台亮紅燈；光阻短缺時黃光區大多停機；載板短缺讓接合機停擺；AI 爆發時接合機前堆滿急件；HBM 缺料時防潮櫃幾乎是空的；颱風或出口管制時測試廠門口堆著「出貨暫停」的貨。
   - **新設備安裝**：買了 EUV／DUV、CoWoS 產線或測試機，下一季就會看到木箱、鷹架和施工人員，上面標示第幾季完成。
+- **跟著晶圓走 ▶**（上方按鈕）：鏡頭會跟著一批發光的晶圓（或 Tray 盤），依製程順序從一台機台飛到下一台，每一站都有說明，可以「上一站／下一站／結束導覽」：
+  - **晶圓廠**（台灣／韓國／亞利桑那）：倉儲 → 濕式清洗 → 爐管 → EUV 微影 → 蝕刻 → 離子植入 → CMP → 量測。這只是一輪，3nm 晶圓要重複約 80 次。
+  - **先進封裝廠**：進料 → 切割 → CoW 晶片接合 → 迴焊 → 底部填膠 → 封膠 → CoWoS 模組。
+  - **測試廠**：晶圓針測 → 成品測試 → 預燒 → 系統級測試與捲帶包裝。
+- **看機台內部 🔍**（資訊站說明卡和導覽每一站都有）：打開機台的剖面動畫，零件上有編號標籤，拖曳旋轉時標籤會跟著零件移動。共 12 台：
+  - EUV：錫滴、雷射、集光鏡、反射鏡、光罩、晶圓平台
+  - DUV 浸潤式：雷射、透鏡組、水層
+  - 電漿蝕刻：射頻線圈、電漿、離子
+  - CMP：研磨墊、研磨頭、研磨液、修整器
+  - 垂直爐管：加熱線圈、石英管、晶舟升降
+  - 離子植入：離子源、分析磁鐵、離子束、晶圓轉盤
+  - 濕式清洗、切割機（刀片沿切割道切）、CoW 接合機（HBM 放上中介層）、迴焊（錫球熔化）、晶圓針測（bin map 逐顆變色）、成品測試（壓頭、pogo 針測試座、PASS／FAIL）
 - **操作方式**：電腦用 WASD／方向鍵移動（Shift 跑步）、按住滑鼠拖曳轉視角、E 互動、Esc 離開。**手機／平板**：左下角有固定的**方向鍵（▲▼◀▶ 搖桿）**，用左手拇指推動就能走，推到最外圈會跑步；右半邊螢幕拖曳轉視角；右下「互動」鍵和作業員說話或看資訊站。
 - **季末動畫**：按「結束本季」後，地圖會依序播放材料投片、晶圓出廠、封裝、測試到出貨營收，塞車處會標出「排隊中」，可按「略過」。
 - **危機特效**：地震時地圖會震動、航線被封鎖時會斷成紅線、AI 算力爆發時客戶端會發光。
@@ -567,6 +609,22 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 手機：成品測試分 bin | 手機：韓國廠 SPC 管制圖 |
 |---|---|
 | <img src="docs/screenshots/phone-mini-sort-zh.png" width="260" alt="手機分 bin 小遊戲"> | <img src="docs/screenshots/phone-mini-spc-zh.png" width="260" alt="手機 SPC 管制圖"> |
+
+| 跟著晶圓走：第 4/8 站 EUV | EUV 曝光機內部 |
+|---|---|
+| ![跟著晶圓走](docs/screenshots/follow-euv.png) | ![EUV 內部](docs/screenshots/inside-euv.png) |
+
+| CoW 接合機內部 | 離子植入機內部 |
+|---|---|
+| ![接合機內部](docs/screenshots/inside-bonding.png) | ![離子植入機內部](docs/screenshots/inside-implant.png) |
+
+| 垂直爐管內部 | 晶圓針測機內部 |
+|---|---|
+| ![爐管內部](docs/screenshots/inside-furnace.png) | ![針測機內部](docs/screenshots/inside-probe.png) |
+
+| 手機：跟著晶圓走 | 手機：CMP 研磨機內部 |
+|---|---|
+| <img src="docs/screenshots/phone-follow-zh.png" width="260" alt="手機跟著晶圓走"> | <img src="docs/screenshots/phone-inside-cmp-zh.png" width="260" alt="手機 CMP 內部"> |
 
 | 手機：選擇廠區 | 手機：左手方向鍵 | 手機：區域快速移動 |
 |---|---|---|
@@ -657,7 +715,8 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/terms.js` | 名詞虛線底線與小方框說明（電腦滑過、手機點擊） |
 | `js/tour.js` | 導覽教學（聚光燈逐步說明）與教練的「指給我看」 |
 | `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
-| `js/fab3d.js` | 第一人稱 3D 廠區：晶圓廠、封裝廠、測試廠，作業員合作任務與資訊站（進入時才從 cdnjs 載入 three.js） |
+| `js/fab3d.js` | 第一人稱 3D 廠區：晶圓廠、封裝廠、測試廠，作業員合作任務、資訊站與「跟著晶圓走」導覽（進入時才從 cdnjs 載入 three.js） |
+| `js/fab3d-inside.js` | 「看機台內部」：12 台機台的剖面動畫與零件標籤 |
 | `js/i18n-fab.js` | 廠區、區域與資訊站說明的中英文文字 |
 | `js/i18n-extra.js` | 上述新功能的中英文文字 |
 | `js/i18n-round3.js` | 第三輪（預測、競爭對手、EUV 排隊）與封裝名詞的中英文文字 |

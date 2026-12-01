@@ -43,6 +43,12 @@
     qualKR: ['yieldKR', 0.025], qualUS: ['yieldUS', 0.025]
   };
   const PCT1 = ['yield', 'pkgYield', 'yieldKR', 'yieldUS']; // shown as points with one decimal
+  // follow-a-wafer: the order a lot visits the tools (front end is re-entrant: it loops back up the aisle)
+  const FLOW = {
+    fab: ['amhs', 'wet', 'furnace', 'euv', 'etch', 'implant', 'cmp', 'metro'],
+    pkg: ['receive', 'dicing', 'bonding', 'reflow', 'underfill', 'molding', 'cowos'],
+    test: ['probe', 'ft', 'burnin', 'slt']
+  };
   const FACILITIES = ['fabTW', 'fabKR', 'fabUS', 'pkg', 'test'];
   // touch controls for phones/tablets and any narrow window
   const touchUi = () => ('ontouchstart' in root) || navigator.maxTouchPoints > 0 || (root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || root.innerWidth < 900;
@@ -70,6 +76,7 @@
     ui.title.textContent = t('fw.choose');
     ui.tasks.classList.add('hidden');
     ui.zonesBtn.classList.add('hidden');
+    ui.follow.classList.add('hidden');
     ui.guide.classList.add('hidden');
     ui.exit.textContent = t('fw.exit');
     const doneList = opts.done || [];
@@ -117,9 +124,11 @@
     el.innerHTML =
       '<canvas class="fw-canvas"></canvas>' +
       '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span>' +
-      '<button type="button" class="btn small fw-zones-btn"></button><button type="button" class="btn small fw-q"></button>' +
+      '<button type="button" class="btn small fw-follow"></button><button type="button" class="btn small fw-zones-btn"></button><button type="button" class="btn small fw-q"></button>' +
       '<button type="button" class="btn small fw-exit"></button></div>' +
       '<div class="fw-chooser hidden"></div>' +
+      '<div class="fw-labels hidden"></div>' +
+      '<div class="fw-inside hidden"><div class="fw-who"></div><p class="fw-in-text"></p><ol class="fw-in-legend"></ol><small class="fw-in-hint"></small><div class="fw-actions"></div></div>' +
       '<div class="fw-zones hidden"></div>' +
       '<div class="fw-loading hidden"></div>' +
       '<div class="fw-cross hidden" aria-hidden="true"></div>' +
@@ -134,9 +143,9 @@
     const q = (s) => el.querySelector(s);
     return {
       el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), guide: q('.fw-q'),
-      zonesBtn: q('.fw-zones-btn'), zones: q('.fw-zones'), chooser: q('.fw-chooser'), loading: q('.fw-loading'), cross: q('.fw-cross'),
-      prompt: q('.fw-prompt'), toast: q('.fw-toast'), dialog: q('.fw-dialog'), who: q('.fw-who'), line: q('.fw-line'),
-      mini: q('.fw-mini'), actions: q('.fw-actions'), help: q('.fw-help'), joy: q('.fw-joy'), knob: q('.fw-knob'), use: q('.fw-use')
+      zonesBtn: q('.fw-zones-btn'), follow: q('.fw-follow'), labels: q('.fw-labels'), inside: q('.fw-inside'), zones: q('.fw-zones'), chooser: q('.fw-chooser'), loading: q('.fw-loading'), cross: q('.fw-cross'),
+      prompt: q('.fw-prompt'), toast: q('.fw-toast'), dialog: q('.fw-dialog'), who: q('.fw-dialog .fw-who'), line: q('.fw-line'),
+      mini: q('.fw-mini'), actions: q('.fw-dialog .fw-actions'), help: q('.fw-help'), joy: q('.fw-joy'), knob: q('.fw-knob'), use: q('.fw-use')
     };
   }
 
@@ -178,6 +187,8 @@
     ui.title.textContent = t('fac.' + fac + '.name') + ' · Q' + ctx.quarter;
     ui.exit.textContent = t('fw.exit');
     ui.zonesBtn.textContent = t('fw.zones');
+    ui.follow.classList.remove('hidden');
+    ui.follow.textContent = t('fw.follow');
     ui.guide.textContent = t('fw.guideBtn');
     ui.use.textContent = t('fw.use');
     const touch = touchUi();
@@ -218,6 +229,7 @@
     const colliders = [];
     const npcs = [];
     const zones = [];
+    const kioskPos = {};
 
     /* ---------- live tool screens (one shared canvas texture) ---------- */
     const scrCanvas = document.createElement('canvas');
@@ -339,6 +351,7 @@
     });
     const kioskMat = new THREE.MeshBasicMaterial({ map: kioskTex });
     function kiosk(id, x, z, ry) {
+      kioskPos[id] = { x, z };
       const g = new THREE.Group();
       g.add(box(0.32, 1.05, 0.32, MAT.dark, 0, 0.52, 0));
       const s = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), kioskMat);
@@ -1162,9 +1175,11 @@
     const onKey = (e, down) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       keys[e.code] = down;
-      if (down && (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !dialogOpen && !zonesOpen) { e.preventDefault(); interact(); }
+      if (down && (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !dialogOpen && !zonesOpen && !follow && !inside) { e.preventDefault(); interact(); }
       if (down && e.code === 'Escape') {
         if (zonesOpen) toggleZones(false);
+        else if (inside) closeInside();
+        else if (follow) endFollow();
         else if (dialogOpen) closeDialog();
         else if (document.pointerLockElement !== ui.canvas) close();
       }
@@ -1176,12 +1191,12 @@
 
     let drag = null;
     ui.canvas.addEventListener('mousedown', (e) => {
-      if (dialogOpen) return;
-      if (!touch && ui.canvas.requestPointerLock) { try { ui.canvas.requestPointerLock(); } catch (err) { /* optional */ } }
+      if (dialogOpen && !inside) return;
+      if (!touch && !inside && ui.canvas.requestPointerLock) { try { ui.canvas.requestPointerLock(); } catch (err) { /* optional */ } }
       drag = { x: e.clientX, y: e.clientY };
     });
     const onMouseMove = (e) => {
-      if (dialogOpen) return;
+      if (dialogOpen && !inside) return;
       if (document.pointerLockElement === ui.canvas) look(e.movementX, e.movementY);
       else if (drag) { look(e.clientX - drag.x, e.clientY - drag.y); drag = { x: e.clientX, y: e.clientY }; }
     };
@@ -1189,6 +1204,12 @@
     root.addEventListener('mousemove', onMouseMove);
     root.addEventListener('mouseup', onMouseUp);
     function look(dx, dy) {
+      if (inside) {
+        inside.az -= dx * 0.006;
+        inside.el = Math.max(0.05, Math.min(1.3, inside.el + dy * 0.005));
+        inside.dragAt = performance.now();
+        return;
+      }
       player.yaw -= dx * 0.0032;
       player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy * 0.0032));
     }
@@ -1205,7 +1226,7 @@
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
         const jr = ui.joy.getBoundingClientRect();
         const nearJoy = tc.clientX < jr.right + 90 && tc.clientY > jr.top - 120;
-        if ((nearJoy || tc.clientX < innerWidth * 0.4) && joy.id == null) {
+        if (!inside && (nearJoy || tc.clientX < innerWidth * 0.4) && joy.id == null) {
           joy.id = tc.identifier;
           joy.cx = jr.left + jr.width / 2;
           joy.cy = jr.top + jr.height / 2;
@@ -1290,7 +1311,7 @@
       return best ? best.it : null;
     }
     function showPrompt() {
-      target = dialogOpen || zonesOpen ? null : findTarget();
+      target = dialogOpen || zonesOpen || follow || inside ? null : findTarget();
       if (!target) { ui.prompt.classList.add('hidden'); return; }
       ui.prompt.textContent = '[' + (touch ? t('fw.use') : 'E') + '] ' + target.label();
       ui.prompt.classList.remove('hidden');
@@ -1374,7 +1395,177 @@
     function infoCard(id) {
       openCard('<b>' + escapeHtml(t('kiosk.' + id + '.t')) + '</b>');
       ui.line.textContent = t('kiosk.' + id + '.d');
-      actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+      const list = [];
+      if (canInside(id)) list.push({ label: t('fw.lookInside'), primary: true, onClick: () => openInside(id, () => infoCard(id)) });
+      list.push({ label: t('fw.close'), primary: !canInside(id), onClick: closeDialog });
+      actions(list);
+    }
+
+    /* ================= follow a wafer ================= */
+    let follow = null;
+    let lot = null;
+    const flowIds = (FLOW[isFab ? 'fab' : fac] || []).filter((id) => kioskPos[id]);
+    function makeLot() {
+      const g = new THREE.Group();
+      if (isFab) {
+        g.add(box(0.42, 0.36, 0.38, M(0x7dd3fc, { emissive: 0x0891b2, emissiveIntensity: 0.6 }), 0, 0, 0));
+        g.add(box(0.36, 0.04, 0.05, MAT.grey, 0, 0.2, 0));
+      } else {
+        g.add(box(0.5, 0.05, 0.36, M(0x22c55e, { emissive: 0x166534, emissiveIntensity: 0.5 }), 0, 0, 0));
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.add(box(0.11, 0.03, 0.11, MAT.die, -0.15 + i * 0.15, 0.04, -0.08 + j * 0.16));
+      }
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), M(0x22d3ee, { transparent: true, opacity: 0.07, emissive: 0x22d3ee, emissiveIntensity: 0.6, depthWrite: false }));
+      g.add(halo);
+      scene.add(g);
+      return g;
+    }
+    function stopPose(id) {
+      const k = kioskPos[id];
+      const side = k.x < 0 ? -1 : 1;
+      const cam = { x: side * 0.4, z: k.z + 1.9 };
+      const tx = side * 5.6;
+      const tz = k.z - 0.2;
+      return { cam, yaw: Math.atan2(-(tx - cam.x), -(tz - cam.z)), lot: { x: side * 2.3, z: k.z - 0.2 } };
+    }
+    function startFollow() {
+      if (!flowIds.length) return;
+      if (zonesOpen) toggleZones(false);
+      if (dialogOpen) closeDialog();
+      if (!lot) lot = makeLot();
+      lot.visible = true;
+      lot.position.set(player.x - Math.sin(player.yaw) * 1.4, 1.3, player.z - Math.cos(player.yaw) * 1.4);
+      follow = { i: -1, moving: false };
+      ui.follow.textContent = t('fw.followStop');
+      ui.el.classList.add('following');
+      goStop(0);
+    }
+    function endFollow() {
+      if (!follow) return;
+      follow = null;
+      if (dialogOpen) closeDialog();
+      if (lot) lot.visible = false;
+      ui.follow.textContent = t('fw.follow');
+      ui.el.classList.remove('following');
+      player.pitch = -0.05;
+    }
+    function goStop(i) {
+      if (dialogOpen) closeDialog();
+      const to = stopPose(flowIds[i]);
+      const from = { cam: { x: player.x, z: player.z }, yaw: player.yaw, lot: { x: lot.position.x, z: lot.position.z } };
+      const dist = Math.hypot(to.cam.x - from.cam.x, to.cam.z - from.cam.z);
+      Object.assign(follow, { i, moving: true, t: 0, dur: Math.max(1.0, Math.min(4.5, dist / 4.5)), from, to });
+    }
+    const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+    function stepFollow(dt) {
+      const f = follow;
+      f.t = Math.min(1, f.t + dt / f.dur);
+      const k = ease(f.t);
+      player.x = f.from.cam.x + (f.to.cam.x - f.from.cam.x) * k;
+      player.z = f.from.cam.z + (f.to.cam.z - f.from.cam.z) * k;
+      let dy = f.to.yaw - f.from.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      player.yaw = f.from.yaw + dy * k;
+      player.pitch = -0.05 - Math.sin(f.t * Math.PI) * 0.06 - 0.08 * k;
+      const kl = ease(Math.min(1, f.t * 1.15));
+      // the lot rides ahead of you, lifted like an OHT carrier between tools
+      lot.position.set(f.from.lot.x + (f.to.lot.x - f.from.lot.x) * kl, 1.3 + Math.sin(kl * Math.PI) * 0.9, f.from.lot.z + (f.to.lot.z - f.from.lot.z) * kl);
+      lot.rotation.y += dt * 1.5;
+      if (f.t >= 1) { f.moving = false; stepCard(); }
+    }
+    function stepCard() {
+      const id = flowIds[follow.i];
+      const n = follow.i + 1;
+      const total = flowIds.length;
+      openCard('<b>' + escapeHtml(t('flow.step', { n, total })) + '</b> · ' + escapeHtml(t('kiosk.' + id + '.t')));
+      ui.line.textContent = t('flow.' + id);
+      const list = [];
+      if (canInside(id)) list.push({ label: t('fw.lookInside'), onClick: () => openInside(id, stepCard) });
+      if (follow.i > 0) list.push({ label: t('flow.back'), onClick: () => goStop(follow.i - 1) });
+      if (n < total) list.push({ label: t('flow.next'), primary: true, onClick: () => goStop(follow.i + 1) });
+      else list.push({ label: t('flow.finish'), primary: true, onClick: finishFollow });
+      list.push({ label: t('flow.end'), onClick: endFollow });
+      actions(list);
+    }
+    function finishFollow() {
+      openCard('<b>' + escapeHtml(t('flow.doneTitle')) + '</b>');
+      ui.line.textContent = t('flow.done.' + (isFab ? 'fab' : fac));
+      actions([{ label: t('fw.close'), primary: true, onClick: endFollow }]);
+    }
+    ui.follow.onclick = () => { if (inside) return; if (follow) endFollow(); else startFollow(); };
+
+    /* ================= look inside a tool ================= */
+    let inside = null;
+    const canInside = (id) => !!(root.FabInside && root.FabInside.has(id));
+    function openInside(id, back) {
+      if (dialogOpen) closeDialog();
+      if (document.pointerLockElement) document.exitPointerLock();
+      const built = root.FabInside.build(THREE, id);
+      const cam = new THREE.PerspectiveCamera(50, camera.aspect, 0.05, 60);
+      inside = Object.assign(built, { id, cam, back, az: 0.7, el: 0.38, dragAt: 0, labelEls: [] });
+      ui.el.classList.add('inside-open');
+      ui.labels.classList.remove('hidden');
+      ui.labels.innerHTML = '';
+      inside.labelEls = inside.labels.map((l, i) => {
+        const d = document.createElement('div');
+        d.className = 'fw-label';
+        d.innerHTML = '<i>' + (i + 1) + '</i>' + escapeHtml(t('in.' + id + '.' + l.key));
+        ui.labels.appendChild(d);
+        return d;
+      });
+      ui.inside.classList.remove('hidden');
+      ui.inside.querySelector('.fw-who').innerHTML = '<b>' + escapeHtml(t('in.' + id + '.t')) + '</b>';
+      ui.inside.querySelector('.fw-in-text').textContent = t('in.' + id + '.d');
+      ui.inside.querySelector('.fw-in-legend').innerHTML = inside.labels.map((l) => '<li>' + escapeHtml(t('in.' + id + '.' + l.key)) + '</li>').join('');
+      ui.inside.querySelector('.fw-in-hint').textContent = touch ? t('in.dragTouch') : t('in.drag');
+      const acts = ui.inside.querySelector('.fw-actions');
+      acts.innerHTML = '';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn primary';
+      b.textContent = t('in.back');
+      b.addEventListener('click', () => closeInside());
+      acts.appendChild(b);
+      b.focus();
+    }
+    function closeInside(silent) {
+      if (!inside) return;
+      const back = inside.back;
+      inside.scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      inside = null;
+      ui.el.classList.remove('inside-open');
+      ui.labels.classList.add('hidden');
+      ui.labels.innerHTML = '';
+      ui.inside.classList.add('hidden');
+      if (!silent && back) back();
+    }
+    const tmpV = new THREE.Vector3();
+    function renderInside(dt, time) {
+      const I = inside;
+      if (performance.now() - I.dragAt > 2500) I.az += dt * 0.18;
+      // portrait phones: pull back so the whole tool fits, and frame it above the info panel
+      const narrow = camera.aspect < 1;
+      const r = I.radius * (narrow ? Math.min(2.3, 0.95 / camera.aspect) : 1);
+      I.cam.aspect = camera.aspect;
+      I.cam.updateProjectionMatrix();
+      I.cam.position.set(I.target.x + Math.sin(I.az) * Math.cos(I.el) * r, I.target.y + Math.sin(I.el) * r, I.target.z + Math.cos(I.az) * Math.cos(I.el) * r);
+      tmpV.copy(I.target);
+      if (narrow) tmpV.y -= r * 0.1;
+      I.cam.lookAt(tmpV);
+      I.update(dt, time);
+      renderer.render(I.scene, I.cam);
+      const w = ui.el.clientWidth;
+      const h = ui.el.clientHeight;
+      I.labels.forEach((l, i) => {
+        tmpV.copy(l.pos).project(I.cam);
+        const el = I.labelEls[i];
+        if (tmpV.z > 1) { el.style.display = 'none'; return; }
+        el.style.display = '';
+        el.style.transform = 'translate(' + Math.round((tmpV.x * 0.5 + 0.5) * w) + 'px,' + Math.round((-tmpV.y * 0.5 + 0.5) * h) + 'px)';
+      });
     }
     function statusCard(lines) {
       openCard('<b>' + escapeHtml(t('st.title', { q: ctx.quarter })) + '</b>');
@@ -1734,7 +1925,8 @@
       if (closed) return;
       const dt = Math.min(0.05, clock.getDelta());
       const time = clock.elapsedTime;
-      if (!dialogOpen && !zonesOpen) {
+      if (follow && follow.moving) stepFollow(dt);
+      if (!dialogOpen && !zonesOpen && !follow && !inside) {
         let mx = 0;
         let mz = 0;
         if (keys.KeyW || keys.ArrowUp) mz -= 1;
@@ -1791,7 +1983,8 @@
       });
 
       showPrompt();
-      renderer.render(scene, camera);
+      if (inside) renderInside(dt, time);
+      else renderer.render(scene, camera);
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
@@ -1804,6 +1997,10 @@
       blocked: (x, z) => blocked(x, z),
       interact: () => interact(),
       tasks: () => facTasks.slice(),
+      flow: () => flowIds.slice(),
+      follow: (i) => { if (!follow) startFollow(); if (i != null) goStop(i); return !!follow; },
+      followState: () => (follow ? { i: follow.i, moving: follow.moving } : null),
+      inside: (id) => { if (id) openInside(id, null); return inside ? inside.id : null; },
       level: () => level,
       idle: () => tools.filter((x) => x.g.userData.idle).map((x) => x.kind),
       stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })
@@ -1819,6 +2016,7 @@
       root.removeEventListener('mouseup', onMouseUp);
       root.removeEventListener('resize', resize);
       if (document.pointerLockElement) document.exitPointerLock();
+      closeInside(true);
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
