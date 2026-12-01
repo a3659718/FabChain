@@ -77,6 +77,8 @@
     ui.tasks.classList.add('hidden');
     ui.zonesBtn.classList.add('hidden');
     ui.follow.classList.add('hidden');
+    ui.more.classList.add('hidden');
+    ui.menu.classList.add('hidden');
     ui.guide.classList.add('hidden');
     ui.exit.textContent = t('fw.exit');
     const doneList = opts.done || [];
@@ -125,19 +127,21 @@
       '<canvas class="fw-canvas"></canvas>' +
       '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span>' +
       '<button type="button" class="btn small fw-follow"></button><button type="button" class="btn small fw-zones-btn"></button><button type="button" class="btn small fw-q"></button>' +
-      '<button type="button" class="btn small fw-exit"></button></div>' +
+      '<button type="button" class="btn small fw-more" aria-haspopup="true">⋯</button><button type="button" class="btn small fw-exit"></button></div>' +
+      '<div class="fw-menu hidden" role="menu"></div>' +
       '<div class="fw-chooser hidden"></div>' +
       '<div class="fw-labels hidden"></div>' +
-      '<div class="fw-inside hidden"><div class="fw-who"></div><p class="fw-in-text"></p><ol class="fw-in-legend"></ol><small class="fw-in-hint"></small><div class="fw-actions"></div></div>' +
+      '<div class="fw-inside hidden"><button type="button" class="fw-fold" aria-expanded="true">▾</button><div class="fw-who"></div><p class="fw-in-text"></p><ol class="fw-in-legend"></ol><small class="fw-in-hint"></small><div class="fw-actions"></div></div>' +
       '<div class="fw-zones hidden"></div>' +
       '<div class="fw-loading hidden"></div>' +
       '<div class="fw-cross hidden" aria-hidden="true"></div>' +
       '<div class="fw-prompt hidden"></div>' +
       '<div class="fw-toast hidden"></div>' +
-      '<div class="fw-dialog hidden"><div class="fw-who"></div><p class="fw-line"></p><div class="fw-mini"></div><div class="fw-actions"></div></div>' +
+      '<div class="fw-dialog hidden"><button type="button" class="fw-fold" aria-expanded="true">▾</button><div class="fw-who"></div><p class="fw-line"></p><div class="fw-mini"></div><div class="fw-actions"></div></div>' +
       '<div class="fw-help hidden"></div>' +
       '<div class="fw-joy hidden" aria-hidden="true"><span class="ar up">▲</span><span class="ar down">▼</span><span class="ar left">◀</span><span class="ar right">▶</span><div class="fw-knob"></div></div>' +
-      '<button type="button" class="fw-use hidden"></button>';
+      '<button type="button" class="fw-use hidden"></button>' +
+      '<div class="fw-coach hidden"></div>';
     document.body.appendChild(el);
     document.body.classList.add('fw-open');
     const q = (s) => el.querySelector(s);
@@ -145,6 +149,7 @@
       el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), guide: q('.fw-q'),
       zonesBtn: q('.fw-zones-btn'), follow: q('.fw-follow'), labels: q('.fw-labels'), inside: q('.fw-inside'), zones: q('.fw-zones'), chooser: q('.fw-chooser'), loading: q('.fw-loading'), cross: q('.fw-cross'),
       prompt: q('.fw-prompt'), toast: q('.fw-toast'), dialog: q('.fw-dialog'), who: q('.fw-dialog .fw-who'), line: q('.fw-line'),
+      more: q('.fw-more'), menu: q('.fw-menu'), coach: q('.fw-coach'),
       mini: q('.fw-mini'), actions: q('.fw-dialog .fw-actions'), help: q('.fw-help'), joy: q('.fw-joy'), knob: q('.fw-knob'), use: q('.fw-use')
     };
   }
@@ -188,14 +193,21 @@
     ui.exit.textContent = t('fw.exit');
     ui.zonesBtn.textContent = t('fw.zones');
     ui.follow.classList.remove('hidden');
+    ui.more.classList.remove('hidden');
+    ui.more.setAttribute('aria-label', t('fw.more'));
     ui.follow.textContent = t('fw.follow');
     ui.guide.textContent = t('fw.guideBtn');
     ui.use.textContent = t('fw.use');
     const touch = touchUi();
     ui.help.textContent = touch ? t('fw.helpTouch') : t('fw.help');
 
-    const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: !touch });
-    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, touch ? 1.5 : 2));
+    // graphics quality: 'low' renders fewer pixels and a shorter view distance (default on phones/tablets)
+    const QUALITY_KEY = 'fabchain_fab_quality';
+    let quality = touch ? 'low' : 'high';
+    try { quality = localStorage.getItem(QUALITY_KEY) || quality; } catch (e) { /* storage unavailable */ }
+    const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: quality === 'high' });
+    const pixelRatio = () => (quality === 'low' ? Math.min(1, root.devicePixelRatio || 1) * 0.85 : Math.min(root.devicePixelRatio || 1, touch ? 1.75 : 2));
+    renderer.setPixelRatio(pixelRatio());
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.82;
@@ -253,7 +265,7 @@
       scrTex.needsUpdate = true;
     };
     drawScreen(0);
-    updaters.push((dt, time) => { scrTimer += dt; if (scrTimer > 0.2) { scrTimer = 0; drawScreen(time); } });
+    updaters.push((dt, time) => { scrTimer += dt; if (scrTimer > (quality === 'low' ? 0.6 : 0.2)) { scrTimer = 0; drawScreen(time); } });
     const screen = (parent, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screenMat); m.position.set(x, y, z); parent.add(m); return m; };
 
     const addCollider = (obj, pad) => {
@@ -1191,6 +1203,7 @@
 
     let drag = null;
     ui.canvas.addEventListener('mousedown', (e) => {
+      if (menuOpen) toggleMenu(false);
       if (dialogOpen && !inside) return;
       if (!touch && !inside && ui.canvas.requestPointerLock) { try { ui.canvas.requestPointerLock(); } catch (err) { /* optional */ } }
       drag = { x: e.clientX, y: e.clientY };
@@ -1223,6 +1236,7 @@
     }
     const JOY_R = 56;
     ui.canvas.addEventListener('touchstart', (e) => {
+      if (menuOpen) toggleMenu(false);
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
         const jr = ui.joy.getBoundingClientRect();
         const nearJoy = tc.clientX < jr.right + 90 && tc.clientY > jr.top - 120;
@@ -1247,7 +1261,17 @@
       joy.y = dy * k / JOY_R;
       ui.knob.style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
     }
+    let pinch = null;
     ui.canvas.addEventListener('touchmove', (e) => {
+      if (inside && e.touches.length >= 2) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (!pinch) pinch = { d, zoom: inside.zoom };
+        else inside.zoom = Math.max(0.45, Math.min(1.8, pinch.zoom * pinch.d / Math.max(20, d)));
+        inside.dragAt = performance.now();
+        lookTouch = null;
+        e.preventDefault();
+        return;
+      }
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
         if (tc.identifier === joy.id) moveJoy(tc);
         else if (lookTouch && tc.identifier === lookTouch.id) {
@@ -1259,6 +1283,7 @@
       e.preventDefault();
     }, { passive: false });
     const endTouch = (e) => {
+      if (e.touches.length < 2) pinch = null;
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
         if (tc.identifier === joy.id) { joy.id = null; joy.x = 0; joy.y = 0; ui.knob.style.transform = ''; ui.joy.classList.remove('active'); }
         if (lookTouch && tc.identifier === lookTouch.id) lookTouch = null;
@@ -1279,7 +1304,8 @@
       if (document.pointerLockElement) document.exitPointerLock();
       ui.zones.innerHTML = '<b>' + escapeHtml(t('fw.zones')) + '</b><div class="fw-zone-list">' +
         zones.map((z, i) => '<button type="button" class="btn small" data-zone="' + i + '">' + escapeHtml(t('zone.' + z.id)) + '</button>').join('') +
-        '</div><button type="button" class="btn small primary fw-switch">' + escapeHtml(t('fw.switch')) + '</button>' +
+        '</div><button type="button" class="btn small fw-quality">' + escapeHtml(qualityLabel()) + '</button>' +
+        '<button type="button" class="btn small primary fw-switch">' + escapeHtml(t('fw.switch')) + '</button>' +
         '<button type="button" class="btn small ghost fw-zclose">' + escapeHtml(t('fw.close')) + '</button>';
       Array.prototype.forEach.call(ui.zones.querySelectorAll('[data-zone]'), (b) => b.addEventListener('click', () => {
         const z = zones[Number(b.dataset.zone)];
@@ -1288,9 +1314,84 @@
         flash(t('zone.' + z.id));
       }));
       ui.zones.querySelector('.fw-switch').addEventListener('click', () => { close(true); });
+      ui.zones.querySelector('.fw-quality').addEventListener('click', (e) => { toggleQuality(); e.currentTarget.textContent = qualityLabel(); });
       ui.zones.querySelector('.fw-zclose').addEventListener('click', () => toggleZones(false));
     }
-    ui.zonesBtn.onclick = () => toggleZones(!zonesOpen);
+    ui.zonesBtn.onclick = () => { toggleMenu(false); toggleZones(!zonesOpen); };
+
+    function qualityLabel() { return t('fw.quality', { q: t('fw.q.' + quality) }); }
+    function applyQuality() {
+      renderer.setPixelRatio(pixelRatio());
+      scene.fog.near = quality === 'low' ? 9 : 12;
+      scene.fog.far = quality === 'low' ? 30 : 46;
+      camera.far = quality === 'low' ? 34 : 100;
+      camera.updateProjectionMatrix();
+      resize();
+    }
+    function toggleQuality() {
+      quality = quality === 'low' ? 'high' : 'low';
+      try { localStorage.setItem(QUALITY_KEY, quality); } catch (e) { /* ignore */ }
+      applyQuality();
+      flash(qualityLabel());
+    }
+
+    /* ---------- ⋯ menu (phones): the top-bar buttons that do not fit ---------- */
+    let menuOpen = false;
+    function toggleMenu(open) {
+      menuOpen = open;
+      ui.menu.classList.toggle('hidden', !open);
+      ui.more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      const items = [];
+      if (!inside && flowIds.length) items.push({ label: follow ? t('fw.followStop') : t('fw.follow'), run: () => ui.follow.onclick() });
+      if (!inside) items.push({ label: t('fw.zones'), run: () => toggleZones(true) });
+      if (!inside && !ui.guide.classList.contains('hidden')) items.push({ label: t('fw.guideBtn'), run: () => ui.guide.onclick() });
+      items.push({ label: qualityLabel(), run: () => toggleQuality() });
+      items.push({ label: t('fw.switch'), run: () => close(true) });
+      ui.menu.innerHTML = items.map((it, i) => '<button type="button" class="btn small" role="menuitem" data-mi="' + i + '">' + escapeHtml(it.label) + '</button>').join('');
+      Array.prototype.forEach.call(ui.menu.querySelectorAll('[data-mi]'), (b) => b.addEventListener('click', () => {
+        toggleMenu(false);
+        items[Number(b.dataset.mi)].run();
+      }));
+    }
+    ui.more.onclick = () => { if (zonesOpen) toggleZones(false); toggleMenu(!menuOpen); };
+
+    /* ---------- foldable cards: keep the title and buttons, hide the text ---------- */
+    Array.prototype.forEach.call(ui.el.querySelectorAll('.fw-fold'), (b) => {
+      b.setAttribute('aria-label', t('fw.fold'));
+      b.addEventListener('click', () => {
+        const panel = b.parentElement;
+        const folded = panel.classList.toggle('folded');
+        b.textContent = folded ? '▴' : '▾';
+        b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+        b.setAttribute('aria-label', folded ? t('fw.unfold') : t('fw.fold'));
+      });
+    });
+    const unfold = (panel) => {
+      panel.classList.remove('folded');
+      const b = panel.querySelector('.fw-fold');
+      b.textContent = '▾';
+      b.setAttribute('aria-expanded', 'true');
+    };
+
+    /* ---------- first visit on a touch screen: show how the two thumbs work ---------- */
+    const HINT_KEY = 'fabchain_fab_touchhint';
+    let hintSeen = false;
+    try { hintSeen = localStorage.getItem(HINT_KEY) === '1'; } catch (e) { /* storage unavailable */ }
+    function touchHint() {
+      ui.coach.innerHTML = '<div class="fwc-left"><span class="fwc-ring"></span><b>' + escapeHtml(t('fw.coachLeft')) + '</b></div>' +
+        '<div class="fwc-right"><span class="fwc-swipe"></span><b>' + escapeHtml(t('fw.coachRight')) + '</b></div>' +
+        '<div class="fwc-use"><b>' + escapeHtml(t('fw.coachUse')) + '</b></div>' +
+        '<p class="fwc-tap">' + escapeHtml(t('fw.coachTap')) + '</p>';
+      ui.coach.classList.remove('hidden');
+      const done = () => {
+        ui.coach.classList.add('hidden');
+        try { localStorage.setItem(HINT_KEY, '1'); } catch (e) { /* ignore */ }
+      };
+      ui.coach.addEventListener('pointerdown', done, { once: true });
+      setTimeout(done, 9000);
+    }
+    if (touch && !hintSeen) touchHint();
 
     /* ---------- interaction ---------- */
     let target = null;
@@ -1484,7 +1585,6 @@
       if (follow.i > 0) list.push({ label: t('flow.back'), onClick: () => goStop(follow.i - 1) });
       if (n < total) list.push({ label: t('flow.next'), primary: true, onClick: () => goStop(follow.i + 1) });
       else list.push({ label: t('flow.finish'), primary: true, onClick: finishFollow });
-      list.push({ label: t('flow.end'), onClick: endFollow });
       actions(list);
     }
     function finishFollow() {
@@ -1502,7 +1602,7 @@
       if (document.pointerLockElement) document.exitPointerLock();
       const built = root.FabInside.build(THREE, id);
       const cam = new THREE.PerspectiveCamera(50, camera.aspect, 0.05, 60);
-      inside = Object.assign(built, { id, cam, back, az: 0.7, el: 0.38, dragAt: 0, labelEls: [] });
+      inside = Object.assign(built, { id, cam, back, az: 0.7, el: 0.38, dragAt: 0, labelEls: [], zoom: 1 });
       ui.el.classList.add('inside-open');
       ui.labels.classList.remove('hidden');
       ui.labels.innerHTML = '';
@@ -1514,6 +1614,7 @@
         return d;
       });
       ui.inside.classList.remove('hidden');
+      toggleMenu(false);
       ui.inside.querySelector('.fw-who').innerHTML = '<b>' + escapeHtml(t('in.' + id + '.t')) + '</b>';
       ui.inside.querySelector('.fw-in-text').textContent = t('in.' + id + '.d');
       ui.inside.querySelector('.fw-in-legend').innerHTML = inside.labels.map((l) => '<li>' + escapeHtml(t('in.' + id + '.' + l.key)) + '</li>').join('');
@@ -1525,9 +1626,28 @@
       b.className = 'btn primary';
       b.textContent = t('in.back');
       b.addEventListener('click', () => closeInside());
+      [['−', 1.2, t('in.zoomOut')], ['+', 1 / 1.2, t('in.zoomIn')]].forEach((z) => {
+        const zb = document.createElement('button');
+        zb.type = 'button';
+        zb.className = 'btn ghost fw-zoom';
+        zb.textContent = z[0];
+        zb.setAttribute('aria-label', z[2]);
+        zb.addEventListener('click', () => zoomInside(z[1]));
+        acts.appendChild(zb);
+      });
       acts.appendChild(b);
       b.focus();
     }
+    function zoomInside(f) {
+      if (!inside) return;
+      inside.zoom = Math.max(0.45, Math.min(1.8, inside.zoom * f));
+      inside.dragAt = performance.now();
+    }
+    ui.canvas.addEventListener('wheel', (e) => {
+      if (!inside) return;
+      e.preventDefault();
+      zoomInside(Math.exp(e.deltaY * 0.0012));
+    }, { passive: false });
     function closeInside(silent) {
       if (!inside) return;
       const back = inside.back;
@@ -1548,7 +1668,7 @@
       if (performance.now() - I.dragAt > 2500) I.az += dt * 0.18;
       // portrait phones: pull back so the whole tool fits, and frame it above the info panel
       const narrow = camera.aspect < 1;
-      const r = I.radius * (narrow ? Math.min(2.3, 0.95 / camera.aspect) : 1);
+      const r = I.radius * (narrow ? Math.min(2.3, 0.95 / camera.aspect) : 1) * I.zoom;
       I.cam.aspect = camera.aspect;
       I.cam.updateProjectionMatrix();
       I.cam.position.set(I.target.x + Math.sin(I.az) * Math.cos(I.el) * r, I.target.y + Math.sin(I.el) * r, I.target.z + Math.cos(I.az) * Math.cos(I.el) * r);
@@ -1583,6 +1703,7 @@
     }
 
     function talk(n) {
+      unfold(ui.dialog);
       n.talking = true;
       openCard('<b>' + escapeHtml(t('npc.' + n.id + '.name')) + '</b> · ' + escapeHtml(t('npc.' + n.id + '.role')));
       if (n.id === 'arjun') {
@@ -1915,7 +2036,7 @@
       camera.updateProjectionMatrix();
     }
     root.addEventListener('resize', resize);
-    resize();
+    applyQuality();
     flash(t('fac.' + fac + '.welcome'));
     let introSeen = false;
     try { introSeen = localStorage.getItem('fabchain_fab_intro') === '1'; } catch (e) { /* storage unavailable */ }

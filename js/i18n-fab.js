@@ -375,4 +375,22 @@
     'in.ft.t': '成品測試站內部', 'in.ft.d': '分類機的壓頭把封裝好的晶片壓到測試座的 pogo 針上；ATE 透過測試板送出訊號，判定 PASS 或 FAIL。',
     'in.ft.plunger': '分類機壓頭', 'in.ft.socket': '測試座與 pogo 針', 'in.ft.board': '測試板', 'in.ft.result': 'PASS／FAIL'
   });
+  Object.assign(S.en, {
+    'fw.more': 'More', 'fw.quality': 'Graphics: {q}', 'fw.q.high': 'High', 'fw.q.low': 'Low (smoother)',
+    'fw.fold': 'Collapse', 'fw.unfold': 'Expand',
+    'fw.coachLeft': 'Left thumb: push to walk', 'fw.coachRight': 'Right side: drag to look', 'fw.coachUse': 'Use: talk / read',
+    'fw.coachTap': 'Tap anywhere to start',
+    'fw.helpTouch': 'Left pad: move · drag on the right: look · Use: interact · ⋯: more',
+    'in.zoomIn': 'Zoom in', 'in.zoomOut': 'Zoom out',
+    'in.drag': 'Drag to rotate, scroll or −/+ to zoom. Labels follow the parts.', 'in.dragTouch': 'Drag to rotate, pinch with two fingers to zoom. Labels follow the parts.'
+  });
+  Object.assign(S['zh-TW'], {
+    'fw.more': '更多', 'fw.quality': '畫質：{q}', 'fw.q.high': '高', 'fw.q.low': '低（較流暢）',
+    'fw.fold': '收合', 'fw.unfold': '展開',
+    'fw.coachLeft': '左手拇指：推動走路', 'fw.coachRight': '右半邊：拖曳轉視角', 'fw.coachUse': '互動：說話／看說明',
+    'fw.coachTap': '點任意處開始',
+    'fw.helpTouch': '左下方向鍵：移動・右側拖曳：轉視角・「互動」鍵：互動・⋯：更多',
+    'in.zoomIn': '放大', 'in.zoomOut': '縮小',
+    'in.drag': '拖曳旋轉，滾輪或 −／+ 縮放，標籤會跟著零件移動。', 'in.dragTouch': '拖曳旋轉，兩指捏合縮放，標籤會跟著零件移動。'
+  });
 })(typeof self !== 'undefined' ? self : this);

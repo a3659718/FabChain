@@ -313,15 +313,48 @@
         if (card && NODE_IDS.indexOf(card.dataset.node) >= 0) selectNode(card.dataset.node, true);
       });
     });
+    // − / +: tap for one step; press and hold to repeat, speeding up (×1 → ×5 → ×20 steps)
+    const bump = (b, mult) => {
+      const input = $('#in-' + b.dataset.for);
+      if (!input || input.disabled) return false;
+      const step = Number(input.step) || 1;
+      const v = (Number(input.value) || 0) + step * mult * Number(b.dataset.step);
+      const nv = Math.max(Number(input.min), Math.min(Number(input.max), v));
+      if (String(nv) === input.value) return false;
+      input.value = nv;
+      onPlanChange();
+      return true;
+    };
     $$('.step', host).forEach((b) => {
-      b.addEventListener('click', () => {
-        const input = $('#in-' + b.dataset.for);
-        if (input.disabled) return;
-        const step = Number(input.step) || 1;
-        const v = (Number(input.value) || 0) + step * Number(b.dataset.step);
-        input.value = Math.max(Number(input.min), Math.min(Number(input.max), v));
-        onPlanChange();
+      let timer = null;
+      let delay = null;
+      let t0 = 0;
+      let held = false;
+      const stop = () => {
+        clearTimeout(delay);
+        clearInterval(timer);
+        delay = null;
+        timer = null;
+        if (held) { held = false; writeDecisions(decisions, true); }
+      };
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button != null && e.button !== 0) return;
+        e.preventDefault();
+        held = true;
+        t0 = performance.now();
+        bump(b, 1);
+        b.classList.add('held');
+        delay = setTimeout(() => {
+          timer = setInterval(() => {
+            const held2 = performance.now() - t0;
+            if (!bump(b, held2 > 2600 ? 20 : held2 > 1300 ? 5 : 1)) stop();
+          }, 90);
+        }, 380);
       });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => { b.classList.remove('held'); stop(); }));
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      // keyboard (Enter / Space) still steps once
+      b.addEventListener('click', (e) => { if (e.detail === 0 && bump(b, 1)) writeDecisions(decisions, true); });
     });
     $$('[data-showroom]', host).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
     $$('[data-walk]', host).forEach((b) => b.addEventListener('click', openFabWalk));

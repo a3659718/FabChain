@@ -722,3 +722,38 @@ body.tour-open #toasts { display: none; }
   .fw-label { font-size: 11px; }
   .fw-follow { margin-left: 0; }
 }
+
+/* ---------- phone polish: ⋯ menu, foldable cards, zoom, touch hint ---------- */
+.fw-more { display: none; }
+.fw-menu { position: absolute; top: calc(58px + var(--safe-t)); right: 12px; z-index: 6; display: flex; flex-direction: column; gap: 6px; min-width: 200px;
+  padding: 10px; border-radius: 14px; background: rgba(7, 11, 20, 0.95); border: 1px solid rgba(34, 211, 238, 0.5); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.fw-menu .btn { justify-content: flex-start; text-align: left; min-height: 42px; }
+.fw-fold { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-2);
+  background: rgba(255, 255, 255, 0.04); color: var(--muted); font-size: 14px; cursor: pointer; }
+.fw-dialog, .fw-inside { position: absolute; }
+.fw-dialog .fw-who, .fw-inside .fw-who { padding-right: 34px; }
+.folded .fw-line, .folded .fw-mini, .folded .fw-in-text, .folded .fw-in-legend, .folded .fw-in-hint { display: none; }
+.folded .fw-who { margin-bottom: 8px; }
+.fw-zoom { min-width: 44px; font-size: 18px; }
+.step.held { background: #1b2d4a; border-color: var(--cyan); }
+.fw-coach { position: absolute; inset: 0; z-index: 7; background: rgba(3, 6, 12, 0.55); color: #fff; }
+.fwc-left { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); bottom: calc(44px + var(--safe-b)); width: 132px; height: 132px; }
+.fwc-left b, .fwc-right b, .fwc-use b { position: absolute; white-space: nowrap; padding: 6px 10px; border-radius: 10px; background: rgba(34, 211, 238, 0.92); color: #06202a; font-size: 13px; }
+.fwc-left b { left: 0; bottom: 150px; }
+.fwc-ring { position: absolute; left: 41px; top: 41px; width: 50px; height: 50px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 16px rgba(34, 211, 238, 0.9); animation: fwc-push 1.6s ease-in-out infinite; }
+@keyframes fwc-push { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(0, -40px); } 60% { transform: translate(34px, 0); } }
+.fwc-right { position: absolute; right: 12%; top: 38%; width: 160px; height: 60px; }
+.fwc-right b { right: 0; top: -44px; }
+.fwc-swipe { position: absolute; left: 20px; top: 20px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 0 16px rgba(34, 211, 238, 0.9); animation: fwc-swipe 1.6s ease-in-out infinite; }
+@keyframes fwc-swipe { 0% { transform: translateX(0); opacity: 0; } 15% { opacity: 1; } 80% { transform: translateX(110px); opacity: 1; } 100% { transform: translateX(110px); opacity: 0; } }
+.fwc-use { position: absolute; right: 24px; bottom: calc(160px + var(--safe-b)); }
+.fwc-use b { right: 0; bottom: 0; }
+.fwc-tap { position: absolute; left: 16px; right: 16px; top: 48%; margin: 0; text-align: center; font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px #000; }
+@media (max-width: 640px) {
+  .fw-top .fw-follow, .fw-top .fw-zones-btn, .fw-top .fw-q { display: none; }
+  .fw-more { display: inline-flex; margin-left: auto; min-width: 44px; justify-content: center; font-size: 18px; }
+  .fw-menu { top: calc(92px + var(--safe-t)); }
+  .fw-actions { gap: 6px; }
+  .fw-actions .btn { padding: 8px 10px; font-size: 14px; min-height: 40px; }
+  .fw-dialog { padding: 12px 12px; }
+}

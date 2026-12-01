@@ -167,6 +167,11 @@ house during an HBM shortage with the line-status board; trays queuing at the bo
     reflow (bumps melting), wafer prober (bin map filling in) and final test (handler, pogo-pin socket, PASS/FAIL).
   - Keyboard and mouse on desktop; on phones a fixed left-thumb **D-pad** (push to the
     edge to run), drag on the right to look and a Use button.
+  - **Phone-friendly extras:** the first visit on a touch screen shows an animated hint for the two thumbs; on narrow
+    screens the top-bar buttons move into a **⋯ menu** (follow a wafer, zones, guide, graphics, change facility); every
+    card has a **▾ fold** button that keeps only the title and buttons; cutaways zoom with a **two-finger pinch**, the
+    scroll wheel or **− / +**; **Graphics: High / Low** (Low is the default on phones: fewer pixels, shorter view distance,
+    smoother on older devices). On the plan cards, **press and hold − / +** to repeat and speed up (×1 → ×5 → ×20 steps).
 - **Animations:** each quarter replays on the map (wafers, dies, packages and revenue flowing stage by stage), crises hit
   with effects (earthquake shake, a blocked lane snapping red, an AI boom surge), and cash and reputation count up and down.
 - **Achievements, a daily challenge, history charts and a post-game analysis** that shows where the money went, which
@@ -576,6 +581,13 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   - 垂直爐管：加熱線圈、石英管、晶舟升降
   - 離子植入：離子源、分析磁鐵、離子束、晶圓轉盤
   - 濕式清洗、切割機（刀片沿切割道切）、CoW 接合機（HBM 放上中介層）、迴焊（錫球熔化）、晶圓針測（bin map 逐顆變色）、成品測試（壓頭、pogo 針測試座、PASS／FAIL）
+- **手機操作優化**：
+  - **第一次進場提示**：觸控裝置第一次進入時，會用動畫示範「左手推方向鍵走路、右半邊拖曳轉視角、互動鍵」，點任意處開始。
+  - **⋯ 選單**：手機上方只留「⋯」和「離開」，跟著晶圓走、區域、說明、畫質、換廠區都收進 ⋯ 選單，不再擠成兩行。
+  - **說明卡可收合**：導覽、資訊站和機台內部的說明卡右上角有 ▾，收合後只留標題和按鈕，畫面看得更多；導覽卡的按鈕也縮成一排三個。
+  - **機台內部縮放**：兩指捏合縮放，電腦可用滾輪，也可以按 − ／ ＋。
+  - **畫質設定**：「畫質：高／低」，手機預設「低」（像素較少、視距較短，舊手機也比較順），可在 ⋯ 選單或「區域」面板切換。
+  - **計畫卡的 − ／ ＋**：按一下加減一格；按住不放會連續加減並越來越快（×1 → ×5 → ×20），例如晶圓訂購量不用點幾百下。
 - **操作方式**：電腦用 WASD／方向鍵移動（Shift 跑步）、按住滑鼠拖曳轉視角、E 互動、Esc 離開。**手機／平板**：左下角有固定的**方向鍵（▲▼◀▶ 搖桿）**，用左手拇指推動就能走，推到最外圈會跑步；右半邊螢幕拖曳轉視角；右下「互動」鍵和作業員說話或看資訊站。
 - **季末動畫**：按「結束本季」後，地圖會依序播放材料投片、晶圓出廠、封裝、測試到出貨營收，塞車處會標出「排隊中」，可按「略過」。
 - **危機特效**：地震時地圖會震動、航線被封鎖時會斷成紅線、AI 算力爆發時客戶端會發光。
@@ -625,6 +637,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 手機：跟著晶圓走 | 手機：CMP 研磨機內部 |
 |---|---|
 | <img src="docs/screenshots/phone-follow-zh.png" width="260" alt="手機跟著晶圓走"> | <img src="docs/screenshots/phone-inside-cmp-zh.png" width="260" alt="手機 CMP 內部"> |
+
+| 手機：第一次進場操作提示 | 手機：⋯ 選單 | 手機：收合的導覽卡 |
+|---|---|---|
+| <img src="docs/screenshots/phone-coach-zh.png" width="240" alt="手機操作提示"> | <img src="docs/screenshots/phone-menu-zh.png" width="240" alt="手機 ⋯ 選單"> | <img src="docs/screenshots/phone-folded-zh.png" width="240" alt="收合的導覽卡"> |
 
 | 手機：選擇廠區 | 手機：左手方向鍵 | 手機：區域快速移動 |
 |---|---|---|
