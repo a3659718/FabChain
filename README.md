@@ -52,15 +52,28 @@ and ship to customers around the world, while a crisis hits every two quarters.
 |---|---|---|
 | <img src="docs/screenshots/phone-map-zh.png" width="260" alt="Phone: portrait supply chain map"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="Phone: customer orders"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="Phone: equipment card with machine illustrations"> |
 
-**First-person fab walk:** gown up and walk the Taiwan cleanroom, then cowork with operators for a bonus this quarter.
+**First-person facility walk:** pick a facility (Taiwan fab, Korea / Arizona modules once built, the CoWoS packaging
+house or the test house), walk it, read the ⓘ kiosks and cowork with operators for a bonus this quarter.
 
-| Litho bay under yellow light | Coworking with the equipment engineer |
+| Choose a facility | Litho bay under yellow light |
 |---|---|
-| ![First-person view of the yellow-lit lithography bay with an EUV scanner and a technician](docs/screenshots/fab3d-litho.png) | ![Clearing a tool alarm with the equipment engineer](docs/screenshots/fab3d-cowork.png) |
+| ![Facility chooser with five sites](docs/screenshots/fab-chooser.png) | ![First-person view of the yellow-lit lithography bay with an EUV scanner, a kiosk and a technician](docs/screenshots/fab3d-litho.png) |
 
-| History charts | Phone: CP bin map quiz (Traditional Chinese) |
+| CMP, implanter and furnaces | Coworking with the equipment engineer |
 |---|---|
-| ![Cash, profit, utilization, yield and reputation charts](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="Phone: yield engineer asks you to read a CP bin map"> |
+| ![CMP tools, an ion implanter wheel and furnaces along the aisle](docs/screenshots/fab3d-cmp.png) | ![Clearing a tool alarm with the equipment engineer](docs/screenshots/fab3d-cowork.png) |
+
+| Packaging house: chip-on-wafer bonders | Packaging house: rotating CoWoS model |
+|---|---|
+| ![Bond heads placing dies onto interposer wafers](docs/screenshots/pkg3d-bonding.png) | ![A rotating CoWoS model with a GPU die and HBM stacks](docs/screenshots/pkg3d-cowos.png) |
+
+| Test house: final test cells | Test house: info kiosk |
+|---|---|
+| ![ATE testers and handlers sorting chips into pass and fail bins](docs/screenshots/test3d-ft.png) | ![Burn-in kiosk explanation card](docs/screenshots/test3d-kiosk.png) |
+
+| History charts | Phone: D-pad and zones (Traditional Chinese) |
+|---|---|
+| ![Cash, profit, utilization, yield and reputation charts](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="260" alt="Phone: fab walk with the left-thumb D-pad"> <img src="docs/screenshots/phone-zones-zh.png" width="260" alt="Phone: zones panel to jump between areas"> |
 
 ---
 
@@ -79,10 +92,19 @@ and ship to customers around the world, while a crisis hits every two quarters.
 - **English and Traditional Chinese**, switchable at any time.
 - **Desktop, tablet and phone layouts**, installable as a PWA, works offline, autosaves.
 - **Five scenarios** including a guided tutorial, plus shareable challenge links so friends can play the same seed.
-- **First-person fab walk (3D):** walk the Taiwan cleanroom: metrology, etch and deposition cluster tools, a yellow-lit litho bay
-  whose EUV and DUV count matches what you bought, and AMHS carriers on the overhead rail. Talk to five operators in
-  bunny suits and cowork on four tasks (stage alignment, clearing a tool alarm, hand-carrying a hot-lot FOUP, reading a CP
-  bin map) for a bonus this quarter. Keyboard and mouse on desktop, a virtual joystick on phones.
+- **First-person facility walk (3D):** choose where to go first:
+  - **Taiwan GigaFab:** metrology and stocker, etch/deposition cluster tools (robot arms behind glass lids, an OHT hoist
+    lowering a FOUP), CMP with spinning platens, a wet bench dipping carriers, vertical furnaces with rising wafer boats,
+    an ion implanter with a pulsing beam, and a yellow-lit litho bay whose EUV and DUV count matches what you bought.
+    Five operators in bunny suits and four cowork tasks (stage alignment, clearing a tool alarm, carrying a hot-lot FOUP,
+    reading a CP bin map) give a bonus this quarter.
+  - **Korea / Arizona fab modules:** unlocked once you build advanced-node capacity there.
+  - **Advanced packaging house:** HBM dry cabinets, dicing saws and laser grooving, chip-on-wafer bonders, a reflow
+    conveyor, underfill dispensing, a molding press and a rotating CoWoS model.
+  - **Test house:** stepping wafer probers, ATE + handlers sorting pass/fail, burn-in ovens, SLT racks and tape & reel.
+  - Every site has glowing **ⓘ kiosks** that explain the process and its main vendors, and a **Zones** button to jump
+    between areas or change facility. Keyboard and mouse on desktop; on phones a fixed left-thumb **D-pad** (push to the
+    edge to run), drag on the right to look and a Use button.
 - **Animations:** each quarter replays on the map (wafers, dies, packages and revenue flowing stage by stage), crises hit
   with effects (earthquake shake, a blocked lane snapping red, an AI boom surge), and cash and reputation count up and down.
 - **Achievements, a daily challenge, history charts and a post-game analysis** that shows where the money went, which
@@ -144,8 +166,9 @@ close it. The same explanations are in the glossary (⋯ → Glossary).
 
 ### Other controls
 - **⋯ menu:** charts, achievements, records, glossary, copy a challenge link, export or import a save.
-- **Walk the fab floor** (Fab card or Fab node): WASD / arrow keys to move, drag or click to look, E to interact, Esc to
-  leave. On phones, use the left thumb to move, drag on the right to look and tap Use. Each cowork task can be done once
+- **Walk the fabs** (Fab card or Fab node): choose a facility, then WASD / arrow keys to move (Shift runs), drag or click
+  to look, E to interact or read a kiosk, Zones to jump to an area or change facility, Esc to leave. On phones, use the
+  D-pad at the bottom left (push to the edge to run), drag on the right to look and tap Use. Each cowork task can be done once
   per quarter: stage alignment and the bin-map quiz raise fab yield, clearing the alarm raises Taiwan GPU capacity, and
   the hot-lot FOUP raises CoWoS throughput.
 - Progress is saved automatically in your browser, so you can close the page and continue later.
@@ -340,7 +363,8 @@ compression, caching, MIME types and security headers.
 ├── js/guide.js           explained example plan for the current quarter
 ├── js/terms.js           dotted-underline term tooltips (hover on desktop, tap on phones)
 ├── js/tour.js            spotlight guided tour and the coach's "Show me"
-├── js/fab3d.js           first-person 3D fab (three.js, loaded on demand) with operators and cowork tasks
+├── js/fab3d.js           first-person 3D facilities (three.js, loaded on demand): fab, packaging, test; operators, kiosks
+├── js/i18n-fab.js        facility, zone and kiosk text (English and Chinese)
 ├── js/art.js             detailed SVG illustrations of machines and materials
 ├── js/icons.js           small line icons for the map and labels
 ├── js/balance.js         bot strategies for the balance lab
@@ -444,7 +468,12 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | <img src="docs/screenshots/phone-map-zh.png" width="260" alt="手機版地圖"> | <img src="docs/screenshots/phone-orders-zh.png" width="260" alt="手機版訂單"> | <img src="docs/screenshots/phone-plan-zh.png" width="260" alt="手機版設備卡片"> |
 
 ### 第一人稱晶圓廠、動畫與成就
-- **走進晶圓廠（3D 第一人稱）**：在「晶圓代工」卡片或地圖上的晶圓廠節點，點「走進晶圓廠」。換好無塵衣進入台灣廠：入口有量測機台與倉儲，中段是蝕刻／薄膜機台，最裡面是黃光區。黃光區裡 EUV、DUV 的台數會跟你在遊戲中買的一樣，空位會標示「預留機位」。天花板軌道上的天車（OHT）會一直載著 FOUP 跑。
+- **走進工廠（3D 第一人稱）**：在「晶圓代工」卡片或地圖上的晶圓廠節點，點「走進工廠」，先**選擇要參觀的廠區**：
+  - **台灣超大晶圓廠**（依製程分 5 區）：入口的量測機台與倉儲 → 蝕刻／薄膜叢集機台（玻璃上蓋下的機械手臂在轉、天車把 FOUP 垂降到機台上）→ CMP 研磨（研磨盤旋轉、研磨頭來回）與濕式清洗（機械手臂把晶圓依序浸入化學槽）→ 垂直爐管（晶舟升降、管子發光）與離子植入機（離子束閃爍、晶圓轉盤）→ 黃光區。黃光區裡 EUV、DUV 的台數會跟你在遊戲中買的一樣，空位會標示「預留機位」。天花板軌道上的天車（OHT）會一直載著 FOUP 跑。
+  - **韓國／亞利桑那晶圓模組**：要先在「設備」卡片於當地建置先進製程產能才會開放。
+  - **先進封裝廠（CoWoS）**：進料與 HBM 防潮櫃 → 切割機（刀片高速旋轉）與雷射開槽 → CoW 晶片接合機（接合頭把晶粒放上中介層）→ 迴焊爐輸送帶與底部填膠 → 封膠壓機，以及一座會旋轉的 CoWoS 剖面模型。
+  - **測試廠（OSAT）**：晶圓針測機（載台一格一格移動）→ ATE 與分類機（把晶片分到良品／不良品區）→ 預燒爐、系統級測試機架、捲帶包裝機。
+  - 每個區域都有發光的 **ⓘ 資訊站**，靠近按 E（手機按「互動」）就會說明這台機台在做什麼、主要廠商是誰。上方的 **「區域」** 按鈕可以直接傳送到某個區域，或「換廠區」。
 - **和作業員合作**：五位穿無塵衣的作業員會在廠內走動，靠近後按 E（手機按「互動」）就能說話，他們會依你目前的遊戲狀況說不同的話。四個合作任務每季各能做一次，完成後本季就有加成：
 
   | 作業員 | 任務 | 本季加成 |
@@ -455,19 +484,35 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   | 良率工程師 蘇菲 | 看 CP bin map 判斷原因（問答） | 晶圓良率 +1.5 點 |
 
   值班主管 阿俊則會做本季簡報：目前的瓶頸和危機。
-- **操作方式**：電腦用 WASD／方向鍵移動、按住滑鼠拖曳轉視角、E 互動、Esc 離開；手機用左手拇指搖桿移動、右側拖曳轉視角、「互動」鍵互動。
+- **操作方式**：電腦用 WASD／方向鍵移動（Shift 跑步）、按住滑鼠拖曳轉視角、E 互動、Esc 離開。**手機／平板**：左下角有固定的**方向鍵（▲▼◀▶ 搖桿）**，用左手拇指推動就能走，推到最外圈會跑步；右半邊螢幕拖曳轉視角；右下「互動」鍵和作業員說話或看資訊站。
 - **季末動畫**：按「結束本季」後，地圖會依序播放材料投片、晶圓出廠、封裝、測試到出貨營收，塞車處會標出「排隊中」，可按「略過」。
 - **危機特效**：地震時地圖會震動、航線被封鎖時會斷成紅線、AI 算力爆發時客戶端會發光。
 - **成就與每日挑戰**：有 13 個成就，例如第一次交貨、邁入 3nm、零缺陷、S 級，解鎖時會跳出通知；「每日挑戰」讓所有人當天玩同一個種子。
 - **圖表與賽後分析**：「⋯ → 圖表」可看現金、損益、產能使用率、良率、商譽的走勢。遊戲結束時會顯示錢花到哪裡、每季瓶頸在哪，以及下次可以改進的地方。
 
-| 黃光區（第一人稱） | 和設備工程師合作 |
+| 選擇廠區 | 黃光區（第一人稱） |
 |---|---|
-| ![黃光區](docs/screenshots/fab3d-litho.png) | ![排除機台警報](docs/screenshots/fab3d-cowork.png) |
+| ![選擇廠區](docs/screenshots/fab-chooser.png) | ![黃光區](docs/screenshots/fab3d-litho.png) |
 
-| 歷史圖表 | 手機：CP bin map 問答 |
+| CMP、離子植入、爐管 | 和設備工程師合作 |
 |---|---|
-| ![歷史圖表](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="手機版 bin map 問答"> |
+| ![CMP 與離子植入](docs/screenshots/fab3d-cmp.png) | ![排除機台警報](docs/screenshots/fab3d-cowork.png) |
+
+| 封裝廠：CoW 晶片接合 | 封裝廠：CoWoS 旋轉模型 |
+|---|---|
+| ![晶片接合機](docs/screenshots/pkg3d-bonding.png) | ![CoWoS 模型](docs/screenshots/pkg3d-cowos.png) |
+
+| 測試廠：成品測試 | 測試廠：資訊站說明 |
+|---|---|
+| ![ATE 與分類機](docs/screenshots/test3d-ft.png) | ![預燒資訊站](docs/screenshots/test3d-kiosk.png) |
+
+| 手機：選擇廠區 | 手機：左手方向鍵 | 手機：區域快速移動 |
+|---|---|---|
+| <img src="docs/screenshots/phone-chooser-zh.png" width="240" alt="手機選擇廠區"> | <img src="docs/screenshots/phone-fab3d-zh.png" width="240" alt="手機方向鍵"> | <img src="docs/screenshots/phone-zones-zh.png" width="240" alt="手機區域面板"> |
+
+| 歷史圖表 |
+|---|
+| ![歷史圖表](docs/screenshots/charts.png) |
 
 ### 導覽教學
 - **第一次開始遊戲**時，會自動播放 13 步的導覽：畫面變暗，一次只亮起一個區域並說明。依序介紹計分板、地圖與瓶頸、客戶訂單（會請你**實際勾選一張訂單**，勾好就自動進到下一步）、需求預測、計畫卡片、投片量、封裝路線、範例計畫、損益預估與結束本季、⋯ 選單。可用「下一步／上一步／跳過」或鍵盤方向鍵操作。
@@ -550,7 +595,8 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/terms.js` | 名詞虛線底線與小方框說明（電腦滑過、手機點擊） |
 | `js/tour.js` | 導覽教學（聚光燈逐步說明）與教練的「指給我看」 |
 | `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
-| `js/fab3d.js` | 第一人稱 3D 晶圓廠與作業員合作任務（進入時才從 cdnjs 載入 three.js） |
+| `js/fab3d.js` | 第一人稱 3D 廠區：晶圓廠、封裝廠、測試廠，作業員合作任務與資訊站（進入時才從 cdnjs 載入 three.js） |
+| `js/i18n-fab.js` | 廠區、區域與資訊站說明的中英文文字 |
 | `js/i18n-extra.js` | 上述新功能的中英文文字 |
 | `js/i18n-round3.js` | 第三輪（預測、競爭對手、EUV 排隊）與封裝名詞的中英文文字 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |

@@ -1,11 +1,15 @@
 /*
- * FabChain fab walk — a first-person 3D cleanroom built with three.js (loaded on demand
- * from cdnjs). The player walks the Taiwan fab, talks to operators in bunny suits and
- * coworks on short tasks that grant one-quarter bonuses through the onBonus callback.
+ * FabChain facility walk — first-person 3D tours built with three.js (loaded on demand from cdnjs).
+ *
+ * Facilities: the Taiwan fab (with operators and cowork tasks), Korea / US fab modules (when built),
+ * the advanced packaging house (CoWoS) and the test house (OSAT). Each facility has zones the player
+ * can teleport to and info kiosks that explain the process. Tools are animated (CMP pads, wet-bench
+ * robots, furnace boats, implanter beams, cluster-tool arms, OHT hoists, dicing blades, bond heads,
+ * reflow conveyors, probers, handlers, burn-in racks, tape-and-reel).
  *
  * FabWalk.open({ t, context, done, onBonus, onClose })
- *   context: { quarter, euv, duv, yieldCrisis, crisisName, bottleneck, tip }
- *   done:    task ids already completed this quarter
+ *   context: { quarter, euv, duv, yieldCrisis, crisisName, bottleneck, tip, sites: { KR, US } }
+ *   done:    cowork task ids already completed this quarter
  */
 (function (root) {
   'use strict';
@@ -30,21 +34,63 @@
 
   const TASKS = ['align', 'alarm', 'foup', 'binmap'];
   const BONUS = { align: ['yield', 0.02], alarm: ['capacity', 0.04], foup: ['cowos', 0.05], binmap: ['yield', 0.015] };
-  const isTouch = () => ('ontouchstart' in root) || navigator.maxTouchPoints > 0;
+  const FACILITIES = ['fabTW', 'fabKR', 'fabUS', 'pkg', 'test'];
+  // touch controls for phones/tablets and any narrow window
+  const touchUi = () => ('ontouchstart' in root) || navigator.maxTouchPoints > 0 || (root.matchMedia && root.matchMedia('(pointer: coarse)').matches) || root.innerWidth < 900;
 
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  /* ================= entry: facility chooser ================= */
   function open(opts) {
+    const ui = buildOverlay(opts.t);
+    showChooser(ui, opts);
+  }
+
+  function facilityLocked(fac, ctx) {
+    if (fac === 'fabKR') return !(ctx.sites && ctx.sites.KR);
+    if (fac === 'fabUS') return !(ctx.sites && ctx.sites.US);
+    return false;
+  }
+
+  function showChooser(ui, opts) {
     const t = opts.t;
-    const ctx = opts.context;
-    const done = new Set(opts.done || []);
-    const ui = buildOverlay(t);
-    ui.loading.textContent = t('fw.loading');
-    loadThree().then((THREE) => start(THREE, ui, opts, t, ctx, done)).catch(() => {
-      ui.loading.textContent = t('fw.loadFail');
+    ui.chooser.classList.remove('hidden');
+    ui.loading.classList.add('hidden');
+    ui.title.textContent = t('fw.choose');
+    ui.tasks.classList.add('hidden');
+    ui.zonesBtn.classList.add('hidden');
+    ui.guide.classList.add('hidden');
+    ui.exit.textContent = t('fw.exit');
+    ui.chooser.innerHTML = '<p class="fw-choose-hint">' + escapeHtml(t('fw.chooseHint')) + '</p><div class="fw-fac-grid">' +
+      FACILITIES.map((f) => {
+        const locked = facilityLocked(f, opts.context);
+        return '<button type="button" class="fw-fac' + (locked ? ' locked' : '') + '" data-fac="' + f + '"' + (locked ? ' disabled' : '') + '>' +
+          '<span class="fw-fac-top"><b>' + escapeHtml(t('fac.' + f + '.name')) + '</b><small>' + escapeHtml(t('fac.' + f + '.loc')) + '</small></span>' +
+          '<span class="fw-fac-desc">' + escapeHtml(t('fac.' + f + '.desc')) + '</span>' +
+          '<span class="fw-fac-zones">' + escapeHtml(locked ? t('fw.lockedSite') : t('fac.' + f + '.zones')) + '</span></button>';
+      }).join('') + '</div>';
+    Array.prototype.forEach.call(ui.chooser.querySelectorAll('.fw-fac'), (b) => {
+      b.addEventListener('click', () => enter(ui, opts, b.dataset.fac));
+    });
+    const onExit = () => { ui.el.remove(); document.body.classList.remove('fw-open'); if (opts.onClose) opts.onClose(Array.from(opts.done || [])); };
+    ui.exit.onclick = onExit;
+    const first = ui.chooser.querySelector('.fw-fac:not(.locked)');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function enter(ui, opts, fac) {
+    ui.chooser.classList.add('hidden');
+    ui.loading.classList.remove('hidden');
+    ui.loading.textContent = opts.t('fw.loading');
+    loadThree().then((THREE) => start(THREE, ui, opts, fac)).catch(() => {
+      ui.loading.textContent = opts.t('fw.loadFail');
       ui.loading.classList.add('bad');
     });
   }
 
-  /* ---------- DOM overlay ---------- */
+  /* ================= DOM overlay ================= */
   function buildOverlay(t) {
     const el = document.createElement('div');
     el.id = 'fabwalk';
@@ -53,26 +99,31 @@
     el.setAttribute('aria-label', t('fw.titleShort'));
     el.innerHTML =
       '<canvas class="fw-canvas"></canvas>' +
-      '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span><button type="button" class="btn small fw-q"></button><button type="button" class="btn small fw-exit"></button></div>' +
-      '<div class="fw-loading"></div>' +
-      '<div class="fw-cross" aria-hidden="true"></div>' +
+      '<div class="fw-top"><b class="fw-title"></b><span class="fw-tasks"></span>' +
+      '<button type="button" class="btn small fw-zones-btn"></button><button type="button" class="btn small fw-q"></button>' +
+      '<button type="button" class="btn small fw-exit"></button></div>' +
+      '<div class="fw-chooser hidden"></div>' +
+      '<div class="fw-zones hidden"></div>' +
+      '<div class="fw-loading hidden"></div>' +
+      '<div class="fw-cross hidden" aria-hidden="true"></div>' +
       '<div class="fw-prompt hidden"></div>' +
       '<div class="fw-toast hidden"></div>' +
       '<div class="fw-dialog hidden"><div class="fw-who"></div><p class="fw-line"></p><div class="fw-mini"></div><div class="fw-actions"></div></div>' +
-      '<div class="fw-help"></div>' +
-      '<div class="fw-joy hidden"><div class="fw-knob"></div></div>' +
+      '<div class="fw-help hidden"></div>' +
+      '<div class="fw-joy hidden" aria-hidden="true"><span class="ar up">▲</span><span class="ar down">▼</span><span class="ar left">◀</span><span class="ar right">▶</span><div class="fw-knob"></div></div>' +
       '<button type="button" class="fw-use hidden"></button>';
     document.body.appendChild(el);
     document.body.classList.add('fw-open');
     const q = (s) => el.querySelector(s);
     return {
-      el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), guide: q('.fw-q'), loading: q('.fw-loading'),
+      el, canvas: q('.fw-canvas'), title: q('.fw-title'), tasks: q('.fw-tasks'), exit: q('.fw-exit'), guide: q('.fw-q'),
+      zonesBtn: q('.fw-zones-btn'), zones: q('.fw-zones'), chooser: q('.fw-chooser'), loading: q('.fw-loading'), cross: q('.fw-cross'),
       prompt: q('.fw-prompt'), toast: q('.fw-toast'), dialog: q('.fw-dialog'), who: q('.fw-who'), line: q('.fw-line'),
       mini: q('.fw-mini'), actions: q('.fw-actions'), help: q('.fw-help'), joy: q('.fw-joy'), knob: q('.fw-knob'), use: q('.fw-use')
     };
   }
 
-  /* ---------- canvas textures ---------- */
+  /* ================= canvas textures ================= */
   function canvasTex(THREE, w, h, draw) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -85,51 +136,103 @@
   function signTex(THREE, text, bg, fg) {
     return canvasTex(THREE, 512, 96, (g, w, h) => {
       g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      g.fillStyle = fg; g.font = 'bold 44px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = fg; g.font = 'bold 42px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(text, w / 2, h / 2 + 2);
     });
   }
 
-  /* ---------- the scene ---------- */
-  function start(THREE, ui, opts, t, ctx, done) {
+  /* ================= the 3D world ================= */
+  function start(THREE, ui, opts, fac) {
+    const t = opts.t;
+    const ctx = opts.context;
+    const done = new Set(opts.done || []);
+    const isFab = fac.indexOf('fab') === 0;
+    const hasTasks = fac === 'fabTW';
     ui.loading.classList.add('hidden');
-    ui.title.textContent = t('fw.title', { q: ctx.quarter });
+    ui.cross.classList.remove('hidden');
+    ui.help.classList.remove('hidden');
+    ui.zonesBtn.classList.remove('hidden');
+    ui.guide.classList.toggle('hidden', !hasTasks);
+    ui.tasks.classList.remove('hidden');
+    ui.title.textContent = t('fac.' + fac + '.name') + ' · Q' + ctx.quarter;
     ui.exit.textContent = t('fw.exit');
+    ui.zonesBtn.textContent = t('fw.zones');
     ui.guide.textContent = t('fw.guideBtn');
     ui.use.textContent = t('fw.use');
-    ui.help.textContent = isTouch() ? t('fw.helpTouch') : t('fw.help');
+    const touch = touchUi();
+    ui.help.textContent = touch ? t('fw.helpTouch') : t('fw.help');
 
-    const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
+    const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: !touch });
+    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, touch ? 1.5 : 2));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.82;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xc4cfdb);
-    scene.fog = new THREE.Fog(0xc4cfdb, 12, 44);
+    scene.fog = new THREE.Fog(0xc4cfdb, 12, 46);
     const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
     camera.rotation.order = 'YXZ';
-
     scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8a9c, 0.7));
     const sun = new THREE.DirectionalLight(0xffffff, 0.35);
     sun.position.set(4, 10, 6);
     scene.add(sun);
-    const yellow = new THREE.PointLight(0xffc94d, 1.4, 22, 1.6);
-    yellow.position.set(0, 3.6, -23);
-    scene.add(yellow);
 
     const M = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, extra || {}));
     const MAT = {
       white: M(0xe9eef4), white2: M(0xd3dbe5), grey: M(0x8b97a8), dark: M(0x2a3446), metal: M(0xb8c2cf, { metalness: 0.6, roughness: 0.3 }),
       orange: M(0xf97316), blue: M(0x3b82f6), glass: M(0x1b3150, { roughness: 0.15, metalness: 0.2, emissive: 0x0a1a33 }),
+      clearGlass: M(0xbfe3ff, { transparent: true, opacity: 0.25, roughness: 0.05 }),
       purple: M(0x2a1040, { emissive: 0xb026ff, emissiveIntensity: 0.9 }), foup: M(0xcfd6df, { roughness: 0.35 }),
-      floorLine: M(0xfacc15, { emissive: 0x3a2f00 }), cyanGlow: M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.8, transparent: true, opacity: 0.55 })
+      floorLine: M(0xfacc15, { emissive: 0x3a2f00 }), cyanGlow: M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.8, transparent: true, opacity: 0.55 }),
+      pad: M(0x3b4252, { roughness: 0.9 }), wafer: M(0x6d5fb3, { metalness: 0.7, roughness: 0.25, emissive: 0x1a1240 }),
+      green: M(0x1f6b49), hbm: M(0x2647a6), die: M(0x1e293b, { metalness: 0.4, roughness: 0.3 })
     };
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
     const cyl = (r, h, mat, seg, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 20), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
+    const updaters = [];
+    const interactables = [];
+    const colliders = [];
+    const npcs = [];
+    const zones = [];
 
-    // room: raised floor, walls, ceiling with fan-filter units (yellow over litho)
-    const ROOM = { x0: -13.5, x1: 13.5, z0: -30, z1: 6, h: 4.3 };
+    /* ---------- live tool screens (one shared canvas texture) ---------- */
+    const scrCanvas = document.createElement('canvas');
+    scrCanvas.width = 256;
+    scrCanvas.height = 128;
+    const scrTex = new THREE.CanvasTexture(scrCanvas);
+    const screenMat = new THREE.MeshBasicMaterial({ map: scrTex });
+    let scrTimer = 0;
+    const drawScreen = (time) => {
+      const g = scrCanvas.getContext('2d');
+      g.fillStyle = '#04121b'; g.fillRect(0, 0, 256, 128);
+      g.strokeStyle = 'rgba(34,211,238,0.18)'; g.lineWidth = 1;
+      for (let x = 0; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); }
+      g.strokeStyle = '#34d399'; g.lineWidth = 3; g.beginPath();
+      for (let x = 0; x <= 256; x += 4) {
+        const y = 64 + Math.sin(x * 0.06 + time * 3) * 22 + Math.sin(x * 0.17 + time * 5) * 8;
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+      g.fillStyle = '#22d3ee'; g.font = 'bold 18px monospace'; g.fillText('RUN ' + (98 + Math.round(Math.sin(time) * 1.5)) + '%', 10, 22);
+      scrTex.needsUpdate = true;
+    };
+    drawScreen(0);
+    updaters.push((dt, time) => { scrTimer += dt; if (scrTimer > 0.2) { scrTimer = 0; drawScreen(time); } });
+    const screen = (parent, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screenMat); m.position.set(x, y, z); parent.add(m); return m; };
+
+    const addCollider = (obj, pad) => {
+      obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj);
+      colliders.push({ x0: b.min.x - (pad || 0), x1: b.max.x + (pad || 0), z0: b.min.z - (pad || 0), z1: b.max.z + (pad || 0) });
+    };
+
+    /* ---------- room ---------- */
+    const ROOMS = {
+      fab: { x0: -13.5, x1: 13.5, z0: -44, z1: 6, h: 4.3, yellowBelow: -28.5 },
+      pkg: { x0: -12, x1: 12, z0: -30, z1: 6, h: 4.3, yellowBelow: -999 },
+      test: { x0: -12, x1: 12, z0: -26, z1: 6, h: 4.3, yellowBelow: -999 }
+    };
+    const ROOM = ROOMS[isFab ? 'fab' : fac];
     const floorTex = canvasTex(THREE, 256, 256, (g, w, h) => {
       g.fillStyle = '#b7c1cd'; g.fillRect(0, 0, w, h);
       g.strokeStyle = '#94a0b0'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
@@ -144,24 +247,17 @@
     scene.add(floor);
     [-3.3, 3.3].forEach((x) => scene.add(box(0.12, 0.01, ROOM.z1 - ROOM.z0 - 1, MAT.floorLine, x, 0.006, (ROOM.z0 + ROOM.z1) / 2)));
     const wallMat = M(0xdfe5ec);
+    const zc = (ROOM.z0 + ROOM.z1) / 2;
+    const zl = ROOM.z1 - ROOM.z0;
     scene.add(box(ROOM.x1 - ROOM.x0, ROOM.h, 0.2, wallMat, 0, ROOM.h / 2, ROOM.z0));
     scene.add(box(ROOM.x1 - ROOM.x0, ROOM.h, 0.2, wallMat, 0, ROOM.h / 2, ROOM.z1));
-    scene.add(box(0.2, ROOM.h, ROOM.z1 - ROOM.z0, wallMat, ROOM.x0, ROOM.h / 2, (ROOM.z0 + ROOM.z1) / 2));
-    scene.add(box(0.2, ROOM.h, ROOM.z1 - ROOM.z0, wallMat, ROOM.x1, ROOM.h / 2, (ROOM.z0 + ROOM.z1) / 2));
+    scene.add(box(0.2, ROOM.h, zl, wallMat, ROOM.x0, ROOM.h / 2, zc));
+    scene.add(box(0.2, ROOM.h, zl, wallMat, ROOM.x1, ROOM.h / 2, zc));
     const ffuWhite = M(0xf4f7fb, { emissive: 0xeef3fa, emissiveIntensity: 0.3 });
     const ffuYellow = M(0xffd86b, { emissive: 0xffbf3a, emissiveIntensity: 0.55 });
     for (let z = ROOM.z0 + 1; z < ROOM.z1; z += 2) {
-      for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) {
-        scene.add(box(1.9, 0.04, 1.6, z < -15.5 ? ffuYellow : ffuWhite, x, ROOM.h - 0.02, z));
-      }
+      for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) scene.add(box(1.9, 0.04, 1.6, z < ROOM.yellowBelow ? ffuYellow : ffuWhite, x, ROOM.h - 0.02, z));
     }
-
-    const colliders = [];
-    const addCollider = (obj, pad) => {
-      obj.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(obj);
-      colliders.push({ x0: b.min.x - (pad || 0), x1: b.max.x + (pad || 0), z0: b.min.z - (pad || 0), z1: b.max.z + (pad || 0) });
-    };
 
     function sign(text, x, z, ry, bg, fg) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.52), new THREE.MeshBasicMaterial({ map: signTex(THREE, text, bg || '#0f172a', fg || '#e2e8f0') }));
@@ -169,8 +265,7 @@
       m.rotation.y = ry || 0;
       scene.add(m);
     }
-
-    function stackLight(parent, x, y, z, state) {
+    function stackLight(parent, x, y, z, st) {
       const g = new THREE.Group();
       g.add(cyl(0.02, 0.5, MAT.metal, 8, 0, 0.25, 0));
       const mk = (c, yy) => { const m = cyl(0.06, 0.1, M(c, { emissive: c, emissiveIntensity: 0.15 }), 12, 0, yy, 0); g.add(m); return m; };
@@ -182,38 +277,78 @@
         lights.yellow.material.emissiveIntensity = s === 'idle' ? 1.2 : 0.1;
         lights.green.material.emissiveIntensity = s === 'run' ? 1.2 : 0.1;
       };
-      setState(state);
+      setState(st);
       return { setState, red: lights.red };
     }
-
     function loadPorts(g, n, w, z, foups) {
       for (let i = 0; i < n; i++) {
         const x = -w / 2 + (i + 0.5) * (w / n);
         g.add(box(0.5, 0.9, 0.45, MAT.white2, x, 0.45, z));
-        if (foups[i]) {
-          const f = box(0.42, 0.36, 0.38, MAT.foup, x, 1.08, z);
-          g.add(f);
-          g.add(box(0.36, 0.04, 0.02, MAT.grey, x, 1.27, z));
-        }
+        if (foups[i]) { g.add(box(0.42, 0.36, 0.38, MAT.foup, x, 1.08, z)); g.add(box(0.36, 0.04, 0.02, MAT.grey, x, 1.27, z)); }
       }
     }
+    function tag(parent, text, x, y, z, w) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w || 1.2, 0.22), new THREE.MeshBasicMaterial({ map: signTex(THREE, text, '#1e293b', '#e2e8f0') }));
+      m.position.set(x, y, z);
+      parent.add(m);
+    }
+    function place(g, x, z, side) {
+      g.position.set(x, 0, z);
+      g.rotation.y = side === 'left' ? Math.PI / 2 : side === 'right' ? -Math.PI / 2 : 0;
+      scene.add(g);
+      addCollider(g, 0.05);
+      return g;
+    }
+    function reserved(x, z, w, d) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: signTex(THREE, t('fw.reserved'), '#e7ecf2', '#94a3b8'), transparent: true, opacity: 0.85 }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.01, z);
+      scene.add(m);
+    }
+    // info kiosk: pedestal with a glowing "i" screen; E / Use opens the explanation
+    const kioskTex = canvasTex(THREE, 128, 128, (g) => {
+      g.fillStyle = '#0b2a3a'; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = '#22d3ee'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 48, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#e0f2fe'; g.font = 'bold 72px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('i', 64, 68);
+    });
+    const kioskMat = new THREE.MeshBasicMaterial({ map: kioskTex });
+    function kiosk(id, x, z, ry) {
+      const g = new THREE.Group();
+      g.add(box(0.32, 1.05, 0.32, MAT.dark, 0, 0.52, 0));
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), kioskMat);
+      s.position.set(0, 1.25, 0.05);
+      s.rotation.x = -0.25;
+      g.add(s);
+      const ring = cyl(0.3, 0.02, MAT.cyanGlow, 24, 0, 0.012, 0);
+      g.add(ring);
+      g.position.set(x, 0, z);
+      g.rotation.y = ry || 0;
+      scene.add(g);
+      addCollider(g, 0.02);
+      updaters.push((dt, time) => { ring.material.opacity = 0.35 + Math.sin(time * 3 + x) * 0.2; });
+      interactables.push({
+        x, z, r: 1.7,
+        label: () => t('fw.kiosk', { name: t('kiosk.' + id + '.t') }),
+        act: () => infoCard(id)
+      });
+    }
 
-    // --- tool builders: front faces local +z ---
+    /* ---------- tool builders (front faces local +z) ---------- */
     function euvTool() {
       const g = new THREE.Group();
       g.add(box(3.2, 2.5, 4.0, MAT.white, 0, 1.25, 0));
       g.add(box(3.22, 0.16, 4.02, MAT.orange, 0, 1.15, 0));
       g.add(box(1.6, 1.0, 1.6, MAT.white, -0.2, 3.0, -0.6));
-      const win = box(1.4, 0.7, 0.02, MAT.glass, -0.5, 1.75, 2.01);
-      g.add(win);
+      g.add(box(1.4, 0.7, 0.02, MAT.glass, -0.5, 1.75, 2.01));
       const glow = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), MAT.purple);
       glow.position.set(-0.5, 1.72, 1.98);
       g.add(glow);
       g.add(box(1.0, 1.6, 1.4, MAT.white2, 0, 0.8, -2.7));
-      g.add(box(0.7, 0.4, 0.02, M(0x04121b, { emissive: 0x0b3a2a }), 0.9, 1.8, 2.01));
+      screen(g, 0.7, 0.4, 0.9, 1.8, 2.012);
       loadPorts(g, 2, 1.4, 2.35, [true, false]);
-      const sl = stackLight(g, 1.45, 2.5, 1.7, 'run');
-      return { g, glow, sl };
+      stackLight(g, 1.45, 2.5, 1.7, 'run');
+      updaters.push((dt, time) => { glow.material.emissiveIntensity = 0.7 + Math.sin(time * 9 + g.position.z) * 0.3; });
+      return g;
     }
     function duvTool() {
       const g = new THREE.Group();
@@ -222,141 +357,150 @@
       g.add(cyl(0.38, 1.0, MAT.metal, 24, -0.2, 2.7, -0.3));
       g.add(box(1.1, 0.6, 0.02, MAT.glass, -0.3, 1.6, 1.51));
       g.add(box(0.9, 1.2, 1.0, MAT.dark, 0.7, 0.6, -2.0));
+      screen(g, 0.5, 0.3, 0.75, 1.65, 1.512);
       loadPorts(g, 2, 1.2, 1.85, [false, true]);
-      const sl = stackLight(g, 1.05, 2.2, 1.2, 'run');
-      return { g, sl };
+      stackLight(g, 1.05, 2.2, 1.2, 'run');
+      return g;
     }
-    function clusterTool(label, state) {
+    function clusterTool(label, st) {
       const g = new THREE.Group();
       g.add(box(2.6, 0.2, 3.4, MAT.grey, 0, 0.1, 0));
-      g.add(cyl(0.85, 0.9, MAT.white2, 6, 0, 0.75, -0.4));
+      g.add(cyl(0.85, 0.8, MAT.white2, 6, 0, 0.6, -0.4));
+      const lid = cyl(0.82, 0.04, MAT.clearGlass, 6, 0, 1.02, -0.4);
+      g.add(lid);
+      // vacuum transfer robot visible through the glass lid
+      const arm = new THREE.Group();
+      arm.add(box(0.12, 0.08, 0.12, MAT.metal, 0, 0, 0));
+      arm.add(box(0.7, 0.05, 0.1, MAT.metal, 0.35, 0.02, 0));
+      const wafer = cyl(0.15, 0.01, MAT.wafer, 24, 0.68, 0.06, 0);
+      arm.add(wafer);
+      arm.position.set(0, 0.98, -0.4);
+      g.add(arm);
       [[-1.0, -0.6], [1.0, -0.6], [-0.7, -1.5], [0.7, -1.5]].forEach((p) => {
         g.add(cyl(0.42, 1.3, MAT.white, 20, p[0], 0.85, p[1]));
         g.add(cyl(0.44, 0.08, MAT.grey, 20, p[0], 1.52, p[1]));
       });
       g.add(box(2.4, 1.7, 0.8, MAT.white, 0, 0.85, 0.9));
-      g.add(box(0.6, 0.35, 0.02, M(0x04121b, { emissive: 0x0b2a3a }), 0.75, 1.45, 1.31));
+      screen(g, 0.6, 0.35, 0.75, 1.45, 1.311);
       loadPorts(g, 3, 2.2, 1.55, [true, false, true]);
-      const sl = stackLight(g, 1.05, 1.7, 1.0, state);
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.22), new THREE.MeshBasicMaterial({ map: signTex(THREE, label, '#1e293b', '#e2e8f0') }));
-      tag.position.set(-0.4, 1.5, 1.31);
-      g.add(tag);
+      const sl = stackLight(g, 1.05, 1.7, 1.0, st);
+      tag(g, label, -0.4, 1.5, 1.31);
+      const phase = Math.random() * 6;
+      updaters.push((dt, time) => { arm.rotation.y = phase + Math.sin(time * 0.8 + phase) * 2.4; });
       return { g, sl };
     }
     function metroTool() {
       const g = new THREE.Group();
       g.add(box(1.8, 1.6, 1.8, MAT.white, 0, 0.8, 0));
-      g.add(box(0.9, 0.55, 0.02, M(0x04121b, { emissive: 0x123d2a }), 0, 1.25, 0.91));
+      screen(g, 0.9, 0.55, 0, 1.25, 0.911);
       loadPorts(g, 1, 0.6, 1.15, [true]);
       stackLight(g, 0.75, 1.6, 0.6, 'run');
-      return { g };
+      return g;
     }
-    function place(tool, x, z, side) {
-      tool.g.position.set(x, 0, z);
-      tool.g.rotation.y = side === 'left' ? Math.PI / 2 : -Math.PI / 2;
-      scene.add(tool.g);
-      addCollider(tool.g, 0.05);
-      return tool;
+    function cmpTool() {
+      const g = new THREE.Group();
+      g.add(box(2.6, 0.9, 2.6, MAT.white, 0, 0.45, -0.3));
+      g.add(box(2.62, 0.06, 2.62, MAT.grey, 0, 0.93, -0.3));
+      const platens = [];
+      const heads = [];
+      [-0.6, 0.6].forEach((x) => {
+        const p = cyl(0.52, 0.06, MAT.pad, 32, x, 0.99, -0.5);
+        p.add(box(0.9, 0.065, 0.05, MAT.grey, 0, 0, 0));
+        g.add(p);
+        platens.push(p);
+        const h = cyl(0.2, 0.18, MAT.metal, 20, x + 0.2, 1.12, -0.5);
+        g.add(h);
+        heads.push({ m: h, x });
+        g.add(box(0.05, 0.05, 0.6, MAT.grey, x - 0.35, 1.1, -0.25));
+      });
+      g.add(box(2.4, 1.5, 0.7, MAT.white, 0, 0.75, 1.15));
+      screen(g, 0.6, 0.35, 0.7, 1.25, 1.511);
+      loadPorts(g, 2, 1.4, 1.75, [true, true]);
+      stackLight(g, 1.1, 1.5, 1.0, 'run');
+      updaters.push((dt, time) => {
+        platens.forEach((p) => { p.rotation.y += dt * 4; });
+        heads.forEach((h, i) => { h.m.position.x = h.x + Math.sin(time * 1.3 + i) * 0.25; h.m.rotation.y -= dt * 6; });
+      });
+      return g;
     }
-    function reserved(x, z, w, d) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: signTex(THREE, t('fw.reserved'), '#e7ecf2', '#94a3b8'), transparent: true, opacity: 0.85 }));
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(x, 0.01, z);
-      scene.add(m);
+    function wetBench() {
+      const g = new THREE.Group();
+      g.add(box(6, 0.9, 1.3, MAT.white, 0, 0.45, 0));
+      const tankMats = [M(0x38bdf8, { transparent: true, opacity: 0.55, emissive: 0x0b3a55 }), M(0xa5f3fc, { transparent: true, opacity: 0.5 })];
+      for (let i = 0; i < 5; i++) g.add(box(0.95, 0.3, 0.95, tankMats[i % 2], -2.4 + i * 1.2, 0.98, 0));
+      g.add(box(6, 0.3, 1.3, MAT.white2, 0, 2.5, 0));
+      [-2.9, 2.9].forEach((x) => g.add(box(0.08, 2.1, 0.08, MAT.metal, x, 1.4, -0.6)));
+      g.add(box(6, 0.06, 0.08, MAT.metal, 0, 2.2, -0.2));
+      const carrier = new THREE.Group();
+      carrier.add(box(0.08, 0.8, 0.08, MAT.metal, 0, 0.4, 0));
+      carrier.add(box(0.5, 0.32, 0.45, MAT.foup, 0, -0.05, 0));
+      g.add(carrier);
+      screen(g, 0.6, 0.3, 2.3, 0.6, 0.661);
+      updaters.push((dt, time) => {
+        const cycle = (time * 0.18) % 1;
+        const slot = Math.min(4, Math.floor(cycle * 5));
+        const within = (cycle * 5) % 1;
+        carrier.position.x = -2.4 + slot * 1.2 + (within > 0.8 ? (within - 0.8) / 0.2 * 1.2 : 0);
+        carrier.position.y = within < 0.2 ? 1.95 - within / 0.2 * 0.75 : within < 0.6 ? 1.2 : within < 0.8 ? 1.2 + (within - 0.6) / 0.2 * 0.75 : 1.95;
+      });
+      return g;
+    }
+    function furnace() {
+      const g = new THREE.Group();
+      g.add(box(1.3, 3.2, 1.3, MAT.white, 0, 1.6, 0));
+      g.add(box(0.62, 1.7, 0.02, MAT.clearGlass, 0, 1.75, 0.66));
+      const tube = cyl(0.2, 1.5, M(0xff7a1a, { emissive: 0xff5a00, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 }), 20, 0, 1.8, 0.3);
+      g.add(tube);
+      const boat = new THREE.Group();
+      for (let i = 0; i < 9; i++) boat.add(cyl(0.12, 0.012, MAT.wafer, 18, 0, i * 0.12, 0));
+      boat.add(box(0.03, 1.0, 0.03, MAT.metal, 0.13, 0.48, 0));
+      boat.position.set(0, 1.0, 0.3);
+      g.add(boat);
+      g.add(box(0.5, 0.4, 0.5, MAT.grey, 0, 3.4, -0.2));
+      screen(g, 0.5, 0.3, 0, 0.6, 0.661);
+      stackLight(g, 0.5, 3.2, 0.4, 'run');
+      const ph = Math.random() * 6;
+      updaters.push((dt, time) => {
+        tube.material.emissiveIntensity = 0.9 + Math.sin(time * 2 + ph) * 0.35;
+        boat.position.y = 1.0 + (Math.sin(time * 0.35 + ph) * 0.5 + 0.5) * 0.55;
+      });
+      return g;
+    }
+    function implanter() {
+      const g = new THREE.Group();
+      g.add(box(2.0, 2.0, 4.4, MAT.white2, 0, 1.0, 0));
+      g.add(box(1.0, 1.2, 1.0, MAT.dark, 0, 0.6, -1.6));
+      const beam = cyl(0.04, 3.0, M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.2, transparent: true, opacity: 0.8 }), 8, 0, 1.6, 0.4);
+      beam.rotation.x = Math.PI / 2;
+      g.add(beam);
+      g.add(box(2.02, 0.5, 3.2, MAT.clearGlass, 0, 1.6, 0.4));
+      const wheel = cyl(0.55, 0.05, MAT.metal, 32, 0, 1.3, 2.21);
+      wheel.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        const w = cyl(0.1, 0.02, MAT.wafer, 16, Math.cos(a) * 0.4, 0.03, Math.sin(a) * 0.4);
+        wheel.add(w);
+      }
+      g.add(wheel);
+      screen(g, 0.6, 0.35, 0.65, 0.5, 2.201);
+      stackLight(g, 0.85, 2.0, 1.6, 'run');
+      updaters.push((dt, time) => { beam.material.opacity = 0.45 + Math.abs(Math.sin(time * 6)) * 0.45; wheel.rotation.y += dt * 3; });
+      return g;
     }
 
-    // entrance zone: metrology + stocker
-    place(metroTool(), -6.0, 2.6, 'left');
-    place(metroTool(), -6.0, -0.2, 'left');
-    const stocker = new THREE.Group();
-    stocker.add(box(2.2, 3.4, 2.6, MAT.white, 0, 1.7, 0));
-    stocker.add(box(1.4, 2.2, 0.02, MAT.glass, 0, 1.8, 1.31));
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) stocker.add(box(0.32, 0.28, 0.05, MAT.foup, -0.42 + c * 0.42, 1.0 + r * 0.5, 1.29));
-    stocker.add(box(0.6, 0.9, 0.5, MAT.white2, 0, 0.45, 1.6));
-    stocker.position.set(6.2, 0, 1.4);
-    stocker.rotation.y = -Math.PI / 2;
-    scene.add(stocker);
-    addCollider(stocker, 0.05);
-
-    // etch / deposition zone
-    const etch = [];
-    ['ETCH 1', 'ETCH 2', 'ETCH 3'].forEach((n, i) => etch.push(place(clusterTool(n, 'run'), -5.6, -4 - i * 3.6, 'left')));
-    const dep = [];
-    ['ETCH 4', 'CVD 1', 'PVD 1'].forEach((n, i) => dep.push(place(clusterTool(n, i === 0 ? 'alarm' : 'run'), 5.6, -4 - i * 3.6, 'right')));
-    const alarmTool = dep[0];
-
-    // litho bay: EUV on the left, DUV on the right, counts follow the game
-    const euvSlots = [-18.2, -21.8, -25.4];
-    const duvSlots = [-18.0, -21.0, -24.0, -27.0];
-    const euvCount = Math.min(euvSlots.length, Math.max(1, ctx.euv));
-    const duvCount = Math.min(duvSlots.length, Math.max(1, ctx.duv));
-    const euvs = [];
-    euvSlots.forEach((z, i) => { if (i < euvCount) euvs.push(place(euvTool(), -6.2, z, 'left')); else reserved(-6.2, z, 3.6, 3.0); });
-    duvSlots.forEach((z, i) => { if (i < duvCount) place(duvTool(), 5.9, z, 'right'); else reserved(5.9, z, 2.8, 2.4); });
-
-    sign(t('fw.signMetro'), -3.6, 1.2, Math.PI / 2);
-    sign(t('fw.signStocker'), 3.6, 1.4, -Math.PI / 2);
-    sign(t('fw.signEtch'), 0, -2.2, 0, '#0f172a', '#e2e8f0');
-    sign(t('fw.signLitho'), 0, -15.4, 0, '#facc15', '#1c1917');
-    if (ctx.yieldCrisis) sign(t('fw.signCrisis'), 0, -15.4, Math.PI, '#ef4444', '#ffffff');
-
-    // AMHS overhead rail loop with OHT vehicles carrying FOUPs
-    const RAIL = { x: 2.3, z0: -28, z1: 3, y: 3.75 };
-    [-RAIL.x, RAIL.x].forEach((x) => scene.add(box(0.08, 0.06, RAIL.z1 - RAIL.z0, MAT.metal, x, RAIL.y, (RAIL.z0 + RAIL.z1) / 2)));
-    [RAIL.z0, RAIL.z1].forEach((z) => scene.add(box(RAIL.x * 2, 0.06, 0.08, MAT.metal, 0, RAIL.y, z)));
-    const perim = 2 * (RAIL.z1 - RAIL.z0) + 4 * RAIL.x;
-    const railPoint = (s) => {
-      s = ((s % perim) + perim) % perim;
-      const L = RAIL.z1 - RAIL.z0;
-      const W = 2 * RAIL.x;
-      if (s < L) return [-RAIL.x, RAIL.z1 - s];
-      s -= L;
-      if (s < W) return [-RAIL.x + s, RAIL.z0];
-      s -= W;
-      if (s < L) return [RAIL.x, RAIL.z0 + s];
-      s -= L;
-      return [RAIL.x - s, RAIL.z1];
-    };
-    const ohts = [];
-    for (let i = 0; i < 7; i++) {
-      const v = new THREE.Group();
-      v.add(box(0.5, 0.3, 0.7, MAT.dark, 0, 0, 0));
-      v.add(box(0.06, 0.25, 0.06, MAT.metal, 0, -0.27, 0));
-      v.add(box(0.42, 0.36, 0.38, MAT.foup, 0, -0.55, 0));
-      scene.add(v);
-      ohts.push({ v, s: i * perim / 7 });
-    }
-
-    // the hot-lot FOUP task: pickup at the stocker, deliver to ETCH 1 port 2
-    const hotFoup = box(0.42, 0.36, 0.38, M(0xfde68a, { emissive: 0xf59e0b, emissiveIntensity: 0.6 }), 4.7, 1.08, 1.4);
-    hotFoup.visible = false;
-    scene.add(hotFoup);
-    const portTarget = box(0.55, 0.12, 0.5, MAT.cyanGlow, 0, 0, 0);
-    portTarget.visible = false;
-    scene.add(portTarget);
-    etch[0].g.updateMatrixWorld(true);
-    const portPos = new THREE.Vector3(0, 0.96, 1.55).applyMatrix4(etch[0].g.matrixWorld);
-    portTarget.position.copy(portPos);
-    const heldFoup = box(0.3, 0.26, 0.28, MAT.foup, 0.32, -0.38, -0.7);
-    heldFoup.visible = false;
-    camera.add(heldFoup);
-    scene.add(camera);
-
-    // --- operators in bunny suits ---
+    /* ---------- people ---------- */
     const suit = M(0xf8fafc, { roughness: 0.75 });
     const visorMat = M(0x0f172a, { roughness: 0.2, metalness: 0.4 });
     function operator(accent) {
       const g = new THREE.Group();
-      const body = cyl(0.24, 0.8, suit, 16, 0, 1.05, 0);
-      g.add(body);
+      g.add(cyl(0.24, 0.8, suit, 16, 0, 1.05, 0));
       const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), suit);
       shoulders.position.set(0, 1.45, 0);
       g.add(shoulders);
       const hood = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), suit);
       hood.position.set(0, 1.68, 0);
       g.add(hood);
-      const visor = box(0.22, 0.1, 0.08, visorMat, 0, 1.69, 0.13);
-      g.add(visor);
+      g.add(box(0.22, 0.1, 0.08, visorMat, 0, 1.69, 0.13));
       g.add(box(0.2, 0.08, 0.02, M(accent, { emissive: accent, emissiveIntensity: 0.3 }), 0.06, 1.28, 0.245));
       const legL = cyl(0.09, 0.62, suit, 10, -0.1, 0.33, 0);
       const legR = cyl(0.09, 0.62, suit, 10, 0.1, 0.33, 0);
@@ -368,17 +512,448 @@
       scene.add(g);
       return { g, legL, legR, armL, armR };
     }
-    const NPCS = [
-      { id: 'mei', task: 'align', accent: 0xfacc15, path: [[-2.6, -18.2], [-2.6, -25.4], [-2.2, -21.8]] },
-      { id: 'joon', task: 'alarm', accent: 0xef4444, path: [[2.5, -4.6], [2.6, -8.0], [2.4, -4.0]] },
-      { id: 'ken', task: 'foup', accent: 0x22d3ee, path: [[3.0, 2.2], [1.6, -1.0], [3.2, 0.6]] },
-      { id: 'sofia', task: 'binmap', accent: 0xa78bfa, path: [[-3.0, 1.8], [-2.6, -0.6], [-3.1, 2.8]] },
-      { id: 'arjun', task: null, accent: 0x34d399, path: [[0.4, -1.0], [-0.6, -12.0], [0.6, -14.0], [0, -6.0]] }
-    ].map((n) => Object.assign(n, operator(n.accent), { wp: 0, pause: 1 + Math.random() * 2, phase: Math.random() * 6 }));
-    NPCS.forEach((n) => n.g.position.set(n.path[0][0], 0, n.path[0][1]));
+    function addNpc(def) {
+      const n = Object.assign(def, operator(def.accent), { wp: 0, pause: 1 + Math.random() * 2, phase: Math.random() * 6 });
+      n.g.position.set(n.path[0][0], 0, n.path[0][1]);
+      npcs.push(n);
+      if (n.id) {
+        interactables.push({
+          npc: n, get x() { return n.g.position.x; }, get z() { return n.g.position.z; }, r: 2.3,
+          label: () => t('fw.talk', { name: t('npc.' + n.id + '.name'), role: t('npc.' + n.id + '.role') }),
+          act: () => talk(n)
+        });
+      }
+      return n;
+    }
 
-    /* ---------- player and input ---------- */
-    const player = { x: 0, z: 4.6, yaw: 0, pitch: -0.05, speed: 2.6 };
+    /* ================= facility: front-end fab ================= */
+    let alarmTool = null;
+    let hotFoup = null;
+    let portTarget = null;
+    let portPos = null;
+    const euvs = [];
+    function buildFab() {
+      const code = fac.slice(3);
+      // entrance: metrology + stocker
+      place(metroTool(), -6.0, 2.6, 'left');
+      place(metroTool(), -6.0, -0.2, 'left');
+      const stocker = new THREE.Group();
+      stocker.add(box(2.2, 3.4, 2.6, MAT.white, 0, 1.7, 0));
+      stocker.add(box(1.4, 2.2, 0.02, MAT.glass, 0, 1.8, 1.31));
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) stocker.add(box(0.32, 0.28, 0.05, MAT.foup, -0.42 + c * 0.42, 1.0 + r * 0.5, 1.29));
+      stocker.add(box(0.6, 0.9, 0.5, MAT.white2, 0, 0.45, 1.6));
+      place(stocker, 6.2, 1.4, 'right');
+      // etch / deposition cluster tools
+      const etch = [];
+      ['ETCH 1', 'ETCH 2', 'ETCH 3'].forEach((n, i) => { const c = clusterTool(n, 'run'); place(c.g, -5.6, -4 - i * 3.6, 'left'); etch.push(c); });
+      const dep = [];
+      ['ETCH 4', 'CVD 1', 'PVD 1'].forEach((n, i) => { const c = clusterTool(n, hasTasks && i === 0 ? 'alarm' : 'run'); place(c.g, 5.6, -4 - i * 3.6, 'right'); dep.push(c); });
+      alarmTool = dep[0];
+      // CMP and wet clean
+      place(cmpTool(), -5.9, -16.2, 'left');
+      place(cmpTool(), -5.9, -19.8, 'left');
+      place(wetBench(), 6.2, -18, 'right');
+      // furnaces and implanter
+      [-23.2, -25.0, -26.8].forEach((z) => place(furnace(), 6.4, z, 'right'));
+      place(implanter(), -6.2, -25, 'left');
+      // lithography bay (machine counts follow the game)
+      const euvSlots = [-31.6, -35.2, -38.8];
+      const duvSlots = [-31.0, -34.0, -37.0, -40.0];
+      const euvCount = Math.min(euvSlots.length, Math.max(1, code === 'TW' ? ctx.euv : 1));
+      const duvCount = Math.min(duvSlots.length, Math.max(1, code === 'TW' ? ctx.duv : 1));
+      euvSlots.forEach((z, i) => { if (i < euvCount) euvs.push(place(euvTool(), -6.2, z, 'left')); else reserved(-6.2, z, 3.6, 3.0); });
+      duvSlots.forEach((z, i) => { if (i < duvCount) place(duvTool(), 5.9, z, 'right'); else reserved(5.9, z, 2.8, 2.4); });
+      const yellow = new THREE.PointLight(0xffc94d, 1.4, 22, 1.6);
+      yellow.position.set(0, 3.6, -35.5);
+      scene.add(yellow);
+      // signs
+      sign(t('fw.signMetro'), -3.6, 1.2, Math.PI / 2);
+      sign(t('fw.signStocker'), 3.6, 1.4, -Math.PI / 2);
+      sign(t('fw.signEtch'), 0, -2.2, 0);
+      sign(t('fw.signCmp'), 0, -14.4, 0);
+      sign(t('fw.signFurnace'), 0, -21.6, 0);
+      sign(t('fw.signLitho'), 0, -28.6, 0, '#facc15', '#1c1917');
+      sign(t('fac.' + fac + '.sign'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
+      if (hasTasks && ctx.yieldCrisis) sign(t('fw.signCrisis'), 0, -28.6, Math.PI, '#ef4444', '#ffffff');
+      // AMHS overhead rail loop with OHT vehicles
+      const RAIL = { x: 2.3, z0: -42, z1: 3, y: 3.75 };
+      [-RAIL.x, RAIL.x].forEach((x) => scene.add(box(0.08, 0.06, RAIL.z1 - RAIL.z0, MAT.metal, x, RAIL.y, (RAIL.z0 + RAIL.z1) / 2)));
+      [RAIL.z0, RAIL.z1].forEach((z) => scene.add(box(RAIL.x * 2, 0.06, 0.08, MAT.metal, 0, RAIL.y, z)));
+      const perim = 2 * (RAIL.z1 - RAIL.z0) + 4 * RAIL.x;
+      const railPoint = (s) => {
+        s = ((s % perim) + perim) % perim;
+        const L = RAIL.z1 - RAIL.z0;
+        const W = 2 * RAIL.x;
+        if (s < L) return [-RAIL.x, RAIL.z1 - s];
+        s -= L;
+        if (s < W) return [-RAIL.x + s, RAIL.z0];
+        s -= W;
+        if (s < L) return [RAIL.x, RAIL.z0 + s];
+        s -= L;
+        return [RAIL.x - s, RAIL.z1];
+      };
+      const ohts = [];
+      for (let i = 0; i < 9; i++) {
+        const v = new THREE.Group();
+        v.add(box(0.5, 0.3, 0.7, MAT.dark, 0, 0, 0));
+        v.add(box(0.06, 0.25, 0.06, MAT.metal, 0, -0.27, 0));
+        v.add(box(0.42, 0.36, 0.38, MAT.foup, 0, -0.55, 0));
+        scene.add(v);
+        ohts.push({ v, s: i * perim / 9 });
+      }
+      updaters.push((dt) => {
+        ohts.forEach((o) => {
+          o.s += dt * 2.2;
+          const p = railPoint(o.s);
+          const q = railPoint(o.s + 0.1);
+          o.v.position.set(p[0], RAIL.y - 0.2, p[1]);
+          o.v.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
+        });
+      });
+      // OHT hoist demo: a vehicle on a spur rail lowers a FOUP onto ETCH 2's load port and lifts it back
+      etch[1].g.updateMatrixWorld(true);
+      const hp = new THREE.Vector3(0, 0, 1.55).applyMatrix4(etch[1].g.matrixWorld);
+      scene.add(box(Math.abs(hp.x) - RAIL.x + 0.3, 0.06, 0.08, MAT.metal, (hp.x - RAIL.x) / 2 - 0.1, RAIL.y, hp.z));
+      const hoist = box(0.5, 0.3, 0.7, MAT.dark, hp.x, RAIL.y - 0.2, hp.z);
+      scene.add(hoist);
+      const cable = box(0.02, 1, 0.02, MAT.metal, hp.x, RAIL.y - 0.35, hp.z);
+      scene.add(cable);
+      const hFoup = box(0.42, 0.36, 0.38, M(0x7dd3fc, { emissive: 0x0e7490, emissiveIntensity: 0.4 }), hp.x, RAIL.y - 0.6, hp.z);
+      scene.add(hFoup);
+      const top = RAIL.y - 0.6;
+      const low = 1.08;
+      updaters.push((dt, time) => {
+        const c = (time * 0.12) % 1;
+        const k = c < 0.35 ? c / 0.35 : c < 0.55 ? 1 : c < 0.9 ? 1 - (c - 0.55) / 0.35 : 0;
+        const y = top - (top - low) * (0.5 - 0.5 * Math.cos(k * Math.PI));
+        hFoup.position.y = y;
+        const len = Math.max(0.05, RAIL.y - 0.35 - (y + 0.18));
+        cable.scale.y = len;
+        cable.position.y = RAIL.y - 0.35 - len / 2;
+      });
+      // kiosks
+      kiosk('metro', -3.4, 3.4, Math.PI / 2);
+      kiosk('amhs', 3.4, 3.6, -Math.PI / 2);
+      kiosk('etch', -3.4, -5.8, Math.PI / 2);
+      kiosk('cmp', -3.4, -18.0, Math.PI / 2);
+      kiosk('wet', 3.4, -16.0, -Math.PI / 2);
+      kiosk('furnace', 3.4, -22.6, -Math.PI / 2);
+      kiosk('implant', -3.4, -23.0, Math.PI / 2);
+      kiosk('euv', -3.4, -30.2, Math.PI / 2);
+      kiosk('duv', 3.4, -29.6, -Math.PI / 2);
+      zones.push({ id: 'entrance', x: 0, z: 4.6, yaw: 0 }, { id: 'etch', x: 0, z: -2.8, yaw: 0 }, { id: 'cmp', x: 0, z: -14.8, yaw: 0 },
+        { id: 'furnace', x: 0, z: -21.9, yaw: 0 }, { id: 'litho', x: 0, z: -29.2, yaw: 0 });
+      // people: named operators with cowork tasks in Taiwan, generic staff elsewhere
+      if (hasTasks) {
+        [
+          { id: 'mei', task: 'align', accent: 0xfacc15, path: [[-2.6, -31.6], [-2.6, -38.8], [-2.2, -35.2]] },
+          { id: 'joon', task: 'alarm', accent: 0xef4444, path: [[2.5, -4.6], [2.6, -8.0], [2.4, -4.0]] },
+          { id: 'ken', task: 'foup', accent: 0x22d3ee, path: [[3.0, 2.2], [1.6, -1.0], [3.2, 0.6]] },
+          { id: 'sofia', task: 'binmap', accent: 0xa78bfa, path: [[-3.0, 1.8], [-2.6, -0.6], [-3.1, 2.8]] },
+          { id: 'arjun', task: null, accent: 0x34d399, path: [[0.4, -1.0], [-0.6, -12.0], [0.6, -20.0], [0, -8.0]] }
+        ].forEach(addNpc);
+        // hot-lot FOUP task: stocker → ETCH 1 port 2
+        hotFoup = box(0.42, 0.36, 0.38, M(0xfde68a, { emissive: 0xf59e0b, emissiveIntensity: 0.6 }), 4.7, 1.08, 1.4);
+        hotFoup.visible = false;
+        scene.add(hotFoup);
+        etch[0].g.updateMatrixWorld(true);
+        portPos = new THREE.Vector3(0, 0.96, 1.55).applyMatrix4(etch[0].g.matrixWorld);
+        portTarget = box(0.55, 0.12, 0.5, MAT.cyanGlow, portPos.x, portPos.y, portPos.z);
+        portTarget.visible = false;
+        scene.add(portTarget);
+        interactables.push({ x: hotFoup.position.x, z: hotFoup.position.z, r: 1.8, when: () => foupTask && !carrying, label: () => t('fw.pick'), act: pickFoup });
+        interactables.push({ x: portPos.x, z: portPos.z, r: 1.9, when: () => carrying, label: () => t('fw.place'), act: placeFoup });
+      } else {
+        [[[2.0, -3.0], [2.4, -12.0]], [[-2.2, -16.0], [-2.0, -26.0]], [[2.2, -30.0], [2.0, -40.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x22d3ee, 0xfacc15, 0x34d399][i], path }));
+      }
+    }
+
+    /* ================= facility: advanced packaging (CoWoS) ================= */
+    function buildPkg() {
+      // receiving: interposer wafer racks and HBM dry cabinets
+      const rack = new THREE.Group();
+      rack.add(box(2.4, 2.4, 1.0, MAT.white2, 0, 1.2, 0));
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) rack.add(box(0.4, 0.3, 0.05, MAT.foup, -0.8 + c * 0.53, 0.5 + r * 0.5, 0.51));
+      place(rack, -6.0, 2.5, 'left');
+      const dry = new THREE.Group();
+      dry.add(box(2.0, 2.2, 0.9, MAT.white, 0, 1.1, 0));
+      dry.add(box(1.6, 1.8, 0.02, MAT.clearGlass, 0, 1.15, 0.46));
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) dry.add(box(0.4, 0.06, 0.4, MAT.hbm, -0.5 + c * 0.5, 0.4 + r * 0.34, 0.1));
+      place(dry, 6.0, 2.5, 'right');
+      // dicing saws (spinning blade over a moving wafer) and a laser grooving tool
+      const saw = () => {
+        const g = new THREE.Group();
+        g.add(box(1.9, 1.0, 1.9, MAT.white, 0, 0.5, 0));
+        g.add(box(1.9, 0.6, 1.9, MAT.clearGlass, 0, 1.3, 0));
+        g.add(box(1.92, 0.05, 1.92, MAT.metal, 0, 1.62, 0));
+        const chuck = cyl(0.45, 0.04, MAT.wafer, 32, 0, 1.03, 0);
+        g.add(chuck);
+        const blade = cyl(0.22, 0.015, M(0xe5e7eb, { metalness: 0.9, roughness: 0.2 }), 32, 0, 1.3, 0);
+        blade.rotation.z = Math.PI / 2;
+        g.add(blade);
+        g.add(box(0.2, 0.3, 0.2, MAT.metal, 0, 1.45, 0));
+        const spray = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 12, 1, true), M(0x93c5fd, { transparent: true, opacity: 0.35 }));
+        spray.position.set(0.05, 1.12, 0);
+        spray.rotation.z = Math.PI;
+        g.add(spray);
+        screen(g, 0.5, 0.3, 0.55, 0.65, 0.961);
+        stackLight(g, 0.8, 1.6, 0.7, 'run');
+        updaters.push((dt, time) => { blade.rotation.x += dt * 30; chuck.position.x = Math.sin(time * 0.9) * 0.3; chuck.position.z = Math.floor((time * 0.9) / Math.PI) % 6 * 0.08 - 0.2; });
+        return g;
+      };
+      place(saw(), -5.8, -3.2, 'left');
+      place(saw(), -5.8, -6.2, 'left');
+      const laser = new THREE.Group();
+      laser.add(box(2.0, 1.6, 2.2, MAT.white2, 0, 0.8, 0));
+      laser.add(box(1.2, 0.6, 0.02, MAT.clearGlass, 0, 1.1, 1.11));
+      const beam = cyl(0.015, 0.5, M(0xef4444, { emissive: 0xff0000, emissiveIntensity: 1.5 }), 6, 0, 1.0, 0.9);
+      laser.add(beam);
+      screen(laser, 0.5, 0.3, 0.6, 0.55, 1.111);
+      updaters.push((dt, time) => { beam.visible = Math.sin(time * 14) > -0.3; beam.position.x = Math.sin(time * 1.5) * 0.4; });
+      place(laser, 5.8, -4.6, 'right');
+      // chip-on-wafer bonders: gantry + bond head picking dies from a tray onto the interposer wafer
+      const bonder = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(2.4, 1.0, 2.4, MAT.white, 0, 0.5, 0));
+        g.add(cyl(0.5, 0.04, MAT.wafer, 32, 0.5, 1.02, -0.2));
+        const tray = box(0.7, 0.04, 0.9, MAT.dark, -0.6, 1.02, -0.2);
+        g.add(tray);
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.add(box(0.12, 0.03, 0.15, r % 2 ? MAT.hbm : MAT.die, -0.8 + c * 0.2, 1.06, -0.5 + r * 0.2));
+        const bridge = box(2.3, 0.12, 0.2, MAT.metal, 0, 1.8, 0);
+        g.add(bridge);
+        [-1.1, 1.1].forEach((x) => g.add(box(0.1, 0.8, 0.1, MAT.metal, x, 1.4, 0)));
+        const head = new THREE.Group();
+        head.add(box(0.22, 0.3, 0.22, MAT.orange, 0, 0, 0));
+        head.add(cyl(0.03, 0.25, MAT.metal, 8, 0, -0.27, 0));
+        const die = box(0.12, 0.03, 0.15, MAT.die, 0, -0.41, 0);
+        head.add(die);
+        g.add(head);
+        screen(g, 0.6, 0.35, 0.6, 0.55, 1.211);
+        stackLight(g, 1.0, 1.0, 0.9, 'run');
+        updaters.push((dt, time) => {
+          const c = ((time * 0.35 + ph) % 1);
+          const pick = { x: -0.6, z: -0.2 };
+          const putX = 0.5 + Math.cos(ph * 9) * 0.2;
+          const putZ = -0.2 + Math.sin(ph * 7) * 0.2;
+          let x; let y; let z;
+          if (c < 0.2) { x = pick.x; z = pick.z; y = 1.55 - (c / 0.2) * 0.35; }
+          else if (c < 0.5) { const k = (c - 0.2) / 0.3; x = pick.x + (putX - pick.x) * k; z = pick.z + (putZ - pick.z) * k; y = 1.55; }
+          else if (c < 0.7) { x = putX; z = putZ; y = 1.55 - ((c - 0.5) / 0.2) * 0.35; }
+          else { const k = (c - 0.7) / 0.3; x = putX + (pick.x - putX) * k; z = putZ + (pick.z - putZ) * k; y = 1.55; }
+          head.position.set(x, y, z);
+          bridge.position.z = z;
+          die.visible = c >= 0.2 && c < 0.7;
+        });
+        return g;
+      };
+      place(bonder(0), -5.9, -9.6, 'left');
+      place(bonder(0.33), -5.9, -12.8, 'left');
+      place(bonder(0.66), 5.9, -11.2, 'right');
+      // reflow oven tunnel with a conveyor of packages
+      const oven = new THREE.Group();
+      oven.add(box(6, 1.1, 1.3, MAT.grey, 0, 0.9, 0));
+      for (let i = 0; i < 5; i++) oven.add(box(0.8, 0.1, 0.02, M(0xff7a1a, { emissive: 0xff5a00, emissiveIntensity: 1.2 }), -2.4 + i * 1.2, 1.1, 0.66));
+      oven.add(box(7.6, 0.08, 0.7, MAT.dark, 0, 0.5, 0.0));
+      const pkgs = [];
+      for (let i = 0; i < 8; i++) {
+        const p = new THREE.Group();
+        p.add(box(0.35, 0.04, 0.35, MAT.green, 0, 0, 0));
+        p.add(box(0.2, 0.04, 0.24, MAT.die, 0, 0.04, 0));
+        p.position.set(-3.8 + i * 0.95, 0.58, 0);
+        oven.add(p);
+        pkgs.push(p);
+      }
+      screen(oven, 0.6, 0.35, 2.4, 0.55, 0.661);
+      updaters.push((dt) => { pkgs.forEach((p) => { p.position.x += dt * 0.6; if (p.position.x > 3.8) p.position.x -= 7.6; }); });
+      place(oven, 6.3, -18, 'right');
+      // underfill dispenser
+      const uf = new THREE.Group();
+      uf.add(box(2.0, 1.0, 2.0, MAT.white, 0, 0.5, 0));
+      uf.add(box(0.6, 0.04, 0.6, MAT.green, 0, 1.02, -0.1));
+      uf.add(box(0.36, 0.05, 0.42, MAT.die, 0, 1.06, -0.1));
+      const needle = new THREE.Group();
+      needle.add(box(0.12, 0.35, 0.12, MAT.metal, 0, 0.18, 0));
+      needle.add(cyl(0.01, 0.12, MAT.metal, 6, 0, -0.05, 0));
+      uf.add(needle);
+      [-0.9, 0.9].forEach((x) => uf.add(box(0.08, 0.9, 0.08, MAT.metal, x, 1.45, -0.6)));
+      uf.add(box(1.9, 0.08, 0.08, MAT.metal, 0, 1.9, -0.6));
+      screen(uf, 0.5, 0.3, 0.55, 0.55, 1.011);
+      updaters.push((dt, time) => {
+        const a = (time * 0.6) % 4;
+        const s = a % 1;
+        const p = [[-0.2, -0.32], [0.2, -0.32], [0.2, 0.12], [-0.2, 0.12]];
+        const i = Math.floor(a);
+        const j = (i + 1) % 4;
+        needle.position.set(p[i][0] + (p[j][0] - p[i][0]) * s, 1.18, p[i][1] + (p[j][1] - p[i][1]) * s);
+      });
+      place(uf, -5.9, -17.4, 'left');
+      // molding press
+      const press = new THREE.Group();
+      press.add(box(2.2, 1.0, 2.0, MAT.white2, 0, 0.5, 0));
+      [[-0.8, -0.7], [0.8, -0.7], [-0.8, 0.7], [0.8, 0.7]].forEach((p) => press.add(cyl(0.08, 2.2, MAT.metal, 12, p[0], 2.1, p[1])));
+      press.add(box(2.2, 0.3, 2.0, MAT.grey, 0, 3.1, 0));
+      const platen = box(1.9, 0.25, 1.7, MAT.dark, 0, 2.2, 0);
+      press.add(platen);
+      press.add(box(1.4, 0.06, 1.2, MAT.green, 0, 1.03, 0));
+      screen(press, 0.5, 0.3, 0.6, 0.55, 1.011);
+      stackLight(press, 1.0, 3.25, 0.8, 'run');
+      updaters.push((dt, time) => { const k = 0.5 - 0.5 * Math.cos(time * 0.8); platen.position.y = 1.25 + (1 - k) * 1.1; });
+      place(press, -5.9, -24.0, 'left');
+      // CoWoS showcase on a turntable
+      const show = new THREE.Group();
+      show.add(cyl(0.9, 0.9, MAT.dark, 32, 0, 0.45, 0));
+      const model = new THREE.Group();
+      model.add(box(1.4, 0.08, 1.4, MAT.green, 0, 0, 0));
+      const ballGeo = new THREE.SphereGeometry(0.025, 6, 6);
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const ball = new THREE.Mesh(ballGeo, MAT.metal); ball.position.set(-0.6 + i * 0.15, -0.06, -0.6 + j * 0.15); model.add(ball); }
+      model.add(box(1.1, 0.05, 0.85, M(0x94a3b8, { metalness: 0.6, roughness: 0.3 }), 0, 0.065, 0));
+      model.add(box(0.42, 0.08, 0.6, MAT.die, 0, 0.13, 0));
+      [[-0.38, -0.22], [-0.38, 0.22], [0.38, -0.22], [0.38, 0.22]].forEach((p) => {
+        for (let k = 0; k < 8; k++) model.add(box(0.2, 0.022, 0.26, k % 2 ? MAT.hbm : M(0x3b5fd0), p[0], 0.1 + k * 0.024, p[1]));
+      });
+      model.position.y = 1.15;
+      model.rotation.x = 0.25;
+      show.add(model);
+      show.add(box(1.8, 1.0, 1.8, MAT.clearGlass, 0, 1.4, 0));
+      updaters.push((dt) => { model.rotation.y += dt * 0.5; });
+      place(show, 5.8, -24.0, 'right');
+      sign(t('fw.signReceive'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
+      sign(t('fw.signDicing'), 0, -1.6, 0);
+      sign(t('fw.signBonding'), 0, -8.0, 0);
+      sign(t('fw.signReflow'), 0, -14.6, 0);
+      sign(t('fw.signMolding'), 0, -21.4, 0);
+      kiosk('receive', -3.4, 2.8, Math.PI / 2);
+      kiosk('dicing', -3.4, -4.7, Math.PI / 2);
+      kiosk('bonding', 3.4, -9.4, -Math.PI / 2);
+      kiosk('reflow', 3.4, -16.0, -Math.PI / 2);
+      kiosk('underfill', -3.4, -19.0, Math.PI / 2);
+      kiosk('molding', -3.4, -25.8, Math.PI / 2);
+      kiosk('cowos', 3.4, -22.2, -Math.PI / 2);
+      zones.push({ id: 'pkgIn', x: 0, z: 4.5, yaw: 0 }, { id: 'dicing', x: 0, z: -1.0, yaw: 0 }, { id: 'bonding', x: 0, z: -7.6, yaw: 0 },
+        { id: 'reflow', x: 0, z: -14.2, yaw: 0 }, { id: 'molding', x: 0, z: -21.0, yaw: 0 });
+      [[[2.0, 1.0], [2.2, -12.0]], [[-2.0, -14.0], [-2.2, -26.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x60a5fa, 0xf97316][i], path }));
+    }
+
+    /* ================= facility: test house (OSAT) ================= */
+    function buildTest() {
+      const prober = () => {
+        const g = new THREE.Group();
+        g.add(box(1.9, 1.3, 1.9, MAT.white, 0, 0.65, 0));
+        g.add(box(1.2, 0.5, 0.02, MAT.clearGlass, 0, 1.0, 0.96));
+        const chuck = cyl(0.42, 0.05, MAT.wafer, 32, 0, 0.85, 0.2);
+        g.add(chuck);
+        g.add(cyl(0.3, 0.06, MAT.metal, 32, 0, 1.33, 0.2));
+        const head = box(1.0, 0.45, 1.0, MAT.orange, 0, 1.6, 0.1);
+        g.add(head);
+        g.add(box(0.2, 0.2, 1.2, MAT.dark, 0, 1.75, -0.8));
+        screen(g, 0.5, 0.3, 0.6, 0.4, 0.961);
+        stackLight(g, 0.85, 1.3, 0.8, 'run');
+        let step = 0;
+        let acc = 0;
+        updaters.push((dt) => {
+          acc += dt;
+          if (acc > 0.35) { acc = 0; step = (step + 1) % 36; }
+          chuck.position.x = ((step % 6) - 2.5) * 0.05;
+          chuck.position.z = 0.2 + (Math.floor(step / 6) - 2.5) * 0.05;
+          chuck.position.y = acc < 0.08 ? 0.83 : 0.85;
+        });
+        return g;
+      };
+      place(prober(), -5.8, -2.6, 'left');
+      place(prober(), -5.8, -5.6, 'left');
+      const cabinet = new THREE.Group();
+      cabinet.add(box(1.2, 1.9, 1.0, MAT.dark, 0, 0.95, 0));
+      screen(cabinet, 0.8, 0.5, 0, 1.4, 0.511);
+      for (let r = 0; r < 4; r++) cabinet.add(box(0.9, 0.08, 0.02, M(0x151e2d), 0, 0.3 + r * 0.22, 0.51));
+      place(cabinet, 6.0, -4.0, 'right');
+      // final test: ATE + handler moving chips input → socket → pass/fail bins
+      const failMat = M(0x7f1d1d);
+      const ftCell = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(1.0, 1.9, 1.0, MAT.dark, -1.2, 0.95, -0.3));
+        screen(g, 0.7, 0.45, -1.2, 1.4, 0.211);
+        g.add(box(2.2, 1.0, 1.5, MAT.grey, 0.6, 0.5, 0));
+        g.add(box(0.8, 0.5, 0.8, MAT.orange, 0.6, 1.55, -0.3));
+        g.add(box(0.5, 0.03, 0.6, MAT.dark, 0.0, 1.02, 0.35));
+        g.add(box(0.25, 0.03, 0.6, M(0x166534), 1.1, 1.02, 0.35));
+        g.add(box(0.25, 0.03, 0.6, failMat, 1.45, 1.02, 0.35));
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) g.add(box(0.12, 0.025, 0.12, MAT.die, -0.1 + c * 0.2, 1.05, 0.15 + r * 0.2));
+        const sock = box(0.18, 0.04, 0.18, MAT.metal, 0.6, 1.02, 0.0);
+        g.add(sock);
+        const pick = new THREE.Group();
+        pick.add(cyl(0.03, 0.3, MAT.metal, 8, 0, 0.15, 0));
+        const chip = box(0.12, 0.025, 0.12, MAT.die, 0, -0.01, 0);
+        pick.add(chip);
+        g.add(pick);
+        stackLight(g, 1.6, 1.0, 0.6, 'run');
+        updaters.push((dt, time) => {
+          const c = (time * 0.4 + ph) % 1;
+          const pass = Math.floor(time * 0.4 + ph) % 5 !== 3;
+          const P = [[0.0, 0.35], [0.6, 0.0], [pass ? 1.1 : 1.45, 0.35]];
+          let x; let z; let y = 1.25;
+          if (c < 0.4) { const k = c / 0.4; x = P[0][0] + (P[1][0] - P[0][0]) * k; z = P[0][1] + (P[1][1] - P[0][1]) * k; }
+          else if (c < 0.6) { x = P[1][0]; z = P[1][1]; y = 1.1; }
+          else if (c < 0.9) { const k = (c - 0.6) / 0.3; x = P[1][0] + (P[2][0] - P[1][0]) * k; z = P[1][1] + (P[2][1] - P[1][1]) * k; }
+          else { const k = (c - 0.9) / 0.1; x = P[2][0] + (P[0][0] - P[2][0]) * k; z = P[2][1] + (P[0][1] - P[2][1]) * k; }
+          pick.position.set(x, y, z);
+          chip.visible = c < 0.9;
+          chip.material = c > 0.6 && !pass ? failMat : MAT.die;
+        });
+        return g;
+      };
+      place(ftCell(0), 5.8, -9.8, 'right');
+      place(ftCell(0.5), 5.8, -13.0, 'right');
+      // burn-in ovens with blinking LED arrays
+      const ledOn = M(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 1.2 });
+      const ledOff = M(0x14532d);
+      const burnIn = () => {
+        const g = new THREE.Group();
+        g.add(box(1.3, 2.5, 1.2, MAT.white2, 0, 1.25, 0));
+        g.add(box(0.9, 1.2, 0.02, M(0xff8a3d, { emissive: 0xff6a00, emissiveIntensity: 0.6, transparent: true, opacity: 0.8 }), 0, 1.6, 0.61));
+        const leds = [];
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { const l = box(0.06, 0.06, 0.02, ledOn, -0.3 + c * 0.12, 0.6 + r * 0.12, 0.61); g.add(l); leds.push(l); }
+        updaters.push((dt, time) => { leds.forEach((l, i) => { l.material = Math.sin(time * 4 + i * 1.7) > 0.2 ? ledOn : ledOff; }); });
+        return g;
+      };
+      [-16.0, -17.8, -19.6].forEach((z) => place(burnIn(), -6.0, z, 'left'));
+      // system-level test racks and tape & reel
+      const slt = new THREE.Group();
+      slt.add(box(1.4, 2.2, 1.0, MAT.dark, 0, 1.1, 0));
+      const sltLeds = [];
+      for (let r = 0; r < 6; r++) { const b = box(1.1, 0.18, 0.02, M(0x0f3d2e), 0, 0.4 + r * 0.3, 0.51); slt.add(b); const l = box(0.06, 0.06, 0.02, ledOn, 0.45, 0.4 + r * 0.3, 0.52); slt.add(l); sltLeds.push(l); }
+      updaters.push((dt, time) => { sltLeds.forEach((l, i) => { l.material = Math.sin(time * 6 + i * 2.3) > 0 ? ledOn : ledOff; }); });
+      place(slt, 6.0, -19.0, 'right');
+      const reel = new THREE.Group();
+      reel.add(box(1.6, 1.0, 1.2, MAT.white, 0, 0.5, 0));
+      const spool = cyl(0.4, 0.08, MAT.blue, 32, 0, 1.4, 0.2);
+      spool.rotation.x = Math.PI / 2;
+      reel.add(spool);
+      const hub = cyl(0.18, 0.1, MAT.white2, 24, 0, 1.4, 0.2);
+      hub.rotation.x = Math.PI / 2;
+      reel.add(hub);
+      const tape = box(1.2, 0.02, 0.06, MAT.dark, -0.2, 1.02, 0.3);
+      reel.add(tape);
+      updaters.push((dt) => { spool.rotation.y += dt * 2; });
+      place(reel, 6.0, -22.4, 'right');
+      sign(t('fw.signTestIn'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
+      sign(t('fw.signProbe'), 0, -1.4, 0);
+      sign(t('fw.signFt'), 0, -8.2, 0);
+      sign(t('fw.signBurnin'), 0, -14.6, 0);
+      kiosk('probe', -3.4, -4.1, Math.PI / 2);
+      kiosk('ft', 3.4, -11.4, -Math.PI / 2);
+      kiosk('burnin', -3.4, -17.8, Math.PI / 2);
+      kiosk('slt', 3.4, -20.6, -Math.PI / 2);
+      zones.push({ id: 'testIn', x: 0, z: 4.5, yaw: 0 }, { id: 'probe', x: 0, z: -1.0, yaw: 0 }, { id: 'ft', x: 0, z: -7.8, yaw: 0 },
+        { id: 'burnin', x: 0, z: -14.2, yaw: 0 });
+      [[[2.0, 1.0], [2.2, -12.0]], [[-2.0, -13.0], [-2.2, -22.0]]].forEach((path, i) => addNpc({ id: null, accent: [0x34d399, 0xa78bfa][i], path }));
+    }
+
+    if (isFab) buildFab();
+    else if (fac === 'pkg') buildPkg();
+    else buildTest();
+
+    /* ================= player and input ================= */
+    const player = { x: 0, z: ROOM.z1 - 1.4, yaw: 0, pitch: -0.05, speed: 2.6 };
     const keys = {};
     let dialogOpen = false;
     let carrying = false;
@@ -392,9 +967,10 @@
     const onKey = (e, down) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       keys[e.code] = down;
-      if (down && (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !dialogOpen) { e.preventDefault(); interact(); }
+      if (down && (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !dialogOpen && !zonesOpen) { e.preventDefault(); interact(); }
       if (down && e.code === 'Escape') {
-        if (dialogOpen) closeDialog();
+        if (zonesOpen) toggleZones(false);
+        else if (dialogOpen) closeDialog();
         else if (document.pointerLockElement !== ui.canvas) close();
       }
     };
@@ -403,11 +979,10 @@
     root.addEventListener('keydown', kd);
     root.addEventListener('keyup', ku);
 
-    // mouse look: pointer lock when available, drag otherwise
     let drag = null;
     ui.canvas.addEventListener('mousedown', (e) => {
       if (dialogOpen) return;
-      if (!isTouch() && ui.canvas.requestPointerLock) { try { ui.canvas.requestPointerLock(); } catch (err) { /* optional */ } }
+      if (!touch && ui.canvas.requestPointerLock) { try { ui.canvas.requestPointerLock(); } catch (err) { /* optional */ } }
       drag = { x: e.clientX, y: e.clientY };
     });
     const onMouseMove = (e) => {
@@ -423,36 +998,43 @@
       player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy * 0.0032));
     }
 
-    // touch: left thumb joystick, right side look
-    const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+    // touch: fixed left-thumb D-pad (joystick) and drag-to-look on the right
+    const joy = { id: null, cx: 0, cy: 0, x: 0, y: 0 };
     let lookTouch = null;
-    if (isTouch()) {
+    if (touch) {
       ui.joy.classList.remove('hidden');
       ui.use.classList.remove('hidden');
     }
+    const JOY_R = 56;
     ui.canvas.addEventListener('touchstart', (e) => {
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
-        if (tc.clientX < innerWidth * 0.45 && joy.id == null) {
-          joy.id = tc.identifier; joy.ox = tc.clientX; joy.oy = tc.clientY; joy.x = 0; joy.y = 0;
-          ui.joy.style.left = (tc.clientX - 60) + 'px';
-          ui.joy.style.top = (tc.clientY - 60) + 'px';
+        const jr = ui.joy.getBoundingClientRect();
+        const nearJoy = tc.clientX < jr.right + 90 && tc.clientY > jr.top - 120;
+        if ((nearJoy || tc.clientX < innerWidth * 0.4) && joy.id == null) {
+          joy.id = tc.identifier;
+          joy.cx = jr.left + jr.width / 2;
+          joy.cy = jr.top + jr.height / 2;
           ui.joy.classList.add('active');
+          moveJoy(tc);
         } else if (lookTouch == null) {
           lookTouch = { id: tc.identifier, x: tc.clientX, y: tc.clientY };
         }
       });
       e.preventDefault();
     }, { passive: false });
+    function moveJoy(tc) {
+      const dx = tc.clientX - joy.cx;
+      const dy = tc.clientY - joy.cy;
+      const d = Math.hypot(dx, dy);
+      const k = d > JOY_R ? JOY_R / d : 1;
+      joy.x = dx * k / JOY_R;
+      joy.y = dy * k / JOY_R;
+      ui.knob.style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
+    }
     ui.canvas.addEventListener('touchmove', (e) => {
       Array.prototype.forEach.call(e.changedTouches, (tc) => {
-        if (tc.identifier === joy.id) {
-          const dx = tc.clientX - joy.ox;
-          const dy = tc.clientY - joy.oy;
-          const len = Math.min(50, Math.hypot(dx, dy)) / Math.max(1, Math.hypot(dx, dy));
-          joy.x = dx * len / 50;
-          joy.y = dy * len / 50;
-          ui.knob.style.transform = 'translate(' + (dx * len) + 'px,' + (dy * len) + 'px)';
-        } else if (lookTouch && tc.identifier === lookTouch.id) {
+        if (tc.identifier === joy.id) moveJoy(tc);
+        else if (lookTouch && tc.identifier === lookTouch.id) {
           look((tc.clientX - lookTouch.x) * 1.6, (tc.clientY - lookTouch.y) * 1.6);
           lookTouch.x = tc.clientX;
           lookTouch.y = tc.clientY;
@@ -469,62 +1051,75 @@
     ui.canvas.addEventListener('touchend', endTouch);
     ui.canvas.addEventListener('touchcancel', endTouch);
     ui.use.addEventListener('click', () => { if (!dialogOpen) interact(); });
-    ui.exit.addEventListener('click', close);
-    ui.guide.addEventListener('click', () => { if (!dialogOpen) introGuide(); });
+    ui.exit.onclick = close;
+    ui.guide.onclick = () => { if (!dialogOpen) introGuide(); };
+
+    /* ---------- zones panel: teleport, or switch facility ---------- */
+    let zonesOpen = false;
+    function toggleZones(open) {
+      zonesOpen = open;
+      ui.zones.classList.toggle('hidden', !open);
+      if (!open) return;
+      if (document.pointerLockElement) document.exitPointerLock();
+      ui.zones.innerHTML = '<b>' + escapeHtml(t('fw.zones')) + '</b><div class="fw-zone-list">' +
+        zones.map((z, i) => '<button type="button" class="btn small" data-zone="' + i + '">' + escapeHtml(t('zone.' + z.id)) + '</button>').join('') +
+        '</div><button type="button" class="btn small primary fw-switch">' + escapeHtml(t('fw.switch')) + '</button>' +
+        '<button type="button" class="btn small ghost fw-zclose">' + escapeHtml(t('fw.close')) + '</button>';
+      Array.prototype.forEach.call(ui.zones.querySelectorAll('[data-zone]'), (b) => b.addEventListener('click', () => {
+        const z = zones[Number(b.dataset.zone)];
+        player.x = z.x; player.z = z.z; player.yaw = z.yaw; player.pitch = -0.05;
+        toggleZones(false);
+        flash(t('zone.' + z.id));
+      }));
+      ui.zones.querySelector('.fw-switch').addEventListener('click', () => { close(true); });
+      ui.zones.querySelector('.fw-zclose').addEventListener('click', () => toggleZones(false));
+    }
+    ui.zonesBtn.onclick = () => toggleZones(!zonesOpen);
 
     /* ---------- interaction ---------- */
     let target = null;
     function findTarget() {
       const fx = -Math.sin(player.yaw);
       const fz = -Math.cos(player.yaw);
-      const near = (x, z, r) => {
-        const dx = x - player.x;
-        const dz = z - player.z;
-        const d = Math.hypot(dx, dz);
-        return d < r && (dx * fx + dz * fz) / Math.max(d, 0.001) > 0.35;
-      };
-      if (foupTask && !carrying && near(hotFoup.position.x, hotFoup.position.z, 1.8)) return { kind: 'pick' };
-      if (carrying && near(portPos.x, portPos.z, 1.9)) return { kind: 'place' };
       let best = null;
-      NPCS.forEach((n) => {
-        const d = Math.hypot(n.g.position.x - player.x, n.g.position.z - player.z);
-        if (near(n.g.position.x, n.g.position.z, 2.3) && (!best || d < best.d)) best = { kind: 'npc', npc: n, d };
+      interactables.forEach((it) => {
+        if (it.when && !it.when()) return;
+        const dx = it.x - player.x;
+        const dz = it.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d > it.r || (dx * fx + dz * fz) / Math.max(d, 0.001) <= 0.35) return;
+        // the FOUP task targets win over people standing nearby
+        const score = d - (it.when ? 5 : 0);
+        if (!best || score < best.score) best = { it, score };
       });
-      return best;
+      return best ? best.it : null;
     }
     function showPrompt() {
-      target = dialogOpen ? null : findTarget();
+      target = dialogOpen || zonesOpen ? null : findTarget();
       if (!target) { ui.prompt.classList.add('hidden'); return; }
-      const key = isTouch() ? t('fw.use') : 'E';
-      let text = '';
-      if (target.kind === 'pick') text = t('fw.pick');
-      else if (target.kind === 'place') text = t('fw.place');
-      else text = t('fw.talk', { name: t('npc.' + target.npc.id + '.name'), role: t('npc.' + target.npc.id + '.role') });
-      ui.prompt.textContent = '[' + key + '] ' + text;
+      ui.prompt.textContent = '[' + (touch ? t('fw.use') : 'E') + '] ' + target.label();
       ui.prompt.classList.remove('hidden');
     }
-    function interact() {
-      if (!target) return;
-      if (target.kind === 'pick') {
-        carrying = true;
-        hotFoup.visible = false;
-        heldFoup.visible = true;
-        portTarget.visible = true;
-        flash(t('fw.picked'));
-        return;
-      }
-      if (target.kind === 'place') {
-        carrying = false;
-        foupTask = false;
-        heldFoup.visible = false;
-        portTarget.visible = false;
-        const f = box(0.42, 0.36, 0.38, MAT.foup, portPos.x, portPos.y + 0.12, portPos.z);
-        scene.add(f);
-        complete('foup');
-        return;
-      }
-      talk(target.npc);
+    function interact() { if (target) target.act(); }
+
+    let heldFoup = null;
+    function pickFoup() {
+      carrying = true;
+      hotFoup.visible = false;
+      if (!heldFoup) { heldFoup = box(0.3, 0.26, 0.28, MAT.foup, 0.32, -0.38, -0.7); camera.add(heldFoup); }
+      heldFoup.visible = true;
+      portTarget.visible = true;
+      flash(t('fw.picked'));
     }
+    function placeFoup() {
+      carrying = false;
+      foupTask = false;
+      heldFoup.visible = false;
+      portTarget.visible = false;
+      scene.add(box(0.42, 0.36, 0.38, MAT.foup, portPos.x, portPos.y + 0.12, portPos.z));
+      complete('foup');
+    }
+    scene.add(camera);
 
     let toastTimer = null;
     function flash(text) {
@@ -534,34 +1129,33 @@
       toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 3200);
     }
     function updateTasks() {
-      ui.tasks.textContent = t('fw.tasks', { n: TASKS.filter((k) => done.has(k)).length, total: TASKS.length });
+      ui.tasks.textContent = hasTasks ? t('fw.tasks', { n: TASKS.filter((k) => done.has(k)).length, total: TASKS.length }) : t('fw.noTasks');
     }
     updateTasks();
-
     function complete(task) {
       if (done.has(task)) return;
       done.add(task);
       const b = BONUS[task];
       opts.onBonus(b[0], b[1], task);
+      if (opts.done && opts.done.indexOf(task) < 0) opts.done.push(task);
       updateTasks();
       flash(t('fw.bonus.' + b[0], { v: b[0] === 'yield' ? (b[1] * 100).toFixed(1) : Math.round(b[1] * 100) }));
       if (TASKS.every((k) => done.has(k))) setTimeout(() => flash(t('fw.allDone')), 3300);
     }
 
-    function openDialog(n) {
+    function openCard(whoHtml) {
       dialogOpen = true;
-      n.talking = true;
       if (document.pointerLockElement) document.exitPointerLock();
       ui.dialog.classList.remove('hidden');
       ui.el.classList.add('dialog-open');
       ui.prompt.classList.add('hidden');
-      ui.who.innerHTML = '<b>' + escapeHtml(t('npc.' + n.id + '.name')) + '</b> · ' + escapeHtml(t('npc.' + n.id + '.role'));
+      ui.who.innerHTML = whoHtml;
       ui.mini.innerHTML = '';
       ui.actions.innerHTML = '';
     }
     function closeDialog() {
       dialogOpen = false;
-      NPCS.forEach((n) => { n.talking = false; });
+      npcs.forEach((n) => { n.talking = false; });
       ui.dialog.classList.add('hidden');
       ui.el.classList.remove('dialog-open');
       ui.mini.innerHTML = '';
@@ -579,14 +1173,28 @@
       const first = ui.actions.querySelector('button');
       if (first) first.focus();
     }
+    function infoCard(id) {
+      openCard('<b>' + escapeHtml(t('kiosk.' + id + '.t')) + '</b>');
+      ui.line.textContent = t('kiosk.' + id + '.d');
+      actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+    }
+    function introGuide() {
+      openCard('<b>' + escapeHtml(t('fw.guideTitle')) + '</b>');
+      ui.line.innerHTML = '<ul class="fw-guide">' + [1, 2, 3, 4, 5].map((i) => '<li>' + escapeHtml(t('fw.guide' + i)) + '</li>').join('') + '</ul>';
+      actions([{ label: t('fw.guideGo'), primary: true, onClick: () => {
+        try { localStorage.setItem('fabchain_fab_intro', '1'); } catch (e) { /* ignore */ }
+        closeDialog();
+      } }]);
+    }
 
     function talk(n) {
-      openDialog(n);
+      n.talking = true;
+      openCard('<b>' + escapeHtml(t('npc.' + n.id + '.name')) + '</b> · ' + escapeHtml(t('npc.' + n.id + '.role')));
       if (n.id === 'arjun') {
         ui.line.innerHTML = '<b>' + escapeHtml(t('npc.arjun.brief', { q: ctx.quarter })) + '</b><br>' +
           [ctx.bottleneck ? t('npc.arjun.bottleneck', { what: ctx.bottleneck }) : t('npc.arjun.noBottleneck'),
-            ctx.crisisName ? t('npc.arjun.crisis', { name: ctx.crisisName }) : t('npc.arjun.calm'),
-            ctx.tip].filter(Boolean).map((s) => '• ' + escapeHtml(s)).join('<br>');
+            ctx.crisisName ? t('npc.arjun.crisis', { name: ctx.crisisName }) : t('npc.arjun.calm'), ctx.tip]
+            .filter(Boolean).map((s) => '• ' + escapeHtml(s)).join('<br>');
         actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
         return;
       }
@@ -597,12 +1205,8 @@
         return;
       }
       ui.line.textContent = hello + ' ' + t('npc.' + n.id + '.ask');
-      actions([
-        { label: t('fw.help_btn'), primary: true, onClick: () => runTask(n) },
-        { label: t('fw.later'), onClick: closeDialog }
-      ]);
+      actions([{ label: t('fw.help_btn'), primary: true, onClick: () => runTask(n) }, { label: t('fw.later'), onClick: closeDialog }]);
     }
-
     function runTask(n) {
       if (n.task === 'align') return miniAlign();
       if (n.task === 'alarm') return miniAlarm();
@@ -616,7 +1220,6 @@
       return null;
     }
 
-    // mini-game: lock a moving marker inside the tolerance window 3 times
     function miniAlign() {
       ui.line.textContent = t('mini.align.title');
       ui.mini.innerHTML = '<div class="mg-bar"><i class="mg-win"></i><i class="mg-mark"></i></div><div class="mg-stat"></div>';
@@ -629,8 +1232,8 @@
       let dir = 1;
       let lo = 0.4;
       const w = 0.16;
-      const place = () => { lo = 0.15 + Math.random() * 0.6; win.style.left = (lo * 100) + '%'; win.style.width = (w * 100) + '%'; };
-      place();
+      const placeWin = () => { lo = 0.15 + Math.random() * 0.6; win.style.left = (lo * 100) + '%'; win.style.width = (w * 100) + '%'; };
+      placeWin();
       const render = () => { stat.textContent = t('mini.align.hits', { n: hits, a: left }); };
       render();
       let raf = 0;
@@ -648,7 +1251,7 @@
       actions([
         { label: t('mini.align.lock'), primary: true, onClick: () => {
           left--;
-          if (pos >= lo && pos <= lo + w) { hits++; place(); }
+          if (pos >= lo && pos <= lo + w) { hits++; placeWin(); }
           render();
           if (hits >= 3) { cancelAnimationFrame(raf); ui.line.textContent = t('fw.doneThanks'); complete('align'); actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]); }
           else if (left <= 0) { cancelAnimationFrame(raf); ui.line.textContent = t('mini.align.fail'); actions([{ label: t('fw.retry'), primary: true, onClick: miniAlign }, { label: t('fw.close'), onClick: closeDialog }]); }
@@ -656,8 +1259,6 @@
         { label: t('fw.later'), onClick: () => { cancelAnimationFrame(raf); closeDialog(); } }
       ]);
     }
-
-    // mini-game: repeat the recovery sequence shown on the tool's buttons
     function miniAlarm() {
       const COLORS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6'];
       const seq = [];
@@ -668,17 +1269,13 @@
       pads.forEach((p, i) => { p.style.background = COLORS[i]; p.disabled = true; });
       actions([{ label: t('fw.later'), onClick: closeDialog }]);
       let k = 0;
-      const show = () => {
-        if (k >= seq.length) {
-          ui.line.textContent = t('mini.alarm.repeat');
-          pads.forEach((p) => { p.disabled = false; });
-          return;
-        }
+      const showSeq = () => {
+        if (k >= seq.length) { ui.line.textContent = t('mini.alarm.repeat'); pads.forEach((p) => { p.disabled = false; }); return; }
         const p = pads[seq[k]];
         p.classList.add('lit');
-        setTimeout(() => { p.classList.remove('lit'); k++; setTimeout(show, 220); }, 480);
+        setTimeout(() => { p.classList.remove('lit'); k++; setTimeout(showSeq, 220); }, 480);
       };
-      setTimeout(show, 500);
+      setTimeout(showSeq, 500);
       let step = 0;
       pads.forEach((p) => p.addEventListener('click', () => {
         p.classList.add('lit');
@@ -699,8 +1296,6 @@
         }
       }));
     }
-
-    // mini-game: classify the failure pattern of a CP bin map
     function miniBinmap() {
       const PATTERNS = ['edge', 'center', 'scratch', 'random'];
       const answer = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
@@ -709,16 +1304,11 @@
       drawBinMap(ui.mini.querySelector('canvas'), answer);
       const order = PATTERNS.slice().sort(() => Math.random() - 0.5);
       actions(order.map((p) => ({ label: t('mini.bin.' + p), onClick: () => {
-        if (p === answer) {
-          ui.line.textContent = t('mini.bin.right') + ' ' + t('mini.bin.why.' + answer);
-          complete('binmap');
-        } else {
-          ui.line.textContent = t('mini.bin.wrong', { why: t('mini.bin.why.' + answer) });
-        }
+        if (p === answer) { ui.line.textContent = t('mini.bin.right') + ' ' + t('mini.bin.why.' + answer); complete('binmap'); }
+        else ui.line.textContent = t('mini.bin.wrong', { why: t('mini.bin.why.' + answer) });
         actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
       } })));
     }
-
     function drawBinMap(c, pattern) {
       const g = c.getContext('2d');
       const R = 84;
@@ -747,7 +1337,7 @@
       g.fillStyle = '#0b1220'; g.beginPath(); g.arc(cx, cy + R + 1, 4, 0, Math.PI * 2); g.fill();
     }
 
-    /* ---------- loop ---------- */
+    /* ================= loop ================= */
     const clock = new THREE.Clock();
     let raf = 0;
     let closed = false;
@@ -760,32 +1350,16 @@
     }
     root.addEventListener('resize', resize);
     resize();
-    flash(t('fw.intro'));
+    flash(t('fac.' + fac + '.welcome'));
     let introSeen = false;
     try { introSeen = localStorage.getItem('fabchain_fab_intro') === '1'; } catch (e) { /* storage unavailable */ }
-    if (!introSeen) introGuide();
-
-    /** First-visit guide: controls, the four operators, where they are and what each task gives. */
-    function introGuide() {
-      dialogOpen = true;
-      if (document.pointerLockElement) document.exitPointerLock();
-      ui.dialog.classList.remove('hidden');
-      ui.el.classList.add('dialog-open');
-      ui.prompt.classList.add('hidden');
-      ui.who.innerHTML = '<b>' + escapeHtml(t('fw.guideTitle')) + '</b>';
-      ui.line.innerHTML = '<ul class="fw-guide">' + [1, 2, 3, 4, 5].map((i) => '<li>' + escapeHtml(t('fw.guide' + i)) + '</li>').join('') + '</ul>';
-      ui.mini.innerHTML = '';
-      actions([{ label: t('fw.guideGo'), primary: true, onClick: () => {
-        try { localStorage.setItem('fabchain_fab_intro', '1'); } catch (e) { /* ignore */ }
-        closeDialog();
-      } }]);
-    }
+    if (hasTasks && !introSeen) introGuide();
 
     function frame() {
       if (closed) return;
       const dt = Math.min(0.05, clock.getDelta());
       const time = clock.elapsedTime;
-      if (!dialogOpen) {
+      if (!dialogOpen && !zonesOpen) {
         let mx = 0;
         let mz = 0;
         if (keys.KeyW || keys.ArrowUp) mz -= 1;
@@ -795,8 +1369,9 @@
         mx += joy.x;
         mz += joy.y;
         const len = Math.hypot(mx, mz);
-        if (len > 0.05) {
-          const sp = player.speed * (keys.ShiftLeft || keys.ShiftRight ? 1.7 : 1) * dt / Math.max(1, len);
+        if (len > 0.08) {
+          const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92 ? 1.7 : 1;
+          const sp = player.speed * run * dt / Math.max(1, len);
           const sin = Math.sin(player.yaw);
           const cos = Math.cos(player.yaw);
           const dx = (mx * cos + mz * sin) * sp;
@@ -805,32 +1380,20 @@
           if (!blocked(player.x, player.z + dz)) player.z += dz;
         }
       }
-      const bob = Math.sin(time * 7) * 0.015 * (keys.KeyW || keys.KeyS || keys.ArrowUp || keys.ArrowDown || joy.y ? 1 : 0);
-      camera.position.set(player.x, 1.62 + bob, player.z);
+      const walking = keys.KeyW || keys.KeyS || keys.ArrowUp || keys.ArrowDown || Math.abs(joy.y) > 0.1 || Math.abs(joy.x) > 0.1;
+      camera.position.set(player.x, 1.62 + (walking ? Math.sin(time * 7) * 0.015 : 0), player.z);
       camera.rotation.set(player.pitch, player.yaw, 0);
 
-      // OHT vehicles
-      ohts.forEach((o) => {
-        o.s += dt * 2.2;
-        const p = railPoint(o.s);
-        const q = railPoint(o.s + 0.1);
-        o.v.position.set(p[0], RAIL.y - 0.2, p[1]);
-        o.v.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
-      });
-      // EUV plasma flicker, alarm blink
-      euvs.forEach((e, i) => { e.glow.material.emissiveIntensity = 0.7 + Math.sin(time * 9 + i) * 0.3; });
-      if (!done.has('alarm')) alarmTool.sl.red.material.emissiveIntensity = Math.sin(time * 8) > 0 ? 1.5 : 0.1;
-      if (carrying || foupTask) portTarget.material.opacity = 0.35 + Math.sin(time * 5) * 0.2;
-      if (foupTask && !carrying) hotFoup.rotation.y += dt * 1.2;
+      updaters.forEach((u) => u(dt, time));
+      if (alarmTool && !done.has('alarm')) alarmTool.sl.red.material.emissiveIntensity = Math.sin(time * 8) > 0 ? 1.5 : 0.1;
+      if (portTarget && (carrying || foupTask)) portTarget.material.opacity = 0.35 + Math.sin(time * 5) * 0.2;
+      if (hotFoup && foupTask && !carrying) hotFoup.rotation.y += dt * 1.2;
 
-      // operators walk their routes, stop to talk and face the player
-      NPCS.forEach((n) => {
+      npcs.forEach((n) => {
         let moving = false;
-        if (n.talking) {
-          n.g.rotation.y = Math.atan2(player.x - n.g.position.x, player.z - n.g.position.z);
-        } else if (n.pause > 0) {
-          n.pause -= dt;
-        } else {
+        if (n.talking) n.g.rotation.y = Math.atan2(player.x - n.g.position.x, player.z - n.g.position.z);
+        else if (n.pause > 0) n.pause -= dt;
+        else {
           const w = n.path[n.wp];
           const dx = w[0] - n.g.position.x;
           const dz = w[1] - n.g.position.z;
@@ -858,14 +1421,17 @@
     }
     raf = requestAnimationFrame(frame);
     root.FabWalk.debug = {
+      facility: fac,
+      zones: () => zones.map((z) => z.id),
       player: () => ({ x: player.x, z: player.z, yaw: player.yaw }),
       teleport: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; showPrompt(); return ui.prompt.textContent; },
-      npcs: () => NPCS.map((n) => ({ id: n.id, x: +n.g.position.x.toFixed(2), z: +n.g.position.z.toFixed(2) })),
+      npcs: () => npcs.filter((n) => n.id).map((n) => ({ id: n.id, x: +n.g.position.x.toFixed(2), z: +n.g.position.z.toFixed(2) })),
       blocked: (x, z) => blocked(x, z),
-      interact: () => interact()
+      interact: () => interact(),
+      stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })
     };
 
-    function close() {
+    function close(toChooser) {
       if (closed) return;
       closed = true;
       cancelAnimationFrame(raf);
@@ -882,13 +1448,14 @@
       renderer.dispose();
       ui.el.remove();
       document.body.classList.remove('fw-open');
-      if (opts.onClose) opts.onClose(Array.from(done));
+      const doneList = Array.from(done);
+      if (toChooser === true) {
+        open(Object.assign({}, opts, { done: doneList }));
+        return;
+      }
+      if (opts.onClose) opts.onClose(doneList);
     }
   }
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  root.FabWalk = { open, TASKS, BONUS, THREE_URL };
+  root.FabWalk = { open, TASKS, BONUS, FACILITIES, THREE_URL };
 })(typeof self !== 'undefined' ? self : this);

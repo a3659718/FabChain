@@ -1166,7 +1166,8 @@
         yieldCrisis: E.hasYieldPenalty(m),
         crisisName: live.length ? t('ev.' + live[0].id + '.name') : '',
         bottleneck: bn ? t('an.bn.' + bn) : '',
-        tip: t('fw.tipDefault')
+        tip: t('fw.tipDefault'),
+        sites: { KR: state.sites.KR.adv > 0, US: state.sites.US.adv > 0 }
       },
       done: coworkDone,
       onBonus: (key, amount, task) => {

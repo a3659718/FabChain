@@ -17,7 +17,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'dist-artifact'
-JS_FILES = ['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/icons.js', 'js/art.js', 'js/engine.js',
+JS_FILES = ['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/i18n-fab.js', 'js/icons.js', 'js/art.js', 'js/engine.js',
             'js/fx.js', 'js/meta.js', 'js/guide.js', 'js/terms.js', 'js/tour.js', 'js/fab3d.js', 'js/ui.js']
 
 
