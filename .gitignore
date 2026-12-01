@@ -1,0 +1,6 @@
+# build output of tools/build_artifact.py (regenerate instead of committing)
+dist-artifact/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

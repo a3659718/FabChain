@@ -1,0 +1,1224 @@
+/*
+ * FabChain UI v2 — single-screen dashboard for desktop, tablet and phone.
+ * Every input change dry-runs the quarter (FabEngine.previewQuarter) so the map,
+ * hints, orders and projected P&L always reflect the plan being typed.
+ */
+(function () {
+  'use strict';
+
+  const E = window.FabEngine;
+  const I18N = window.FabI18n;
+  const ICO = window.FabIcons;
+  const ART = window.FabArt;
+  const t = I18N.t;
+  // Embedded mode (claude.ai artifact): no service worker or file downloads; links carry only #hash
+  const EMBED = !!window.FABCHAIN_EMBED;
+  const C = E.CONFIG;
+  const P = C.products;
+  const money = E.fmtMoney;
+  const cnt = E.fmtCount;
+  const pct = (v) => (v * 100).toFixed(0) + '%';
+  const SAVE_KEY = 'fabchain_save_v2';
+  const RECORDS_KEY = 'fabchain_records_v1';
+  const COACH_KEY = 'fabchain_coach_hidden';
+  const PHONE_MAX = 720;
+  const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  };
+
+  let state = null;
+  let decisions = null;
+  let preview = null;
+  let selectedNode = 'fab';
+  let layoutMode = null;
+
+  /* ================= map layouts ================= */
+  const NODE_W = 180;
+  const NODE_H = 96;
+  const LAYOUTS = {
+    wide: {
+      viewBox: '0 0 1100 520',
+      nodes: {
+        design: [150, 170], equipment: [430, 200], materials: [975, 95], fab: [790, 215],
+        testing: [700, 425], packaging: [965, 425], market: [395, 425]
+      },
+      regions: [
+        { key: 'americas', x: 20, y: 40, w: 290, h: 290 },
+        { key: 'europe', x: 330, y: 40, w: 230, h: 280 },
+        { key: 'eastAsia', x: 600, y: 20, w: 480, h: 300 },
+        { key: 'sea', x: 590, y: 345, w: 490, h: 165 },
+        { key: 'demand', x: 280, y: 350, w: 240, h: 155 }
+      ],
+      links: {
+        bp: { d: 'M 240 165 Q 470 -40 700 195', dy: -12 },
+        eq: { d: 'M 520 205 L 700 220', dy: -12 },
+        l1: { d: 'M 885 115 Q 830 125 815 167', dx: -80 },
+        l4: { d: 'M 1015 143 C 1065 220 1065 300 1015 377', dx: -38 },
+        l2: { d: 'M 850 263 Q 900 310 925 377', dx: -70, dy: 6 },
+        pkg: { d: 'M 875 425 L 790 425', dy: -12 },
+        l3: { d: 'M 610 425 L 485 425', dy: -12 }
+      },
+      compact: false
+    },
+    tall: {
+      viewBox: '0 0 440 700',
+      nodes: {
+        design: [110, 70], materials: [320, 70], equipment: [110, 250], fab: [320, 250],
+        packaging: [320, 440], testing: [110, 440], market: [110, 620]
+      },
+      regions: [],
+      links: {
+        bp: { d: 'M 170 118 C 200 170 230 185 255 202', hide: true },
+        l1: { d: 'M 320 118 L 320 202' },
+        eq: { d: 'M 200 250 L 230 250', hide: true },
+        l2: { d: 'M 300 298 L 300 392' },
+        l4: { d: 'M 410 90 C 438 160 438 380 410 430', dx: -6 },
+        pkg: { d: 'M 230 440 L 200 440', hide: true },
+        l3: { d: 'M 110 488 L 110 572' }
+      },
+      compact: true
+    }
+  };
+  const NODE_IDS = ['design', 'equipment', 'materials', 'fab', 'packaging', 'testing', 'market'];
+  const NODE_LOC = { design: 'US · TW', equipment: 'NL · US · JP', materials: 'JP · DE · KR', fab: 'TW · KR · US', packaging: 'TW · MY', testing: 'TW · SEA', market: null };
+  const LINK_DEFS = [
+    { id: 'bp', leg: null, kind: 'data' }, { id: 'eq', leg: 'eq', kind: 'tools' }, { id: 'l1', leg: 'l1', kind: 'freight' },
+    { id: 'l4', leg: 'l4', kind: 'freight' }, { id: 'l2', leg: 'l2', kind: 'freight' }, { id: 'pkg', leg: null, kind: 'local' },
+    { id: 'l3', leg: 'l3', kind: 'freight' }
+  ];
+  const linkGeo = {};
+  const particleSets = {};
+
+  /* ================= control cards ================= */
+  const mods = () => E.getModifiers(state, state.quarter);
+  const yesNo = () => [['0', t('ui.no')], ['1', t('ui.yes')]];
+  const modeOpts = () => [['air', t('opt.air')], ['sea', t('opt.sea')]];
+
+  function whenText(type) {
+    const Eq = C.equipment[type];
+    const blocked = Eq.viaLeg && mods().blockedLegs.indexOf('eq') >= 0;
+    const ready = state.quarter + Eq.lead + (blocked ? C.logistics.eqBlockDelay : 0);
+    const s = t('h.online', { q: ready }) + (ready > C.totalQuarters ? ' ' + t('h.tooLate') : '');
+    return blocked || ready > C.totalQuarters ? '<b class="bad">' + s + '</b>' : s;
+  }
+  function eqCost(type) { const Eq = C.equipment[type]; return money(Eq.cost * (1 - (Eq.subsidy || 0))); }
+  function legHint(leg) {
+    const m = mods();
+    if (m.blockedLegs.indexOf(leg) >= 0) return '<b class="bad">' + t('h.legBlocked', { m: C.logistics.blockedAirMultiplier }) + (leg === 'l2' ? t('h.legL2') : '') + '</b>';
+    return t('h.leg', { d: C.logistics.seaDelay + m.seaExtraDelay });
+  }
+  function startsHint(st) {
+    if (!st) return '';
+    const L = st.limits;
+    let s = t('h.starts', { cap: cnt(L.capacity), bp: cnt(L.blueprints), wf: cnt(L.wafers), rs: cnt(L.resist) });
+    if (st.limitedBy) s = '<b class="bad">' + t('h.limited', { n: cnt(st.started), limit: t('limit.' + st.limitedBy) }) + '</b><br>' + s;
+    return s;
+  }
+  function transitCargo(leg, kind) {
+    return state.transit.filter((x) => x.leg === leg).reduce((s, x) => s + x.cargo[kind], 0);
+  }
+  function rdStatus(project) {
+    const key = project === 'n3' ? 'N3' : 'chiplet';
+    if (state.unlocked[key]) return t('ui.unlocked');
+    if (state.pendingRd.some((r) => r.project === project)) return t('ui.inProgress');
+    return null;
+  }
+
+  const CARDS = [
+    {
+      node: 'design', fields: [
+        { key: 'gpuNode', type: 'select',
+          options: () => E.NODES.map((n) => [n, t('node.' + n) + (n === 'N3' && !state.unlocked.N3 ? ' (' + t('ui.locked') + ')' : ''), n === 'N3' && !state.unlocked.N3]),
+          hint: () => {
+            const n = decisions.gpuNode;
+            return t('h.node', { y: pct(E.gpuYield(state, mods(), 'TW', n, decisions.gpuArch)), v: C.nodes[n].valueMult, cost: money(C.nodes[n].processCost) });
+          } },
+        { key: 'gpuArch', type: 'select',
+          options: () => [['mono', t('arch.mono')], ['chiplet', t('arch.chiplet') + (!state.unlocked.chiplet ? ' (' + t('ui.locked') + ')' : ''), !state.unlocked.chiplet]],
+          hint: () => t('h.arch') },
+        { key: 'rdProject', type: 'select',
+          options: () => [['none', t('opt.none')]].concat(['n3', 'chiplet'].map((p) => {
+            const st = rdStatus(p);
+            return [p, t('rd.' + p) + (st ? ' — ' + st : ''), !!st];
+          })),
+          hint: () => t('h.rd', { n3: money(C.rd.n3.cost), ch: money(C.rd.chiplet.cost) }) },
+        { key: 'gpuBlueprints', min: 0, max: 20, step: 1,
+          hint: () => t('h.blueprints', { cost: money(P.gpu.blueprintCost), cov: cnt(P.gpu.blueprintCoverage), have: cnt(state.fab.coverage.gpu[decisions.gpuNode]) }) },
+        { key: 'mcuBlueprints', min: 0, max: 20, step: 1,
+          hint: () => t('h.blueprints', { cost: money(P.mcu.blueprintCost), cov: cnt(P.mcu.blueprintCoverage), have: cnt(state.fab.coverage.mcu) }) }
+      ]
+    },
+    {
+      node: 'materials', fields: [
+        { key: 'waferOrder', min: 0, max: 200000, step: 100,
+          hint: () => t('h.wafer', { price: money(C.materials.waferPrice), stock: cnt(state.fab.rawWafers), sea: cnt(transitCargo('l1', 'wafer')) }) },
+        { key: 'resistOrder', min: 0, max: 200000, step: 100,
+          hint: () => {
+            const m = mods();
+            const s = t('h.resist', { price: money(C.materials.resistPrice * m.resistPriceMult), stock: cnt(state.fab.resist) });
+            return m.resistMaxOrder < 1e9 ? s + ' · <b class="bad">' + t('h.resistCap', { cap: cnt(m.resistMaxOrder) }) + '</b>' : s;
+          } },
+        { key: 'hbmOrder', min: 0, max: 200000, step: 500,
+          hint: () => t('h.hbm', { price: money(C.materials.hbmPrice), stock: cnt(state.packaging.hbm) }) },
+        { key: 'hbmGen', type: 'select', options: () => [['hbm3', 'HBM3'], ['hbm3e', 'HBM3E']], hint: () => t('h.hbmGen') }
+      ]
+    },
+    {
+      node: 'equipment', fields: [
+        { key: 'euv', min: 0, max: 5, step: 1, hint: () => t('h.euv', { cost: eqCost('euv'), when: whenText('euv') }) },
+        { key: 'duv', min: 0, max: 5, step: 1, hint: () => t('h.duv', { cost: eqCost('duv'), when: whenText('duv') }) },
+        { key: 'cowos', min: 0, max: 5, step: 1, hint: () => t('h.cowos', { cost: eqCost('cowos'), when: whenText('cowos') }) },
+        { key: 'tester', min: 0, max: 5, step: 1, hint: () => t('h.tester', { cost: eqCost('tester'), when: whenText('tester') }) },
+        { key: 'fabKR', min: 0, max: 5, step: 1, hint: () => t('h.fabKR', { cost: eqCost('fabKR'), when: whenText('fabKR') }) },
+        { key: 'fabUS', min: 0, max: 5, step: 1, hint: () => t('h.fabUS', { cost: eqCost('fabUS'), when: whenText('fabUS') }) }
+      ]
+    },
+    {
+      node: 'fab', fields: E.SITES.map((s) => ({
+        key: 'gpuStarts' + s, min: 0, max: 100000, step: 10,
+        disabled: () => state.sites[s].adv <= 0,
+        hint: () => (state.sites[s].adv <= 0 ? t('h.siteLocked') : startsHint(preview && preview.report.stats.fab.gpu[s]))
+      })).concat([
+        { key: 'mcuStarts', min: 0, max: 100000, step: 100, hint: () => startsHint(preview && preview.report.stats.fab.mcu) },
+        { key: 'dispatchEngineers', type: 'select', options: yesNo,
+          hint: () => (E.hasYieldPenalty(mods()) ? '<b class="warn">' + t('h.engineers', { cost: money(C.engineers.cost) }) + '</b>' : t('h.engineersIdle')) }
+      ])
+    },
+    {
+      node: 'testing', fields: [
+        { key: 'testMode', type: 'select', options: () => [['strict', t('opt.strict')], ['fast', t('opt.fast')]],
+          hint: () => { const tp = E.testParams(decisions); return t('h.test', { c: pct(tp.catchRate), t: tp.timeFactor.toFixed(2) }); } },
+        { key: 'sampleCoverage', min: 10, max: 100, step: 5, disabled: () => decisions.testMode !== 'fast',
+          hint: () => (decisions.testMode === 'fast' ? t('h.coverageFast') : t('h.coverageOff')) }
+      ]
+    },
+    {
+      node: 'logistics', fields: ['l1', 'l2', 'l3', 'l4'].map((leg) => ({ key: 'leg_' + leg, type: 'select', options: modeOpts, hint: () => legHint(leg) }))
+    },
+    {
+      node: 'finance', fields: [
+        { key: 'borrow', min: 0, max: 800, step: 10,
+          hint: () => t('h.borrow', { rate: (E.loanRate(state) * 100).toFixed(1), bal: money(state.loan) }) },
+        { key: 'repay', min: 0, max: 800, step: 10, disabled: () => state.loan <= 0, hint: () => t('h.repay', { bal: money(state.loan) }) },
+        { key: 'spotGpu', min: 0, max: 1000000, step: 500,
+          hint: () => t('h.spot', { price: money(E.spotPrice(state, mods(), 'gpu')), stock: cnt(invTotal('gpu')) }) },
+        { key: 'spotMcu', min: 0, max: 100000000, step: 10000,
+          hint: () => t('h.spot', { price: money(E.spotPrice(state, mods(), 'mcu')), stock: cnt(invTotal('mcu')) }) }
+      ]
+    }
+  ];
+  const CARD_TITLE = { design: 'card.design', materials: 'card.materials', equipment: 'card.equipment', fab: 'card.fab', testing: 'card.testing', logistics: 'card.logistics', finance: 'card.finance' };
+  const CARD_SUB = { design: 'US · TW', materials: 'JP · DE · KR', equipment: 'NL · US · JP', fab: 'TW · KR · US', testing: 'CP + FT', logistics: '✈ / ⛴', finance: '$' };
+  const ALL_FIELDS = [];
+  CARDS.forEach((c) => c.fields.forEach((f) => ALL_FIELDS.push(f)));
+
+  function invTotal(p) { const l = state.market.inventory[p]; return l.good + l.bad; }
+
+  function buildControls() {
+    const host = $('#control-cards');
+    let html = '';
+    CARDS.forEach((card) => {
+      html += '<div class="card" data-node="' + card.node + '"><h3>' + ICO.icon(ICO.NODE_ICON[card.node], 'card-ico ' + card.node) +
+        esc(t(CARD_TITLE[card.node])) + '<small>' + esc(CARD_SUB[card.node]) + '</small></h3>';
+      if (card.node === 'equipment') html += '<button type="button" class="linkbtn" data-showroom="euv">' + esc(t('ui.viewMachines')) + ' →</button>';
+      if (card.node === 'materials') html += '<button type="button" class="linkbtn mat" data-showroom="wafer">' + esc(t('ui.viewMaterials')) + ' →</button>';
+      card.fields.forEach((f) => {
+        const id = 'in-' + f.key;
+        const artKey = FIELD_ART[f.key];
+        const hasArt = !!artKey && ART.has(artKey);
+        html += '<div class="field' + (hasArt ? ' with-art' : '') + '">' +
+          (hasArt ? '<button type="button" class="field-art" data-showroom="' + artKey + '" aria-label="' + esc(artName(artKey)) + '">' + ART.art(artKey) + '</button>' : '') +
+          '<label for="' + id + '">' + (hasArt ? '' : ICO.icon(ICO.FIELD_ICON[f.key], 'field-ico')) + '<span>' + esc(t('f.' + f.key)) + '</span></label>';
+        if (f.type === 'select') {
+          html += '<select id="' + id + '" data-key="' + f.key + '"></select>';
+        } else {
+          html += '<div class="num"><button type="button" class="step" data-step="-1" data-for="' + f.key + '" aria-label="−">−</button>' +
+            '<input id="' + id + '" data-key="' + f.key + '" type="number" inputmode="numeric" pattern="[0-9]*" min="' + f.min +
+            '" max="' + f.max + '" step="' + f.step + '">' +
+            '<button type="button" class="step" data-step="1" data-for="' + f.key + '" aria-label="+">+</button></div>';
+        }
+        html += '<small class="hint" id="hint-' + f.key + '"></small></div>';
+      });
+      html += '</div>';
+    });
+    html += '<div class="card projection" data-node="projection"><h3>' + esc(t('ui.projTitle')) + '<small id="proj-q"></small></h3>' +
+      '<div id="proj-body"></div>' +
+      '<svg id="cash-spark" viewBox="0 0 240 46" preserveAspectRatio="none" aria-hidden="true"></svg>' +
+      '<div id="proj-warnings"></div>' +
+      '<button type="button" id="btn-end" class="btn primary big"></button></div>';
+    host.innerHTML = html;
+
+    $$('[data-key]', host).forEach((el) => {
+      el.addEventListener('input', onPlanChange);
+      el.addEventListener('change', () => { onPlanChange(); writeDecisions(decisions, true); });
+      el.addEventListener('focus', () => {
+        const card = el.closest('.card');
+        if (card && NODE_IDS.indexOf(card.dataset.node) >= 0) selectNode(card.dataset.node, true);
+      });
+    });
+    $$('.step', host).forEach((b) => {
+      b.addEventListener('click', () => {
+        const input = $('#in-' + b.dataset.for);
+        if (input.disabled) return;
+        const step = Number(input.step) || 1;
+        const v = (Number(input.value) || 0) + step * Number(b.dataset.step);
+        input.value = Math.max(Number(input.min), Math.min(Number(input.max), v));
+        onPlanChange();
+      });
+    });
+    $$('[data-showroom]', host).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
+    $('#btn-end').addEventListener('click', endQuarter);
+  }
+
+  function fillSelects() {
+    ALL_FIELDS.filter((f) => f.type === 'select').forEach((f) => {
+      const el = $('#in-' + f.key);
+      const opts = f.options();
+      el.innerHTML = opts.map((o) => '<option value="' + o[0] + '"' + (o[2] ? ' disabled' : '') + '>' + esc(o[1]) + '</option>').join('');
+    });
+  }
+
+  function readDecisions() {
+    const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [] };
+    $$('[data-key]').forEach((el) => {
+      const k = el.dataset.key;
+      if (k.indexOf('leg_') === 0) d.legMode[k.slice(4)] = el.value;
+      else if (el.type === 'number') d[k] = el.value === '' ? 0 : Number(el.value);
+      else d[k] = el.value;
+    });
+    return E.normalizeDecisions(d);
+  }
+
+  function writeDecisions(d, force) {
+    $$('[data-key]').forEach((el) => {
+      const k = el.dataset.key;
+      let v = k.indexOf('leg_') === 0 ? d.legMode[k.slice(4)] : d[k];
+      if (k === 'dispatchEngineers') v = String(v);
+      if (force || document.activeElement !== el || el.tagName === 'SELECT') el.value = v;
+    });
+  }
+
+  function onPlanChange() {
+    decisions = readDecisions();
+    refreshPreview();
+  }
+
+  /* ================= map ================= */
+  function currentLayoutMode() { return window.innerWidth <= PHONE_MAX ? 'tall' : 'wide'; }
+
+  function buildMap() {
+    layoutMode = currentLayoutMode();
+    const L = LAYOUTS[layoutMode];
+    const svg = $('#map');
+    svg.setAttribute('viewBox', L.viewBox);
+    svg.classList.toggle('compact', L.compact);
+    const vb = L.viewBox.split(' ').map(Number);
+    let h = '<defs>' +
+      '<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" class="dot-fill"/></pattern>' +
+      '<marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow-fill"/></marker>' +
+      '<marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow-red"/></marker>' +
+      '</defs><g class="grid">';
+    for (let x = 50; x < vb[2]; x += 50) h += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + vb[3] + '"/>';
+    for (let y = 50; y < vb[3]; y += 50) h += '<line x1="0" y1="' + y + '" x2="' + vb[2] + '" y2="' + y + '"/>';
+    h += '</g><g class="regions">';
+    L.regions.forEach((r) => {
+      h += '<rect class="region" x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '" rx="26"/>' +
+        '<text class="region-label" x="' + (r.x + 16) + '" y="' + (r.y + 24) + '">' + esc(t('region.' + r.key).toUpperCase()) + '</text>';
+    });
+    h += '</g><g class="links">';
+    LINK_DEFS.forEach((l) => { h += '<path id="link-' + l.id + '" class="link ' + l.kind + '" d="' + L.links[l.id].d + '" marker-end="url(#arrow)"/>'; });
+    h += '</g><g id="particles"></g><g class="link-labels">';
+    LINK_DEFS.forEach((l) => { h += '<g id="lbl-' + l.id + '" class="link-label"><rect rx="6" height="20"/><text y="14"></text></g>'; });
+    h += '</g><g class="nodes">';
+    NODE_IDS.forEach((id) => {
+      const c = L.nodes[id];
+      const x = c[0] - NODE_W / 2;
+      const y = c[1] - NODE_H / 2;
+      const loc = NODE_LOC[id] || t('loc.market');
+      h += '<g class="node" id="node-' + id + '" data-node="' + id + '" transform="translate(' + x + ',' + y + ')" tabindex="0" role="button" aria-label="' + esc(t('n.' + id)) + '">' +
+        '<rect class="node-box" width="' + NODE_W + '" height="' + NODE_H + '" rx="12"/>' +
+        '<rect class="node-accent ' + id + '" width="6" height="' + NODE_H + '" rx="3"/>' +
+        ICO.svgIcon(ICO.NODE_ICON[id], 12, 5, 24, 'node-ico ' + id) +
+        '<text class="node-title" x="41" y="22">' + esc(t('n.' + id)) + '</text>' +
+        '<title>' + esc(t('n.' + id) + ' · ' + loc) + '</title>' +
+        '<text class="node-line l1" x="16" y="44"></text>' +
+        '<text class="node-line l2" x="16" y="62"></text>' +
+        '<rect class="ubar-bg" x="16" y="74" width="112" height="8" rx="4"/>' +
+        '<rect class="ubar" x="16" y="74" width="0" height="8" rx="4"/>' +
+        '<text class="node-util" x="' + (NODE_W - 10) + '" y="83" text-anchor="end"></text>' +
+        '<text class="node-flag" x="' + (NODE_W / 2) + '" y="' + (NODE_H + 15) + '" text-anchor="middle"></text>' +
+        '</g>';
+    });
+    h += '</g>';
+    svg.innerHTML = h;
+    Object.keys(particleSets).forEach((k) => delete particleSets[k]);
+
+    LINK_DEFS.forEach((l) => {
+      const path = $('#link-' + l.id);
+      const len = path.getTotalLength();
+      const mid = path.getPointAtLength(len / 2);
+      const conf = L.links[l.id];
+      linkGeo[l.id] = { path, len, mid: { x: mid.x + (conf.dx || 0), y: mid.y + (conf.dy || 0) }, hide: !!conf.hide };
+    });
+    $$('.node', svg).forEach((g) => {
+      g.addEventListener('click', () => selectNode(g.dataset.node));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(g.dataset.node); } });
+    });
+  }
+
+  function nodeView(id) {
+    const s = state;
+    const st = preview.report.stats;
+    const m = mods();
+    const fab = st.fab;
+    const gpuReq = E.SITES.reduce((a, k) => a + fab.gpu[k].requested, 0);
+    switch (id) {
+      case 'design': {
+        const ug = gpuReq / Math.max(1, fab.gpu.TW.limits.blueprints);
+        const um = fab.mcu.requested / Math.max(1, fab.mcu.limits.blueprints);
+        const limited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'blueprints') || fab.mcu.limitedBy === 'blueprints';
+        return {
+          lines: [t('nl.masks', { node: t('node.' + fab.node), n: cnt(s.fab.coverage.gpu[fab.node]) }), t('nl.mcuMasks', { n: cnt(s.fab.coverage.mcu) })],
+          util: Math.max(ug, um), bottleneck: limited
+        };
+      }
+      case 'materials': {
+        const a = fab.materialsAvailable;
+        const needW = gpuReq + fab.mcu.requested;
+        const needR = gpuReq * P.gpu.resistPerWafer + fab.mcu.requested * P.mcu.resistPerWafer;
+        const lim = ['wafers', 'resist'];
+        const limited = E.SITES.some((k) => lim.indexOf(fab.gpu[k].limitedBy) >= 0) || lim.indexOf(fab.mcu.limitedBy) >= 0;
+        const hbmUtil = st.packaging.gpu.load > 0 ? Math.min(st.packaging.gpu.load, st.packaging.gpu.capacity) / Math.max(1, st.packaging.gpu.processed + st.packaging.hbmStock) : 0;
+        return {
+          lines: [t('nl.stock', { w: cnt(s.fab.rawWafers), r: cnt(s.fab.resist) }), t('nl.hbm', { h: cnt(s.packaging.hbm), s: cnt(E.transitUnits(s, 'l4')) })],
+          util: Math.max(needW / Math.max(1, a.wafers), needR / Math.max(1, a.resist), hbmUtil),
+          bottleneck: limited || st.packaging.gpu.hbmLimited || m.resistPriceMult > 1
+        };
+      }
+      case 'equipment': {
+        const pend = s.pendingInstalls.reduce((x, i) => x + i.qty, 0);
+        return {
+          lines: [t('nl.cap', { a: cnt(s.sites.TW.adv + s.sites.KR.adv + s.sites.US.adv), m: cnt(s.sites.TW.mature) }),
+            t('nl.installing', { n: pend }) + (st.equipment.blocked ? t('nl.licenses') : '')],
+          util: null, bottleneck: st.equipment.blocked
+        };
+      }
+      case 'fab': {
+        let util = fab.mcu.requested / Math.max(1, s.sites.TW.mature);
+        E.SITES.forEach((k) => { if (s.sites[k].adv > 0) util = Math.max(util, fab.gpu[k].requested / s.sites[k].adv); });
+        const capLimited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'capacity') || fab.mcu.limitedBy === 'capacity';
+        return {
+          lines: [t('nl.sites', { tw: cnt(s.sites.TW.adv), kr: cnt(s.sites.KR.adv), us: cnt(s.sites.US.adv) }),
+            t('nl.yield', { node: t('node.' + fab.node), y: pct(fab.yields.TW), m: pct(fab.yields.mcu) })],
+          util, bottleneck: capLimited || E.hasYieldPenalty(m)
+        };
+      }
+      case 'packaging': {
+        const g = st.packaging.gpu;
+        const mc = st.packaging.mcu;
+        return {
+          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
+          util: Math.max(g.load / Math.max(1, g.capacity), mc.load / Math.max(1, mc.capacity)),
+          bottleneck: g.backlog > 0 || mc.backlog > 0
+        };
+      }
+      case 'testing': {
+        const x = st.testing;
+        return {
+          lines: [x.mode === 'strict' ? t('nl.strict') : t('nl.fast', { c: pct(x.catchRate) }), t('nl.hours', { n: cnt(Math.round(x.hoursNeeded)), c: cnt(x.hoursCap) })],
+          util: x.hoursNeeded / Math.max(1, x.hoursCap), bottleneck: x.hoursNeeded > x.hoursCap + 1e-6
+        };
+      }
+      case 'market': {
+        const open = s.orders.filter((o) => o.status === 'active').length;
+        const offers = s.orders.filter((o) => o.status === 'offer').length;
+        return {
+          lines: [t('nl.inv', { g: cnt(invTotal('gpu')), m: cnt(invTotal('mcu')) }), t('nl.orders', { a: open, o: offers })],
+          util: null, bottleneck: st.market.failed > 0
+        };
+      }
+      default: return { lines: ['', ''], util: null, bottleneck: false };
+    }
+  }
+
+  function renderMap() {
+    const compact = LAYOUTS[layoutMode].compact;
+    NODE_IDS.forEach((id) => {
+      const g = $('#node-' + id);
+      const v = nodeView(id);
+      $('.l1', g).textContent = v.lines[0];
+      $('.l2', g).textContent = v.lines[1];
+      const bar = $('.ubar', g);
+      const utilText = $('.node-util', g);
+      if (v.util == null) {
+        bar.setAttribute('width', 0);
+        $('.ubar-bg', g).classList.add('hidden');
+        utilText.textContent = '';
+      } else {
+        $('.ubar-bg', g).classList.remove('hidden');
+        bar.setAttribute('width', Math.max(0, Math.min(1, v.util)) * 112);
+        bar.setAttribute('class', 'ubar ' + (v.util > 1.0001 ? 'over' : v.util > 0.85 ? 'high' : 'ok'));
+        utilText.textContent = v.util > 9.99 ? '>999%' : pct(v.util);
+      }
+      g.classList.toggle('bottleneck', !!v.bottleneck);
+      g.classList.toggle('selected', selectedNode === id);
+      $('.node-flag', g).textContent = v.bottleneck ? t('ui.bottleneck') : '';
+    });
+
+    const r = preview.report;
+    LINK_DEFS.forEach((l) => {
+      const geo = linkGeo[l.id];
+      const lbl = $('#lbl-' + l.id);
+      let text = '';
+      let mode = 'data';
+      let blocked = false;
+      const flow = r.flows[l.id] || 0;
+      let atSea = 0;
+      if (l.leg && l.leg !== 'eq') {
+        const route = r.routes[l.leg];
+        blocked = route.blocked;
+        mode = route.mode;
+        atSea = E.transitUnits(state, l.leg);
+        const head = blocked ? t('lbl.blocked') : (mode === 'air' ? (compact ? '✈' : t('opt.air')) : (compact ? '⛴' : t('opt.sea')));
+        text = head + (atSea > 0 ? ' · ' + (compact ? cnt(atSea) : t('lbl.atSea', { n: cnt(atSea) })) : '');
+      } else if (l.id === 'eq') {
+        blocked = r.routes.eq.blocked;
+        const pend = state.pendingInstalls.reduce((x, i) => x + i.qty, 0);
+        text = blocked ? t('lbl.license') : (pend ? t('lbl.toolsPending', { n: pend }) : t('lbl.tools'));
+        mode = 'tools';
+      } else if (l.id === 'bp') {
+        text = t('lbl.mask', { n: cnt(flow) });
+      } else if (l.id === 'pkg') {
+        text = t('lbl.onsite');
+        mode = 'local';
+      }
+      geo.path.setAttribute('class', 'link ' + l.kind + ' ' + mode + (blocked ? ' blocked' : '') + (flow > 0 || atSea > 0 ? ' active' : ''));
+      geo.path.setAttribute('marker-end', blocked ? 'url(#arrow-red)' : 'url(#arrow)');
+      const hide = geo.hide && !blocked;
+      lbl.setAttribute('class', 'link-label' + (blocked ? ' blocked' : '') + (hide ? ' hidden' : ''));
+      const tx = $('text', lbl);
+      tx.textContent = text;
+      const w = Math.max(30, measure(text) + 16);
+      $('rect', lbl).setAttribute('width', w);
+      lbl.setAttribute('transform', 'translate(' + (geo.mid.x - w / 2) + ',' + (geo.mid.y - 10) + ')');
+      tx.setAttribute('x', w / 2);
+
+      let count = flow > 0 ? Math.min(9, 2 + Math.round(Math.log10(flow + 1))) : 0;
+      if (count === 0 && atSea > 0) count = 2;
+      const speed = mode === 'sea' ? 0.07 : mode === 'air' ? 0.32 : mode === 'tools' ? 0.12 : 0.2;
+      setParticles(l.id, count, speed, mode + (blocked ? ' blocked' : ''));
+    });
+  }
+
+  // CJK glyphs are about twice as wide as Latin ones in the label font
+  function measure(text) {
+    let w = 0;
+    for (const ch of text) w += ch.charCodeAt(0) >= 0x2E80 ? 11.5 : 6.6;
+    return w;
+  }
+
+  function setParticles(id, count, speed, cls) {
+    let set = particleSets[id];
+    const host = $('#particles');
+    if (!set) { set = { id, els: [], speed }; particleSets[id] = set; }
+    set.speed = speed;
+    while (set.els.length < count) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('r', 4);
+      host.appendChild(c);
+      set.els.push(c);
+    }
+    while (set.els.length > count) set.els.pop().remove();
+    set.els.forEach((c) => c.setAttribute('class', 'particle ' + cls));
+    if (REDUCED_MOTION) placeParticles(0);
+  }
+
+  function placeParticles(tSec) {
+    Object.keys(particleSets).forEach((k) => {
+      const set = particleSets[k];
+      const geo = linkGeo[k];
+      const n = set.els.length;
+      set.els.forEach((c, i) => {
+        const f = ((tSec * set.speed) + i / n) % 1;
+        const pt = geo.path.getPointAtLength(f * geo.len);
+        c.setAttribute('cx', pt.x.toFixed(1));
+        c.setAttribute('cy', pt.y.toFixed(1));
+      });
+    });
+  }
+
+  function animate(ts) {
+    if (!document.hidden) placeParticles(ts / 1000);
+    requestAnimationFrame(animate);
+  }
+
+  /* ================= inspector ================= */
+  function row(k, v, cls) { return '<div class="kv"><span>' + k + '</span><b class="' + (cls || '') + '">' + v + '</b></div>'; }
+
+  function inspectorHtml(id) {
+    const s = state;
+    const r = preview.report;
+    const st = r.stats;
+    const m = mods();
+    let h = '<div class="panel-head"><h2>' + ICO.icon(ICO.NODE_ICON[id], 'card-ico ' + id) + esc(t('n.' + id)) + '</h2><span class="muted">' +
+      esc(NODE_LOC[id] || t('loc.market')) + '</span></div><div class="insp">';
+    switch (id) {
+      case 'design':
+        h += '<p>' + t('i.design') + '</p>' + row(t('i.currentNode'), t('node.' + s.gpuNode)) + row(t('i.arch'), t('arch.' + s.gpuArch));
+        E.NODES.forEach((n) => { h += row(t('i.coverage', { node: t('node.' + n) }), cnt(s.fab.coverage.gpu[n])); });
+        h += row(t('i.coverage', { node: 'MCU 28nm' }), cnt(s.fab.coverage.mcu));
+        ['n3', 'chiplet'].forEach((p) => { h += row(t('i.rd') + ' · ' + t('rd.' + p), rdStatus(p) || t('ui.locked')); });
+        break;
+      case 'materials':
+        h += '<p>' + t('i.materials') + '</p>' + materialsGallery() + row(t('i.rawWafers'), cnt(s.fab.rawWafers)) + row(t('i.resist'), cnt(s.fab.resist)) +
+          row(t('i.hbm'), cnt(s.packaging.hbm)) +
+          row(t('i.inTransit'), cnt(transitCargo('l1', 'wafer')) + ' / ' + cnt(transitCargo('l1', 'resist')) + ' / ' + cnt(E.transitUnits(s, 'l4'))) +
+          row(t('i.resistPrice'), money(C.materials.resistPrice * m.resistPriceMult), m.resistPriceMult > 1 ? 'bad' : '');
+        break;
+      case 'equipment':
+        h += '<p>' + t('i.equipment') + '</p>' + equipmentGallery();
+        E.SITES.forEach((k) => { h += row(t('i.siteCap', { site: t('site.' + k) }), s.sites[k].adv > 0 ? cnt(s.sites[k].adv) + ' wf/Q' : t('ui.notBuilt')); });
+        h += row(t('i.cowosCap'), cnt(s.capacity.cowos)) + row(t('i.testCap'), cnt(s.capacity.testHours) + ' h');
+        E.NODES.forEach((n) => { h += row(t('i.d0', { node: t('node.' + n) }), s.d0[n].toFixed(3)); });
+        break;
+      case 'fab': {
+        h += '<p>' + t('i.fab') + '</p>';
+        E.SITES.forEach((k) => {
+          const f = st.fab.gpu[k];
+          if (s.sites[k].adv <= 0 && f.requested === 0) return;
+          const y = st.fab.yields[k];
+          const py = E.gpuPkgYield(s, st.fab.arch, decisions.hbmGen);
+          h += '<h4>' + t('prod.gpu') + ' · ' + t('site.' + k) + ' · ' + t('node.' + st.fab.node) + '</h4>' +
+            row(t('i.startsReq'), cnt(f.requested) + ' → ' + cnt(f.started), f.limitedBy ? 'bad' : '') +
+            row(t('i.fabYield'), pct(y), E.hasYieldPenalty(m) && (k === 'TW' || m.globalYieldPenalty > 0) ? 'bad' : '') +
+            '<div class="formula">' + t('i.formula', { w: cnt(f.started), dpw: P.gpu.diesPerWafer, fy: pct(y), py: pct(py), n: cnt(Math.round(f.started * P.gpu.diesPerWafer * y * py)), q: s.quarter + 1 }) + '</div>';
+        });
+        const f = st.fab.mcu;
+        const y = st.fab.yields.mcu;
+        h += '<h4>' + t('prod.mcu') + ' · 28nm</h4>' + row(t('i.startsReq'), cnt(f.requested) + ' → ' + cnt(f.started), f.limitedBy ? 'bad' : '') +
+          row(t('i.fabYield'), pct(y)) +
+          '<div class="formula">' + t('i.formula', { w: cnt(f.started), dpw: P.mcu.diesPerWafer, fy: pct(y), py: pct(s.pkgYield.mcu), n: cnt(Math.round(f.started * P.mcu.diesPerWafer * y * s.pkgYield.mcu)), q: s.quarter + 1 }) + '</div>' +
+          row(t('i.outputQ'), 'GPU ' + cnt(st.fab.out.gpu.good) + ' · MCU ' + cnt(st.fab.out.mcu.good));
+        break;
+      }
+      case 'packaging':
+        h += '<p>' + t('i.packaging') + '</p>';
+        E.PRODUCTS.forEach((p) => {
+          const k = st.packaging[p];
+          h += '<h4>' + t('prod.' + p) + ' · ' + t('pkg.' + p) + '</h4>' + row(t('i.queue'), cnt(k.load)) +
+            row(t('i.capacity'), cnt(k.capacity), p === 'gpu' && m.cowosFactor < 1 ? 'bad' : '') + row(t('i.processed'), cnt(k.processed)) +
+            row(t('i.backlog'), cnt(k.backlog), k.backlog > 0 ? 'bad' : '') + row(t('i.wasted'), cnt(k.wastedOnBad), k.wastedOnBad > 100 ? 'warn' : '') +
+            row(t('i.pkgYield'), pct(k.yieldEff));
+        });
+        h += row(t('i.hbm'), cnt(st.packaging.hbmStock), st.packaging.gpu.hbmLimited ? 'bad' : '');
+        break;
+      case 'testing': {
+        const x = st.testing;
+        h += '<p>' + t('i.testing') + '</p>' + row(t('i.mode'), x.mode === 'strict' ? t('opt.strict') : t('opt.fast')) + row(t('i.catch'), pct(x.catchRate)) +
+          row(t('i.hours'), cnt(Math.round(x.hoursNeeded)) + ' / ' + cnt(x.hoursCap), x.hoursNeeded > x.hoursCap ? 'bad' : '');
+        E.PRODUCTS.forEach((p) => {
+          const k = x[p];
+          h += '<h4>' + t('prod.' + p) + '</h4>' + row(t('i.testedPassed'), cnt(k.tested) + ' → ' + cnt(k.passed)) +
+            row(t('i.testYield'), k.tested ? pct(k.testYield) : '—') + row(t('i.escaped'), cnt(k.escaped), k.escaped > 0 ? 'bad' : '') +
+            row(t('i.backlog'), cnt(k.backlog), k.backlog > 0 ? 'bad' : '');
+        });
+        break;
+      }
+      case 'market':
+        h += '<p>' + t('i.market') + '</p>' + row(t('i.stock', { p: 'GPU' }), cnt(invTotal('gpu'))) + row(t('i.stock', { p: 'MCU' }), cnt(invTotal('mcu'))) +
+          row(t('i.projDelivered'), 'GPU ' + cnt(st.market.delivered.gpu) + ' · MCU ' + cnt(st.market.delivered.mcu)) +
+          row(t('i.spotPrice'), 'GPU ' + money(st.market.spotPrice.gpu) + ' · MCU ' + money(st.market.spotPrice.mcu)) +
+          row(t('i.failing'), String(st.market.failed), st.market.failed ? 'bad' : '') +
+          row(t('i.pendingRma'), cnt(s.pendingRma.reduce((x, y) => x + y.units, 0)), s.pendingRma.length ? 'bad' : '');
+        break;
+      default: break;
+    }
+    h += '<div class="note"><b>' + t('ui.industryNote') + '</b> ' + t('note.' + id) + '</div>';
+    return h + '</div>';
+  }
+
+  const MATERIALS = ['wafer', 'resist', 'hbm'];
+  const FIELD_ART = {
+    euv: 'euv', duv: 'duv', cowos: 'cowos', tester: 'tester', fabKR: 'fabKR', fabUS: 'fabUS',
+    waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm'
+  };
+  function artName(k) { return MATERIALS.indexOf(k) >= 0 ? t('mat.' + k) : t('eq.' + k); }
+
+  /** Installed count per machine type, derived from capacity above the starting line. */
+  function installedCount(type) {
+    const I = C.initial;
+    const Q = C.equipment;
+    switch (type) {
+      case 'euv': return Math.round((state.sites.TW.adv - I.sites.TW.adv) / Q.euv.adv);
+      case 'duv': return Math.round((state.sites.TW.mature - I.sites.TW.mature) / Q.duv.mature);
+      case 'cowos': return Math.round((state.capacity.cowos - I.cowos) / Q.cowos.cowos);
+      case 'tester': return Math.round((state.capacity.testHours - I.testHours) / Q.tester.testHours);
+      case 'fabKR': return Math.round(state.sites.KR.adv / Q.fabKR.adv);
+      case 'fabUS': return Math.round(state.sites.US.adv / Q.fabUS.adv);
+      default: return 0;
+    }
+  }
+
+  function machineStat(type) {
+    const pend = state.pendingInstalls.filter((i) => i.type === type);
+    const pendN = pend.reduce((x, i) => x + i.qty, 0);
+    const base = type === 'fabKR' || type === 'fabUS' ? '' : t('g.base') + ' + ';
+    return base + t('g.installed', { n: installedCount(type) }) +
+      (pendN ? ' · <span class="warn">' + t('g.pending', { n: pendN, q: Math.min.apply(null, pend.map((i) => i.readyQuarter)) }) + '</span>' : '') +
+      ' · ' + eqCost(type);
+  }
+
+  function equipmentGallery() {
+    return '<div class="gallery">' + C.equipmentOrder.map((type) =>
+      '<button type="button" class="machine" data-showroom="' + type + '">' + ART.art(type, 'machine-art') +
+      '<span class="mbody"><b>' + esc(t('eq.' + type)) + '</b><small>' + esc(t('eqd.' + type)) + '</small>' +
+      '<span class="mstat">' + machineStat(type) + '</span></span></button>'
+    ).join('') + '</div>';
+  }
+
+  function materialStat(k) {
+    if (k === 'wafer') return t('g.stock', { n: cnt(state.fab.rawWafers), price: money(C.materials.waferPrice) });
+    if (k === 'resist') return t('g.stock', { n: cnt(state.fab.resist), price: money(C.materials.resistPrice * mods().resistPriceMult) });
+    return t('g.stock', { n: cnt(state.packaging.hbm), price: money(C.materials.hbmPrice) });
+  }
+
+  function materialsGallery() {
+    return '<div class="gallery">' + MATERIALS.map((k) =>
+      '<button type="button" class="machine mat" data-showroom="' + k + '">' + ART.art(k, 'machine-art') +
+      '<span class="mbody"><b>' + esc(artName(k)) + '</b><small>' + esc(t('matd.' + k)) + '</small>' +
+      '<span class="mstat">' + materialStat(k) + '</span></span></button>'
+    ).join('') + '</div>';
+  }
+
+  /** Full-size showroom: one drawing large, the rest of its set as a thumbnail strip. */
+  function showShowroom(type) {
+    const isMat = MATERIALS.indexOf(type) >= 0;
+    const order = isMat ? MATERIALS : C.equipmentOrder;
+    const i = Math.max(0, order.indexOf(type));
+    const cur = order[i];
+    const stat = isMat ? materialStat(cur) : machineStat(cur) + ' · ' + t('h.online', { q: state.quarter + C.equipment[cur].lead });
+    const h = '<h2 id="modal-title">' + t(isMat ? 'ui.materialsRoom' : 'ui.showroom') + '</h2>' +
+      '<div class="showroom-stage">' + ART.art(cur, 'showroom-art', esc(artName(cur))) + '</div>' +
+      '<h3 class="showroom-name">' + esc(artName(cur)) + '</h3><p>' + esc(t((isMat ? 'matd.' : 'eqd.') + cur)) + '</p>' +
+      '<p class="mstat">' + stat + '</p>' +
+      '<div class="showroom-strip' + (isMat ? ' three' : '') + '">' + order.map((k) => '<button type="button" class="thumb' + (k === cur ? ' on' : '') + '" data-room="' + k + '" aria-label="' + esc(artName(k)) + '">' + ART.art(k) + '</button>').join('') + '</div>';
+    openModal(h, [
+      { label: '←', keepOpen: true, onClick: () => showShowroom(order[(i + order.length - 1) % order.length]) },
+      { label: '→', keepOpen: true, onClick: () => showShowroom(order[(i + 1) % order.length]) },
+      { label: t('ui.close'), primary: true }
+    ]);
+    $$('[data-room]').forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.room)));
+  }
+
+  function selectNode(id, fromInput) {
+    if (NODE_IDS.indexOf(id) < 0) return;
+    selectedNode = id;
+    $$('.card').forEach((c) => c.classList.toggle('focus', c.dataset.node === id));
+    renderInspector();
+    NODE_IDS.forEach((n) => $('#node-' + n).classList.toggle('selected', selectedNode === n));
+    if (!fromInput && layoutMode === 'tall') {
+      const el = $('#inspector');
+      if (el) el.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth', block: 'start' });
+    }
+  }
+  function renderInspector() {
+    const box = $('#inspector');
+    box.innerHTML = inspectorHtml(selectedNode);
+    $$('[data-showroom]', box).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
+  }
+
+  /* ================= HUD, orders, log, projection ================= */
+  function renderHud() {
+    $('#hud-quarter').textContent = 'Q' + state.quarter + ' / ' + C.totalQuarters;
+    $('#hud-qbar').style.width = (state.quarter / C.totalQuarters * 100) + '%';
+    const cashEl = $('#hud-cash');
+    cashEl.textContent = money(state.cash);
+    cashEl.className = state.cash < 0 ? 'bad' : '';
+    const last = state.history[state.history.length - 1];
+    const delta = $('#hud-cash-delta');
+    if (last) {
+      delta.textContent = (last.profit >= 0 ? '▲ ' : '▼ ') + money(Math.abs(last.profit)) + ' ' + t('ui.lastQ');
+      delta.className = 'delta ' + (last.profit >= 0 ? 'good' : 'bad');
+    } else delta.textContent = '';
+    $('#hud-rep').textContent = state.reputation.toFixed(0) + ' / 100';
+    const rb = $('#hud-repbar');
+    rb.style.width = state.reputation + '%';
+    rb.className = state.reputation < 35 ? 'bad' : state.reputation < 60 ? 'warn' : 'good';
+    const headroom = C.creditLine + Math.min(0, state.cash);
+    $('#hud-debt').textContent = money(state.loan) + ' / ' + money(headroom);
+    const r = E.roic(state);
+    $('#hud-roic').textContent = r == null ? '' : t('ui.roic') + ' ' + (r * 100).toFixed(0) + '%';
+    $('#hud-roic').className = 'delta ' + (r == null ? '' : r >= 0 ? 'good' : 'bad');
+
+    const chips = state.activeEvents.filter((e) => e.endQuarter >= state.quarter).map((e) => {
+      const desc = t('ev.' + e.id + '.desc', { leg: e.data.leg ? { t: 'leg.' + e.data.leg } : '' });
+      return '<span class="chip' + (e.repaired ? ' fixed' : '') + '" title="' + esc(desc) + '">⚠ ' + esc(t('ev.' + e.id + '.name')) +
+        ' <small>' + t('ui.qLeft', { n: e.endQuarter - state.quarter + 1 }) + '</small></span>';
+    });
+    if (state.quarter % C.eventEvery === 0 && state.quarter < C.totalQuarters) chips.push('<span class="chip soon">' + esc(t('ui.crisisSoon')) + '</span>');
+    $('#hud-events').innerHTML = chips.join('');
+    $('#btn-lang').textContent = t('ui.langSwitch');
+  }
+
+  function renderCoach() {
+    const box = $('#coach');
+    const tip = E.SCENARIOS[state.scenarioId].coach ? t('coach.' + state.quarter) : null;
+    const hidden = store.get(COACH_KEY) === '1';
+    if (!tip || tip === 'coach.' + state.quarter || hidden || state.gameOver) { box.classList.add('hidden'); return; }
+    $('#coach-text').textContent = tip;
+    box.classList.remove('hidden');
+  }
+
+  function toggleOffer(o, checked) {
+    const ids = o.group ? state.orders.filter((x) => x.group === o.group && x.status === 'offer').map((x) => x.id) : [o.id];
+    const set = new Set(decisions.acceptOrders);
+    ids.forEach((id) => { if (checked) set.add(id); else set.delete(id); });
+    decisions.acceptOrders = Array.from(set);
+    refreshPreview();
+  }
+
+  function renderOrders() {
+    const projected = {};
+    preview.state.orders.forEach((o) => { projected[o.id] = o; });
+    const recent = (o) => o.closedQuarter != null && o.closedQuarter >= state.quarter - 2;
+    const rank = { offer: 0, active: 1, done: 2, failed: 2 };
+    const rows = state.orders
+      .filter((o) => o.status === 'offer' || o.status === 'active' || ((o.status === 'done' || o.status === 'failed') && recent(o)))
+      .sort((a, b) => rank[a.status] - rank[b.status] || a.dueQuarter - b.dueQuarter || a.seq - b.seq);
+    let h = '';
+    if (!rows.length) h = '<p class="muted">' + t('ui.noOrders') + '</p>';
+    rows.forEach((o) => {
+      const pr = projected[o.id] || o;
+      const fillPct = Math.min(100, pr.delivered / o.qty * 100);
+      const signed = decisions.acceptOrders.indexOf(o.id) >= 0;
+      let status = o.status;
+      let cls = o.status;
+      if (o.status === 'offer') status = signed ? 'accept' : 'new';
+      else if (o.status === 'active' && pr.status === 'failed') { status = 'willFail'; cls = 'failed'; }
+      else if (o.status === 'active' && pr.status === 'done') { status = 'willShip'; cls = 'done'; }
+      const dueSoon = (o.status === 'active' || o.status === 'offer') && o.dueQuarter <= state.quarter;
+      const showBox = o.status === 'offer' && (!o.group || o.tranche === 1);
+      const tag = o.group ? '<span class="tag lta">' + t('ui.lta', { k: o.tranche, n: o.tranches }) + '</span>' : '';
+      h += '<label class="order ' + o.status + (o.group && o.tranche > 1 && o.status === 'offer' ? ' sub' : '') + '">' +
+        '<span class="ochk">' + (showBox ? '<input type="checkbox" class="accept" data-order="' + o.id + '"' + (signed ? ' checked' : '') + '>' : '') + '</span>' +
+        '<span class="obody"><span class="otop"><b>' + o.id + '</b><span class="prod ' + o.product + '">' + (o.product === 'gpu' ? 'GPU' : 'MCU') + '</span>' + tag +
+        '<span class="pill ' + cls + '">' + t('ui.status.' + status) + '</span></span>' +
+        '<span class="cust">' + esc(o.customer) + ' · ' + cnt(o.qty) + ' × ' + money(o.price) + '</span>' +
+        '<span class="obar"><span class="fill"><i data-w="' + fillPct.toFixed(1) + '"></i></span><span class="muted">' + cnt(pr.delivered) + ' ' + t('ui.projected') + '</span>' +
+        '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + o.dueQuarter + '</span></span></span></label>';
+    });
+    const list = $('#orders-list');
+    list.innerHTML = h;
+    $$('.fill i', list).forEach((i) => { i.style.width = i.dataset.w + '%'; });
+    $$('input.accept', list).forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const o = state.orders.find((x) => x.id === cb.dataset.order);
+        toggleOffer(o, cb.checked);
+      });
+    });
+    const offers = state.orders.filter((o) => o.status === 'offer').length;
+    $('#orders-hint').textContent = offers ? t('ui.offersHint', { n: offers }) : '';
+  }
+
+  function logText(e) {
+    if (e.key) return t(e.key, e.params);
+    return e.text || '';
+  }
+
+  function renderLog() {
+    const items = state.log.slice(-150).reverse();
+    $('#event-log').innerHTML = items.map((e) => '<li class="' + e.type + '"><span class="q">Q' + e.quarter + '</span>' + esc(logText(e)) + '</li>').join('');
+  }
+
+  function renderProjection() {
+    const r = preview.report;
+    const c = r.costs;
+    const cashAfter = preview.state.cash;
+    $('#proj-q').textContent = 'Q' + state.quarter;
+    const line = (k, v, cls) => '<div class="kv"><span>' + k + '</span><b class="' + (cls || '') + '">' + v + '</b></div>';
+    const prod = c.fab + c.packaging + c.testing + c.materials + c.design + c.engineers;
+    $('#proj-body').innerHTML =
+      line(t('ui.revenue'), money(r.revenue), 'good') + line(t('ui.production'), '−' + money(prod)) +
+      line(t('ui.logistics'), '−' + money(c.logistics)) + line(t('ui.capex'), '−' + money(c.equipment + c.rd)) +
+      line(t('ui.opexEtc'), '−' + money(c.opex + c.holding + c.interest)) +
+      (c.rma + c.penalties > 0 ? line(t('ui.rmaPen'), '−' + money(c.rma + c.penalties), 'bad') : '') +
+      '<div class="kv total"><span>' + t('ui.net') + '</span><b class="' + (r.profit >= 0 ? 'good' : 'bad') + '">' + (r.profit >= 0 ? '+' : '') + money(r.profit) + '</b></div>' +
+      line(t('ui.cashAfter'), money(cashAfter), cashAfter < 0 ? 'bad' : '');
+
+    const warns = [];
+    if (state.orders.some((o) => o.status === 'offer') && !decisions.acceptOrders.length) warns.push(t('w.noAccept'));
+    if (cashAfter < -C.creditLine) warns.push(t('w.bankrupt', { limit: money(C.creditLine) }));
+    else if (cashAfter < 0) warns.push(t('w.credit', { rate: C.creditRate * 100 }));
+    if (r.stats.market.failed) warns.push(t('w.failing', { n: r.stats.market.failed }));
+    if (r.stats.packaging.gpu.hbmLimited) warns.push(t('w.hbm'));
+    if (decisions.testMode === 'fast') {
+      const n = r.stats.testing.gpu.escaped + r.stats.testing.mcu.escaped;
+      if (n > 0) warns.push(t('w.escapes', { n: cnt(n) }));
+    }
+    $('#proj-warnings').innerHTML = warns.map((w) => '<div class="warn-line">⚠ ' + esc(w) + '</div>').join('');
+    const label = state.quarter >= C.totalQuarters ? t('ui.closeFinal') : t('ui.endQuarter', { q: state.quarter });
+    $('#btn-end').textContent = label;
+    $('#btn-end-mobile').textContent = label;
+    $('#bb-q').textContent = t('ui.net');
+    const bn = $('#bb-net');
+    bn.textContent = (r.profit >= 0 ? '+' : '') + money(r.profit) + (warns.length ? '  ⚠' + warns.length : '');
+    bn.className = r.profit >= 0 ? 'good' : 'bad';
+    renderSpark(cashAfter);
+  }
+
+  function renderSpark(projected) {
+    const start = E.SCENARIOS[state.scenarioId].startCash || C.startCash;
+    const pts = [start].concat(state.history.map((h) => h.cash)).concat([projected]);
+    const lo = Math.min(0, Math.min.apply(null, pts));
+    const hi = Math.max.apply(null, pts);
+    const span = Math.max(1, hi - lo);
+    const n = C.totalQuarters + 1;
+    const xy = pts.map((v, i) => [(i / (n - 1)) * 236 + 2, 42 - ((v - lo) / span) * 38]);
+    const solid = xy.slice(0, xy.length - 1).map((p) => p.join(',')).join(' ');
+    const dash = xy.slice(xy.length - 2).map((p) => p.join(',')).join(' ');
+    const zeroY = 42 - ((0 - lo) / span) * 38;
+    const last = xy[xy.length - 1];
+    $('#cash-spark').innerHTML =
+      '<line x1="0" x2="240" y1="' + zeroY.toFixed(1) + '" y2="' + zeroY.toFixed(1) + '" class="zero"/>' +
+      '<polyline points="' + solid + '" class="cash-line"/><polyline points="' + dash + '" class="cash-proj"/>' +
+      '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3" class="cash-dot"/>';
+  }
+
+  function renderHints() {
+    ALL_FIELDS.forEach((f) => {
+      const el = $('#hint-' + f.key);
+      if (el && f.hint) el.innerHTML = f.hint();
+      if (f.disabled) {
+        const off = f.disabled();
+        $('#in-' + f.key).disabled = off;
+        $$('.step[data-for="' + f.key + '"]').forEach((b) => { b.disabled = off; });
+      }
+    });
+  }
+
+  function applyStaticI18n() {
+    document.documentElement.lang = I18N.getLang() === 'zh-TW' ? 'zh-Hant' : 'en';
+    $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  }
+
+  /* ================= flow ================= */
+  function refreshPreview() {
+    preview = E.previewQuarter(state, decisions);
+    renderMap();
+    renderHints();
+    renderProjection();
+    renderOrders();
+    renderInspector();
+  }
+
+  function renderAll() {
+    fillSelects();
+    writeDecisions(decisions, true);
+    renderHud();
+    renderCoach();
+    renderLog();
+    refreshPreview();
+    const over = state.gameOver;
+    $('#btn-end').disabled = over;
+    $('#btn-end-mobile').disabled = over;
+  }
+
+  function endQuarter() {
+    if (state.gameOver) return;
+    decisions = readDecisions();
+    const report = E.resolveQuarter(state, decisions);
+    E.ONE_SHOT_KEYS.forEach((k) => { decisions[k] = 0; });
+    decisions.gpuNode = state.gpuNode;
+    decisions.gpuArch = state.gpuArch;
+    decisions.rdProject = 'none';
+    decisions.acceptOrders = [];
+    save();
+    renderAll();
+    if (state.gameOver) { addRecord(state.outcome); showGameOver(); } else showQuarterReport(report);
+  }
+
+  /* ================= modals ================= */
+  function openModal(bodyHtml, actions) {
+    $('#modal-body').innerHTML = bodyHtml;
+    const host = $('#modal-actions');
+    host.innerHTML = '';
+    actions.forEach((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (a.primary ? 'primary' : 'ghost');
+      b.textContent = a.label;
+      b.addEventListener('click', () => { if (!a.keepOpen) closeModal(); if (a.onClick) a.onClick(); });
+      host.appendChild(b);
+    });
+    $('#modal').classList.remove('hidden');
+    document.body.classList.add('modal-open');
+    const first = $('button', host);
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closeModal() { $('#modal').classList.add('hidden'); document.body.classList.remove('modal-open'); }
+
+  function costTable(r) {
+    return Object.keys(r.costs).filter((k) => r.costs[k] > 0)
+      .map((k) => '<div class="kv"><span>' + t('cost.' + k) + '</span><b class="' + (k === 'rma' || k === 'penalties' ? 'bad' : '') + '">−' + money(r.costs[k]) + '</b></div>').join('');
+  }
+
+  function eventCard(ev) {
+    return '<div class="event-card"><div class="event-tag">' + t('ui.crisisTag', { q: ev.startQuarter }) + '</div><h3>' + esc(t('ev.' + ev.id + '.name')) + '</h3><p>' +
+      esc(t('ev.' + ev.id + '.desc', { leg: ev.data.leg ? { t: 'leg.' + ev.data.leg } : '' })) + '</p>' +
+      '<div class="note"><b>' + t('ui.industryNote') + '</b> ' + esc(t('ev.' + ev.id + '.ctx')) + '</div></div>';
+  }
+
+  function showQuarterReport(r) {
+    let h = '<h2 id="modal-title">' + t('ui.qClosed', { q: r.quarter }) + '</h2>' +
+      '<div class="summary-grid"><div><span>' + t('ui.revenue') + '</span><b class="good">' + money(r.revenue) + '</b></div>' +
+      '<div><span>' + t('ui.costs') + '</span><b>' + money(r.totalCost) + '</b></div>' +
+      '<div><span>' + t('ui.net') + '</span><b class="' + (r.profit >= 0 ? 'good' : 'bad') + '">' + (r.profit >= 0 ? '+' : '') + money(r.profit) + '</b></div>' +
+      '<div><span>' + t('ui.cash') + '</span><b>' + money(state.cash) + '</b></div></div>' +
+      '<details><summary>' + t('ui.costBreakdown') + '</summary>' + costTable(r) + '</details>';
+    if (r.event) h += eventCard(r.event);
+    const offers = state.orders.filter((o) => o.status === 'offer').length;
+    h += '<p class="muted">' + t('ui.offersWaiting', { n: offers }) + '</p>';
+    openModal(h, [{ label: t('ui.planNext', { q: state.quarter }), primary: true }]);
+  }
+
+  function challengeLink(scenarioId, seed) {
+    const base = EMBED ? (window.FABCHAIN_SHARE_BASE || '') : location.origin + location.pathname;
+    return base + '#c-' + scenarioId + '-' + seed;
+  }
+
+  function copyLink(link) {
+    const done = () => openModal('<h2 id="modal-title">' + t('ui.challengeTitle') + '</h2><p>' + t('ui.copied') + '</p><p class="mono-box">' + esc(link) + '</p>', [{ label: t('ui.close'), primary: true }]);
+    const manual = () => openModal('<h2 id="modal-title">' + t('ui.challengeTitle') + '</h2><p>' + t('ui.copyManual') + '</p><p class="mono-box">' + esc(link) + '</p>', [{ label: t('ui.close'), primary: true }]);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, manual);
+    else manual();
+  }
+
+  function recordsHtml(limit) {
+    const recs = loadRecords().slice(0, limit || 10);
+    if (!recs.length) return '<p class="muted">' + t('ui.noRecords') + '</p>';
+    return '<ol class="records">' + recs.map((r) => '<li><b class="grade-' + r.grade + '">' + r.grade + '</b> ' + r.score + ' · ' +
+      esc(t('scn.' + r.scenarioId + '.name')) + ' · seed ' + r.seed + ' <span class="muted">' + esc(r.date) + '</span></li>').join('') + '</ol>';
+  }
+
+  function showGameOver() {
+    const o = state.outcome;
+    const h = '<h2 id="modal-title">' + (o.reason === 'bankrupt' ? t('ui.bankruptTitle') : t('ui.completeTitle')) + '</h2>' +
+      '<div class="grade grade-' + o.grade + '">' + o.grade + '</div>' +
+      '<div class="summary-grid"><div><span>' + t('ui.finalCash') + '</span><b>' + money(o.netCash) + '</b></div>' +
+      '<div><span>' + t('ui.reputation') + '</span><b>' + o.reputation.toFixed(0) + '</b></div>' +
+      '<div><span>' + t('ui.totalRevenue') + '</span><b>' + money(o.totalRevenue) + '</b></div>' +
+      '<div><span>' + t('ui.score') + '</span><b>' + o.score + '</b></div></div>' +
+      (o.roic != null ? '<p>' + t('ui.roic') + ': <b>' + (o.roic * 100).toFixed(0) + '%</b></p>' : '') +
+      '<p>' + t('ui.ordersSummary', { done: o.done, failed: o.failed }) + '</p><h3>' + t('ui.records') + '</h3>' + recordsHtml(5);
+    openModal(h, [
+      { label: t('ui.playAgain'), primary: true, onClick: showNewGame },
+      { label: t('ui.shareChallenge'), onClick: () => copyLink(challengeLink(o.scenarioId, o.seed)) },
+      { label: t('ui.reviewBoard') }
+    ]);
+  }
+
+  function showHelp(tab) {
+    const how = '<ol class="help">' + [1, 2, 3, 4, 5, 6, 7, 8].map((i) => '<li>' + t('help.' + i) + '</li>').join('') + '</ol>' +
+      (EMBED ? '' : '<p class="muted">' + t('ui.version') + '</p>');
+    const gl = '<dl class="glossary">' + I18N.glossaryTerms().map((k) => '<dt>' + esc(k) + '</dt><dd>' + esc(t('gl.' + k)) + '</dd>').join('') + '</dl>';
+    const isGl = tab === 'glossary';
+    openModal('<h2 id="modal-title">' + (isGl ? t('ui.glossary') : t('ui.howTo')) + '</h2>' + (isGl ? gl : how), [
+      { label: t('ui.gotIt'), primary: true },
+      { label: isGl ? t('ui.howTo') : t('ui.glossary'), onClick: () => showHelp(isGl ? 'how' : 'glossary') }
+    ]);
+  }
+
+  function showNewGame() {
+    const ids = Object.keys(E.SCENARIOS);
+    const h = '<h2 id="modal-title">' + t('ui.newGameTitle') + '</h2><div class="scenarios">' +
+      ids.map((id, i) => '<label class="scenario"><input type="radio" name="scn" value="' + id + '"' + (i === 0 ? ' checked' : '') + '>' +
+        '<span><b>' + esc(t('scn.' + id + '.name')) + '</b><small>' + esc(t('scn.' + id + '.desc')) + '</small></span></label>').join('') +
+      '</div><div class="field"><label for="ng-seed">' + t('ui.seed') + '</label><input id="ng-seed" type="number" inputmode="numeric" min="1" max="4294967295" step="1"></div>' +
+      (state && !state.gameOver && state.history.length ? '<p class="muted">' + t('ui.confirmLose') + '</p>' : '');
+    openModal(h, [
+      { label: t('ui.start'), primary: true, onClick: () => {
+        const scn = (($('input[name="scn"]:checked') || {}).value) || 'standard';
+        startNewGame(scn, Number($('#ng-seed').value) || null);
+      } },
+      { label: t('ui.cancel') }
+    ]);
+    // the modal body is rebuilt on each open, so read values before closeModal clears nothing
+  }
+
+  function showMore() {
+    const h = '<h2 id="modal-title">' + t('ui.more') + '</h2><div class="menu">' +
+      '<button type="button" class="btn ghost" id="m-records">' + t('ui.records') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-glossary">' + t('ui.glossary') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-share">' + t('ui.shareChallenge') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-export">' + t('ui.exportSave') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-import">' + t('ui.importSave') + '</button></div>';
+    openModal(h, [{ label: t('ui.close'), primary: true }]);
+    $('#m-records').addEventListener('click', () => openModal('<h2 id="modal-title">' + t('ui.records') + '</h2>' + recordsHtml(20), [{ label: t('ui.close'), primary: true }]));
+    $('#m-glossary').addEventListener('click', () => showHelp('glossary'));
+    $('#m-share').addEventListener('click', () => copyLink(challengeLink(state.scenarioId, state.seed)));
+    $('#m-export').addEventListener('click', exportSave);
+    $('#m-import').addEventListener('click', () => { closeModal(); $('#import-file').click(); });
+  }
+
+  /* ================= persistence ================= */
+  function save() { store.set(SAVE_KEY, JSON.stringify({ state, decisions })); }
+  function validSave(data) {
+    return data && data.state && data.state.version === C.version && Array.isArray(data.state.orders) && data.state.sites;
+  }
+  function load() {
+    try {
+      const raw = store.get(SAVE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return validSave(data) && !data.state.gameOver ? data : null;
+    } catch (e) { return null; }
+  }
+  function loadRecords() {
+    try { return JSON.parse(store.get(RECORDS_KEY) || '[]'); } catch (e) { return []; }
+  }
+  function addRecord(o) {
+    const recs = loadRecords();
+    recs.push({ score: o.score, grade: o.grade, scenarioId: o.scenarioId, seed: o.seed, date: new Date().toISOString().slice(0, 10) });
+    recs.sort((a, b) => b.score - a.score);
+    store.set(RECORDS_KEY, JSON.stringify(recs.slice(0, 50)));
+  }
+  function exportSave() {
+    if (EMBED) {
+      // Downloads are blocked inside an artifact: show the JSON for copying instead
+      const json = JSON.stringify({ state, decisions });
+      openModal('<h2 id="modal-title">' + t('ui.exportSave') + '</h2><p>' + t('ui.exportCopy') + '</p><textarea id="export-json" class="mono-box export" readonly></textarea>',
+        [{ label: t('ui.copy'), primary: true, keepOpen: true, onClick: () => {
+          const ta = $('#export-json');
+          const fallback = () => { ta.focus(); ta.select(); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(() => { ta.value = t('ui.copiedSave'); }, fallback);
+          else fallback();
+        } }, { label: t('ui.close') }]);
+      $('#export-json').value = json;
+      return;
+    }
+    const blob = new Blob([JSON.stringify({ state, decisions }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fabchain-' + state.scenarioId + '-Q' + state.quarter + '.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function importSave(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!validSave(data)) throw new Error('invalid');
+        state = data.state;
+        decisions = E.normalizeDecisions(data.decisions);
+        save();
+        renderAll();
+        openModal('<h2 id="modal-title">' + t('ui.importSave') + '</h2><p>' + t('ui.importOk') + '</p>', [{ label: t('ui.close'), primary: true }]);
+      } catch (e) {
+        openModal('<h2 id="modal-title">' + t('ui.importSave') + '</h2><p class="bad">' + t('ui.importFail') + '</p>', [{ label: t('ui.close'), primary: true }]);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function startNewGame(scenarioId, seed) {
+    const begin = (marketData) => {
+      state = E.newGame({ scenario: scenarioId, seed, marketData });
+      decisions = E.suggestedDecisions();
+      selectedNode = 'fab';
+      save();
+      renderAll();
+      selectNode('fab', true);
+      window.scrollTo(0, 0);
+    };
+    if (E.SCENARIOS[scenarioId] && E.SCENARIOS[scenarioId].needsMarketData) {
+      fetch('data/market.json', { cache: 'no-cache' })
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then((md) => begin(md))
+        .catch(() => {
+          scenarioId = 'standard';
+          begin(null);
+          openModal('<p>' + t('ui.marketFail') + '</p>', [{ label: t('ui.close'), primary: true }]);
+        });
+    } else begin(null);
+  }
+
+  /* ================= boot ================= */
+  function rebuildUi() {
+    applyStaticI18n();
+    buildMap();
+    buildControls();
+    renderAll();
+    selectNode(selectedNode, true);
+  }
+
+  function handleUrlChallenge() {
+    // Accept "#c-<scenario>-<seed>" (works everywhere) or "?scenario=…&seed=…" (self-hosted)
+    let scn = null;
+    let seed = 0;
+    const hm = /^#c-([A-Za-z]+)-(\d+)$/.exec(location.hash || '');
+    if (hm) { scn = hm[1]; seed = Number(hm[2]); } else {
+      const params = new URLSearchParams(location.search);
+      scn = params.get('scenario');
+      seed = Number(params.get('seed'));
+    }
+    if (!scn || !E.SCENARIOS[scn]) return false;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* sandboxed */ }
+    const go = () => startNewGame(scn, seed || null);
+    if (state && !state.gameOver && state.history.length) {
+      openModal('<h2 id="modal-title">' + t('ui.challengeTitle') + '</h2><p>' + esc(t('ui.challengeBody', { scenario: t('scn.' + scn + '.name'), seed: seed || '—' })) + '</p>',
+        [{ label: t('ui.start'), primary: true, onClick: go }, { label: t('ui.cancel') }]);
+    } else go();
+    return true;
+  }
+
+  function init() {
+    document.body.insertAdjacentHTML('afterbegin', ART.sprite());
+    applyStaticI18n();
+    const saved = load();
+    if (saved) {
+      state = saved.state;
+      decisions = E.normalizeDecisions(saved.decisions);
+    } else {
+      state = E.newGame({ scenario: 'standard' });
+      decisions = E.suggestedDecisions();
+    }
+    buildMap();
+    buildControls();
+    renderAll();
+    selectNode('fab', true);
+
+    $('#btn-help').addEventListener('click', () => showHelp('how'));
+    $('#btn-new').addEventListener('click', showNewGame);
+    $('#btn-more').addEventListener('click', showMore);
+    $('#btn-lang').addEventListener('click', () => { I18N.setLang(I18N.getLang() === 'zh-TW' ? 'en' : 'zh-TW'); rebuildUi(); });
+    $('#btn-end-mobile').addEventListener('click', endQuarter);
+    $('#coach-hide').addEventListener('click', () => { store.set(COACH_KEY, '1'); renderCoach(); });
+    $('#import-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; });
+    $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (currentLayoutMode() !== layoutMode) { buildMap(); refreshPreview(); } }, 150);
+    });
+
+    if (!handleUrlChallenge() && !saved) showNewGame();
+    if (!REDUCED_MOTION) requestAnimationFrame(animate);
+
+    window.addEventListener('hashchange', handleUrlChallenge);
+    if (!EMBED && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

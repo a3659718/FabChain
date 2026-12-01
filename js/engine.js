@@ -1,0 +1,1045 @@
+/*
+ * FabChain engine v2 — pure, deterministic game logic (no DOM access).
+ * Browser: window.FabEngine · Node: module.exports
+ *
+ * Quarter resolution order:
+ *   accept offers → finance (borrow/repay) → engineer dispatch → settle RMA → arrivals/installs/R&D
+ *   → R&D start → node/architecture switch → design → materials (+HBM) → equipment & fab sites
+ *   → fab output (CP sort, learning) → wafer starts per site → packaging (HBM-bound, learning)
+ *   → final test → deliveries → spot sales → overdue penalties → holding/opex/interest
+ *   → (end phase) spot index, crisis event, new offers
+ *
+ * Log entries are language-neutral: { quarter, type, key, params }. Params that must be
+ * translated are passed as { t: 'i18n.key' } objects; the UI renders them.
+ */
+(function (root, factory) {
+  'use strict';
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.FabEngine = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const PRODUCTS = ['gpu', 'mcu'];
+  const SITES = ['TW', 'KR', 'US'];
+  const NODES = ['N7', 'N5', 'N3'];
+  const LEG_IDS = ['l1', 'l2', 'l3', 'l4'];
+
+  const CONFIG = {
+    version: 2,
+    totalQuarters: 12,
+    eventEvery: 2,
+    startCash: 600e6,
+    creditLine: 300e6,
+    creditRate: 0.04,
+    fixedOpex: 45e6,
+    loan: { baseRate: 0.02, repSpread: 0.03, maxBalance: 800e6 },
+    gpuDemandGrowth: 0.06,
+    nodes: {
+      N7: { d0: 0.030, processCost: 9000, valueMult: 0.7 },
+      N5: { d0: 0.045, processCost: 13000, valueMult: 1.0 },
+      N3: { d0: 0.075, processCost: 17000, valueMult: 1.35 }
+    },
+    learning: { d0Rate: 0.92, d0FloorRatio: 0.45, pkgYieldGain: 0.015 },
+    products: {
+      gpu: {
+        diesPerWafer: 60, dieArea: 8.0, pkgYield: 0.85, maxPkgYield: 0.96, resistPerWafer: 2,
+        cpCostPerWafer: 600, pkgCostPerUnit: 650, testHoursPerUnit: 0.4,
+        basePrice: 10000, blueprintCost: 6e6, blueprintCoverage: 400,
+        rmaMultiplier: 2, rmaRepDivisor: 400, penaltyRate: 0.2, completeRepGain: 1.5,
+        holdingCostPerUnit: 40, freightSea: { l2: 4, l3: 10 },
+        demand: { offers: [1, 2], qtyMin: 4000, qtyRange: 8000, qtyRound: 500 }
+      },
+      mcu: {
+        diesPerWafer: 1200, dieArea: 0.1, d0: 1.0, maxYield: 0.97, processCost: 2200,
+        pkgYield: 0.99, maxPkgYield: 0.995, resistPerWafer: 1,
+        cpCostPerWafer: 150, pkgCostPerUnit: 0.3, testHoursPerUnit: 0.0015,
+        basePrice: 9, blueprintCost: 1.5e6, blueprintCoverage: 3000,
+        rmaMultiplier: 15, rmaRepDivisor: 8000, penaltyRate: 0.3, completeRepGain: 1.0,
+        holdingCostPerUnit: 0.03, freightSea: { l2: 0.004, l3: 0.02 },
+        demand: { offers: [1, 2], qtyMin: 800000, qtyRange: 1600000, qtyRound: 10000 }
+      }
+    },
+    arch: {
+      mono: { areaFactor: 1, pkgYieldAdj: 0, pkgCostMult: 1 },
+      chiplet: { areaFactor: 0.5, pkgYieldAdj: -0.04, pkgCostMult: 1.4 }
+    },
+    hbm: {
+      hbm3: { upcharge: 0, vmAdd: 0, pkgYieldAdj: 0 },
+      hbm3e: { upcharge: 600, vmAdd: 0.2, pkgYieldAdj: -0.02 }
+    },
+    materials: {
+      waferPrice: 150, resistPrice: 500, hbmPrice: 1200,
+      waferHolding: 2, resistHolding: 3, hbmHolding: 10,
+      freightSea: { wafer: 6, resist: 10, hbm: 5 }
+    },
+    sites: {
+      TW: { costMult: 1.0, d0Mult: 1.0, l2Mult: 1.0 },
+      KR: { costMult: 1.1, d0Mult: 1.08, l2Mult: 1.3 },
+      US: { costMult: 1.45, d0Mult: 1.15, l2Mult: 2.0 }
+    },
+    equipment: {
+      euv: { cost: 200e6, lead: 1, viaLeg: true, site: 'TW', adv: 300, gpuD0Mult: 0.95 },
+      duv: { cost: 50e6, lead: 1, viaLeg: true, site: 'TW', mature: 1500, mcuD0Mult: 0.95 },
+      cowos: { cost: 120e6, lead: 2, viaLeg: false, cowos: 6000 },
+      tester: { cost: 30e6, lead: 1, viaLeg: true, testHours: 3000 },
+      fabKR: { cost: 260e6, lead: 2, viaLeg: true, site: 'KR', adv: 400 },
+      fabUS: { cost: 320e6, subsidy: 0.3, lead: 2, viaLeg: true, site: 'US', adv: 400 }
+    },
+    equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS'],
+    rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 } },
+    engineers: { cost: 40e6 },
+    test: { strictCatch: 0.99, strictTime: 1.0, fastMaxCatch: 0.9, fastBaseTime: 0.15, fastSlopeTime: 0.45, costPerHour: 60 },
+    logistics: { seaDelay: 1, airMultiplier: 3, blockedAirMultiplier: 2.5, eqBlockDelay: 2 },
+    spot: { start: { gpu: 0.85, mcu: 0.85 }, mean: 0.85, vol: 0.16, revert: 0.3, min: 0.4, max: 1.6, rmaRepFactor: 0.5 },
+    lta: { chance: 0.4, tranches: 3, qtyFactor: 0.6, priceFactor: 0.97, completeBonus: 3 },
+    initial: {
+      sites: { TW: { adv: 800, mature: 5000 }, KR: { adv: 0, mature: 0 }, US: { adv: 0, mature: 0 } },
+      cowos: 12000, stdPkg: 8e6, testHours: 10000,
+      rawWafers: 5000, resist: 6000, hbm: 13000,
+      coverage: { gpu: { N7: 0, N5: 800, N3: 0 }, mcu: 9000 },
+      reputation: 60,
+      wip: [
+        { product: 'gpu', site: 'TW', node: 'N5', arch: 'mono', wafers: 300 },
+        { product: 'mcu', site: 'TW', node: 'M28', arch: 'mono', wafers: 3000 }
+      ]
+    },
+    grades: [['S', 2600], ['A', 2000], ['B', 1500], ['C', 1000], ['D', -Infinity]]
+  };
+
+  /* Scenario definitions; titles/descriptions/coach tips live in i18n ('scn.<id>.*'). */
+  const STANDARD_DECK = ['cowosCrunch', 'exportBlock', 'earthquake', 'resistShortage', 'aiBoom'];
+  const SCENARIOS = {
+    standard: { seed: null, deck: 'shuffleStandard' },
+    tutorial: { seed: 20240101, deck: ['none', 'resistShortage', 'aiBoom', 'earthquake', 'cowosCrunch'], startCash: 800e6, coach: true },
+    aiBoom: { seed: 2023, deck: ['aiBoom', 'cowosCrunch', 'aiBoom', 'resistShortage', 'exportBlock:l3'], gpuDemandGrowth: 0.1 },
+    geoStorm: { seed: 8817, deck: ['exportBlock:l2', 'typhoon', 'earthquake', 'exportBlock:eq', 'exportBlock:l2'], startCash: 700e6 },
+    marketLinked: { seed: null, deck: 'shuffleStandard', needsMarketData: true }
+  };
+
+  const LIMIT_KEYS = ['capacity', 'blueprints', 'wafers', 'resist'];
+
+  const CUSTOMERS = {
+    gpu: ['Hyperscaler Alpha', 'AI Lab Borealis', 'Cloud Cirrus', 'Sovereign AI Delta', 'Model Forge Inc.'],
+    mcu: ['EU Tier-1 Supplier', 'JP Auto OEM', 'US EV Maker', 'KR Tier-1 Supplier', 'Industrial Drives Co.']
+  };
+
+  /* ---------- formatting (language-neutral) ---------- */
+  function fmtMoney(v) {
+    const sign = v < 0 ? '−' : '';
+    const a = Math.abs(v);
+    if (a >= 1e9) return sign + '$' + (a / 1e9).toFixed(2) + 'B';
+    if (a >= 1e6) return sign + '$' + (a / 1e6).toFixed(1) + 'M';
+    if (a >= 1e3) return sign + '$' + (a / 1e3).toFixed(1) + 'K';
+    if (a > 0 && a < 100) return sign + '$' + a.toFixed(2);
+    return sign + '$' + a.toFixed(0);
+  }
+  function fmtCount(n) {
+    const sign = n < 0 ? '−' : '';
+    const a = Math.abs(n);
+    if (a >= 1e6) return sign + (a / 1e6).toFixed(2) + 'M';
+    if (a >= 1e4) return sign + (a / 1e3).toFixed(1) + 'K';
+    return sign + Math.round(a).toLocaleString('en-US');
+  }
+  const tr = (key) => ({ t: key });
+
+  /* ---------- seeded RNG (mulberry32; state lives in the game state) ---------- */
+  function nextRandom(state) {
+    state.rng = (state.rng + 0x6D2B79F5) | 0;
+    let t = state.rng;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randInt(state, lo, hi) { return lo + Math.floor(nextRandom(state) * (hi - lo + 1)); }
+  function pick(state, arr) { return arr[Math.floor(nextRandom(state) * arr.length)]; }
+  function shuffle(state, arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRandom(state) * (i + 1));
+      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  /* ---------- utilities ---------- */
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function clampInt(v, lo, hi) {
+    let n = Math.floor(Number(v));
+    if (!Number.isFinite(n)) n = lo;
+    return clamp(n, lo, hi);
+  }
+  function emptyLot() { return { good: 0, bad: 0, vm: 1 }; }
+  function lotTotal(lot) { return lot.good + lot.bad; }
+  /** Merge src into dst, keeping a unit-weighted value multiplier. */
+  function addLot(dst, src) {
+    const a = lotTotal(dst);
+    const b = src.good + src.bad;
+    if (b <= 0) return;
+    dst.vm = (dst.vm * a + (src.vm == null ? 1 : src.vm) * b) / (a + b);
+    dst.good += src.good;
+    dst.bad += src.bad;
+  }
+  /** Remove up to n units, keeping the good/bad mix proportional. */
+  function takeFromLot(lot, n) {
+    const total = lotTotal(lot);
+    n = Math.min(Math.max(0, Math.floor(n)), total);
+    if (n <= 0) return { good: 0, bad: 0, vm: lot.vm };
+    const bad = Math.min(lot.bad, Math.round(lot.bad * n / total));
+    const good = Math.min(lot.good, n - bad);
+    lot.good -= good;
+    lot.bad -= bad;
+    if (lotTotal(lot) === 0) { const vm = lot.vm; lot.vm = 1; return { good, bad, vm }; }
+    return { good, bad, vm: lot.vm };
+  }
+
+  /* ---------- crisis events ---------- */
+  const EVENTS = {
+    aiBoom: {
+      duration: 2,
+      apply: (m) => { m.gpuDemand *= 3; m.gpuPrice *= 1.25; m.cowosFactor *= 0.7; m.spotMult.gpu *= 1.3; }
+    },
+    cowosCrunch: {
+      duration: 2,
+      apply: (m) => { m.cowosFactor *= 0.6; }
+    },
+    exportBlock: {
+      duration: 2,
+      setup: (state, param) => ({ leg: param || pick(state, ['l1', 'l2', 'l3', 'l4', 'eq']) }),
+      apply: (m, ev) => { m.blockedLegs.push(ev.data.leg); }
+    },
+    earthquake: {
+      duration: 2, yieldEvent: true,
+      onStart: (state, ev, log) => {
+        let scrapped = 0;
+        state.fab.wip.forEach((w) => {
+          if (w.site !== 'TW') return;
+          const s = Math.round(w.wafers * 0.1);
+          w.wafers -= s;
+          scrapped += s;
+        });
+        if (scrapped > 0) log('bad', 'log.quakeScrap', { n: fmtCount(scrapped) });
+      },
+      apply: (m, ev, q) => { if (!ev.repaired) m.twYieldPenalty += (q === ev.startQuarter ? 0.15 : 0.06); }
+    },
+    resistShortage: {
+      duration: 2, yieldEvent: true,
+      apply: (m, ev) => {
+        m.resistPriceMult *= 3;
+        m.resistMaxOrder = Math.min(m.resistMaxOrder, 2000);
+        if (!ev.repaired) m.globalYieldPenalty += 0.08;
+      }
+    },
+    autoCorrection: {
+      duration: 2,
+      apply: (m) => { m.mcuDemand *= 0.5; m.mcuPrice *= 0.85; m.spotMult.mcu *= 0.7; }
+    },
+    typhoon: {
+      duration: 1,
+      onStart: (state, ev, log) => {
+        let delayed = 0;
+        state.transit.forEach((t) => { if (t.mode === 'sea') { t.arriveQuarter += 1; delayed++; } });
+        if (delayed > 0) log('warn', 'log.typhoonDelay', { n: delayed });
+      },
+      apply: (m) => { m.seaExtraDelay += 1; }
+    }
+  };
+
+  function getModifiers(state, q) {
+    const scn = SCENARIOS[state.scenarioId] || SCENARIOS.standard;
+    const growth = scn.gpuDemandGrowth != null ? scn.gpuDemandGrowth : CONFIG.gpuDemandGrowth;
+    const m = {
+      cowosFactor: 1, twYieldPenalty: 0, globalYieldPenalty: 0,
+      resistPriceMult: 1, resistMaxOrder: 1e12, blockedLegs: [], seaExtraDelay: 0,
+      gpuDemand: 1 + growth * (q - 1), gpuPrice: 1, mcuDemand: 1, mcuPrice: 1,
+      spotMult: { gpu: 1, mcu: 1 }
+    };
+    const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
+    if (md) {
+      if (md.gpuDemand) m.gpuDemand *= md.gpuDemand;
+      if (md.mcuDemand) m.mcuDemand *= md.mcuDemand;
+    }
+    state.activeEvents.forEach((ev) => {
+      if (q >= ev.startQuarter && q <= ev.endQuarter) EVENTS[ev.id].apply(m, ev, q);
+    });
+    return m;
+  }
+
+  function hasYieldPenalty(m) { return m.twYieldPenalty > 0 || m.globalYieldPenalty > 0; }
+
+  function triggerEvent(state, startQ, log) {
+    let entry = state.eventDeck.length ? state.eventDeck.shift() : pick(state, STANDARD_DECK);
+    if (entry === 'none') return null;
+    const parts = entry.split(':');
+    const id = parts[0];
+    const def = EVENTS[id];
+    const ev = {
+      id, startQuarter: startQ, endQuarter: startQ + def.duration - 1,
+      data: def.setup ? def.setup(state, parts[1]) : {}, repaired: false
+    };
+    state.activeEvents.push(ev);
+    log('event', 'log.crisis', { name: tr('ev.' + id + '.name'), leg: ev.data.leg ? tr('leg.' + ev.data.leg) : '' });
+    if (def.onStart) def.onStart(state, ev, log);
+    return ev;
+  }
+
+  /* ---------- decisions ---------- */
+  function testParams(d) {
+    const T = CONFIG.test;
+    if (d.testMode === 'fast') {
+      const cov = clampInt(d.sampleCoverage, 10, 100) / 100;
+      return { mode: 'fast', coverage: cov, catchRate: T.fastMaxCatch * cov, timeFactor: T.fastBaseTime + T.fastSlopeTime * cov };
+    }
+    return { mode: 'strict', coverage: 1, catchRate: T.strictCatch, timeFactor: T.strictTime };
+  }
+
+  function normalizeDecisions(d) {
+    d = d || {};
+    const lm = d.legMode || {};
+    const mode = (v) => (v === 'sea' ? 'sea' : 'air');
+    const out = {
+      gpuNode: NODES.indexOf(d.gpuNode) >= 0 ? d.gpuNode : 'N5',
+      gpuArch: d.gpuArch === 'chiplet' ? 'chiplet' : 'mono',
+      rdProject: d.rdProject === 'n3' || d.rdProject === 'chiplet' ? d.rdProject : 'none',
+      gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
+      mcuBlueprints: clampInt(d.mcuBlueprints, 0, 20),
+      waferOrder: clampInt(d.waferOrder, 0, 200000),
+      resistOrder: clampInt(d.resistOrder, 0, 200000),
+      hbmOrder: clampInt(d.hbmOrder, 0, 200000),
+      hbmGen: d.hbmGen === 'hbm3e' ? 'hbm3e' : 'hbm3',
+      dispatchEngineers: clampInt(d.dispatchEngineers, 0, 1),
+      mcuStarts: clampInt(d.mcuStarts, 0, 100000),
+      testMode: d.testMode === 'fast' ? 'fast' : 'strict',
+      sampleCoverage: clampInt(d.sampleCoverage == null ? 80 : d.sampleCoverage, 10, 100),
+      legMode: { l1: mode(lm.l1), l2: mode(lm.l2), l3: mode(lm.l3), l4: mode(lm.l4) },
+      borrow: clampInt(d.borrow, 0, 800),
+      repay: clampInt(d.repay, 0, 800),
+      spotGpu: clampInt(d.spotGpu, 0, 1000000),
+      spotMcu: clampInt(d.spotMcu, 0, 100000000),
+      acceptOrders: Array.isArray(d.acceptOrders) ? d.acceptOrders.slice() : []
+    };
+    CONFIG.equipmentOrder.forEach((k) => { out[k] = clampInt(d[k], 0, 5); });
+    SITES.forEach((s) => { out['gpuStarts' + s] = clampInt(d['gpuStarts' + s], 0, 100000); });
+    return out;
+  }
+
+  function suggestedDecisions() {
+    return normalizeDecisions({
+      gpuNode: 'N5', gpuArch: 'mono', rdProject: 'none',
+      waferOrder: 3500, resistOrder: 3800, hbmOrder: 11000, hbmGen: 'hbm3',
+      gpuStartsTW: 300, mcuStarts: 3000,
+      testMode: 'strict', sampleCoverage: 80, legMode: { l1: 'sea', l2: 'air', l3: 'air', l4: 'sea' }
+    });
+  }
+
+  /** One-shot inputs that reset to 0 after each quarter. */
+  const ONE_SHOT_KEYS = ['gpuBlueprints', 'mcuBlueprints', 'dispatchEngineers', 'borrow', 'repay', 'spotGpu', 'spotMcu']
+    .concat(CONFIG.equipmentOrder);
+
+  /* ---------- logistics ---------- */
+  function legRoute(m, leg, chosen) {
+    const L = CONFIG.logistics;
+    if (m.blockedLegs.indexOf(leg) >= 0) {
+      return { mode: 'air', blocked: true, costMult: L.airMultiplier * L.blockedAirMultiplier, delay: 0 };
+    }
+    if (chosen === 'sea') return { mode: 'sea', blocked: false, costMult: 1, delay: L.seaDelay + m.seaExtraDelay };
+    return { mode: 'air', blocked: false, costMult: L.airMultiplier, delay: 0 };
+  }
+
+  function deliverCargo(state, t) {
+    const c = t.cargo;
+    if (t.leg === 'l1') {
+      state.fab.rawWafers += c.wafer;
+      state.fab.resist += c.resist;
+    } else if (t.leg === 'l4') {
+      state.packaging.hbm += c.hbm;
+    } else if (t.leg === 'l2') {
+      addLot(state.packaging.queue[c.product], c);
+    } else if (t.leg === 'l3') {
+      addLot(state.market.inventory[c.product], c);
+    }
+  }
+
+  function ship(state, leg, cargo, route, q) {
+    const t = { leg, cargo, mode: route.mode, arriveQuarter: q + route.delay };
+    if (route.delay <= 0) deliverCargo(state, t);
+    else state.transit.push(t);
+  }
+
+  function transitUnits(state, leg) {
+    return state.transit.filter((t) => t.leg === leg).reduce((s, t) => {
+      const c = t.cargo;
+      if (leg === 'l1') return s + c.wafer + c.resist;
+      if (leg === 'l4') return s + c.hbm;
+      return s + c.good + c.bad;
+    }, 0);
+  }
+
+  function d0Floor(key) {
+    const base = key === 'mcu' ? CONFIG.products.mcu.d0 : CONFIG.nodes[key].d0;
+    return base * CONFIG.learning.d0FloorRatio;
+  }
+
+  function applyInstall(state, inst, log) {
+    const E = CONFIG.equipment[inst.type];
+    const n = inst.qty;
+    if (E.adv) state.sites[E.site].adv += E.adv * n;
+    if (E.mature) state.sites[E.site].mature += E.mature * n;
+    if (E.cowos) state.capacity.cowos += E.cowos * n;
+    if (E.testHours) state.capacity.testHours += E.testHours * n;
+    if (E.gpuD0Mult) NODES.forEach((k) => { state.d0[k] = Math.max(d0Floor(k), state.d0[k] * Math.pow(E.gpuD0Mult, n)); });
+    if (E.mcuD0Mult) state.d0.mcu = Math.max(d0Floor('mcu'), state.d0.mcu * Math.pow(E.mcuD0Mult, n));
+    log('good', 'log.installed', { qty: n, equip: tr('eq.' + inst.type) });
+  }
+
+  /* ---------- yields ---------- */
+  function gpuYield(state, m, site, node, arch) {
+    const P = CONFIG.products.gpu;
+    const area = P.dieArea * CONFIG.arch[arch || 'mono'].areaFactor;
+    const y = Math.exp(-area * state.d0[node] * CONFIG.sites[site].d0Mult);
+    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty, 0.05, 0.99);
+  }
+  function mcuYield(state, m) {
+    const P = CONFIG.products.mcu;
+    const y = Math.min(P.maxYield, Math.exp(-P.dieArea * state.d0.mcu));
+    return clamp(y - m.twYieldPenalty - m.globalYieldPenalty, 0.05, 0.99);
+  }
+  function wipYield(state, m, w) {
+    return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m);
+  }
+  function gpuPkgYield(state, arch, hbmGen) {
+    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj, 0.3, 0.99);
+  }
+  function loanRate(state) {
+    return CONFIG.loan.baseRate + (100 - state.reputation) / 100 * CONFIG.loan.repSpread;
+  }
+  function spotPrice(state, m, p) {
+    return CONFIG.products[p].basePrice * state.spot[p] * m.spotMult[p];
+  }
+
+  /* ---------- orders ---------- */
+  function pushOrder(state, o) {
+    const seq = state.nextOrderSeq++;
+    o.seq = seq;
+    o.id = 'PO-' + String(seq).padStart(3, '0');
+    o.delivered = 0;
+    o.revenue = 0;
+    o.status = 'offer';
+    o.closedQuarter = null;
+    state.orders.push(o);
+    return o;
+  }
+
+  function generateOffers(state) {
+    const q = state.quarter;
+    const T = CONFIG.totalQuarters;
+    const m = getModifiers(state, q);
+    const repF = 0.6 + (state.reputation / 100) * 0.8;
+    const priceF = 0.92 + (state.reputation / 100) * 0.16;
+    const quote = (p, factor) => {
+      const P = CONFIG.products[p];
+      const priceMult = p === 'gpu' ? m.gpuPrice : m.mcuPrice;
+      const raw = P.basePrice * (0.9 + nextRandom(state) * 0.25) * priceMult * priceF * factor;
+      return p === 'gpu' ? Math.round(raw / 10) * 10 : Math.round(raw * 100) / 100;
+    };
+    const qty = (p, factor) => {
+      const D = CONFIG.products[p].demand;
+      const demandMult = p === 'gpu' ? m.gpuDemand : m.mcuDemand;
+      const raw = (D.qtyMin + nextRandom(state) * D.qtyRange) * demandMult * repF * factor;
+      return Math.max(D.qtyRound, Math.round(raw / D.qtyRound) * D.qtyRound);
+    };
+    PRODUCTS.forEach((p) => {
+      const D = CONFIG.products[p].demand;
+      const n = randInt(state, D.offers[0], D.offers[1]);
+      for (let i = 0; i < n; i++) {
+        pushOrder(state, {
+          product: p, customer: pick(state, CUSTOMERS[p]), qty: qty(p, 1), price: quote(p, 1),
+          dueQuarter: Math.min(T, q + randInt(state, 1, 3)), offeredQuarter: q,
+          penaltyRate: CONFIG.products[p].penaltyRate, group: null, tranche: 0, tranches: 0
+        });
+      }
+    });
+    // Long-term agreement: several tranches at a fixed price
+    const L = CONFIG.lta;
+    if (q <= T - 2 && nextRandom(state) < L.chance) {
+      const p = nextRandom(state) < 0.6 ? 'gpu' : 'mcu';
+      const customer = pick(state, CUSTOMERS[p]);
+      const price = quote(p, L.priceFactor);
+      const trancheQty = qty(p, L.qtyFactor);
+      const group = 'LTA-' + q + '-' + p;
+      const count = Math.min(L.tranches, T - q);
+      for (let k = 1; k <= count; k++) {
+        pushOrder(state, {
+          product: p, customer, qty: trancheQty, price, dueQuarter: q + k, offeredQuarter: q,
+          penaltyRate: CONFIG.products[p].penaltyRate, group, tranche: k, tranches: count
+        });
+      }
+    }
+  }
+
+  function settleRma(state, report, log) {
+    state.pendingRma.forEach((r) => {
+      const P = CONFIG.products[r.product];
+      const cost = r.units * r.price * P.rmaMultiplier;
+      state.cash -= cost;
+      report.costs.rma += cost;
+      const hit = Math.min(20, r.units / P.rmaRepDivisor) * (r.spot ? CONFIG.spot.rmaRepFactor : 1);
+      state.reputation -= hit;
+      log('bad', 'log.rma', {
+        customer: r.spot ? tr('ui.spotMarket') : r.customer, units: fmtCount(r.units), product: tr('prod.' + r.product),
+        cost: fmtMoney(cost), hit: hit.toFixed(1)
+      });
+    });
+    state.pendingRma = [];
+  }
+
+  /* ---------- lifecycle ---------- */
+  function newGame(opts) {
+    opts = opts || {};
+    const scenarioId = SCENARIOS[opts.scenario] ? opts.scenario : 'standard';
+    const scn = SCENARIOS[scenarioId];
+    let seed = Number(opts.seed) >>> 0;
+    if (!seed) seed = scn.seed || ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
+    const I = CONFIG.initial;
+    const state = {
+      version: CONFIG.version, scenarioId, seed, rng: seed | 0, quarter: 1,
+      cash: scn.startCash || CONFIG.startCash, loan: 0, capexTotal: 0,
+      reputation: I.reputation, gameOver: false, outcome: null,
+      sites: JSON.parse(JSON.stringify(I.sites)),
+      capacity: { cowos: I.cowos, stdPkg: I.stdPkg, testHours: I.testHours },
+      d0: { N7: CONFIG.nodes.N7.d0, N5: CONFIG.nodes.N5.d0, N3: CONFIG.nodes.N3.d0, mcu: CONFIG.products.mcu.d0 },
+      pkgYield: { gpu: CONFIG.products.gpu.pkgYield, mcu: CONFIG.products.mcu.pkgYield },
+      unlocked: { N3: false, chiplet: false },
+      gpuNode: 'N5', gpuArch: 'mono',
+      fab: {
+        rawWafers: I.rawWafers, resist: I.resist,
+        coverage: { gpu: Object.assign({}, I.coverage.gpu), mcu: I.coverage.mcu },
+        wip: I.wip.map((w) => Object.assign({ doneQuarter: 1 }, w))
+      },
+      packaging: { hbm: I.hbm, queue: { gpu: emptyLot(), mcu: emptyLot() } },
+      testing: { queue: { gpu: emptyLot(), mcu: emptyLot() } },
+      market: { inventory: { gpu: emptyLot(), mcu: emptyLot() } },
+      spot: Object.assign({}, CONFIG.spot.start),
+      marketData: scn.needsMarketData && opts.marketData ? opts.marketData : null,
+      transit: [], pendingInstalls: [], pendingRd: [], orders: [], pendingRma: [],
+      activeEvents: [], eventDeck: [], log: [], history: [], nextOrderSeq: 1
+    };
+    if (scn.deck === 'shuffleStandard') state.eventDeck = shuffle(state, STANDARD_DECK);
+    else state.eventDeck = scn.deck.slice();
+    applyMarketSpot(state, 1);
+    state.log.push({ quarter: 1, type: 'info', key: 'log.welcome', params: { seed, scenario: tr('scn.' + scenarioId + '.name') } });
+    generateOffers(state);
+    return state;
+  }
+
+  function applyMarketSpot(state, q) {
+    const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
+    if (!md) return false;
+    if (md.gpuSpot) state.spot.gpu = md.gpuSpot;
+    if (md.mcuSpot) state.spot.mcu = md.mcuSpot;
+    return true;
+  }
+
+  function cloneState(state) { return JSON.parse(JSON.stringify(state)); }
+
+  function previewQuarter(state, decisions) {
+    const clone = cloneState(state);
+    const report = resolveQuarter(clone, decisions, { preview: true });
+    return { report, state: clone };
+  }
+
+  function roic(state) {
+    const last = state.history.slice(-4);
+    if (!last.length) return null;
+    const op = last.reduce((s, h) => s + h.opProfit, 0) * (4 / last.length);
+    const invested = (SCENARIOS[state.scenarioId].startCash || CONFIG.startCash) + state.capexTotal;
+    return op / invested;
+  }
+
+  function buildOutcome(state, reason) {
+    const done = state.orders.filter((o) => o.status === 'done').length;
+    const failed = state.orders.filter((o) => o.status === 'failed').length;
+    const totalRevenue = state.history.reduce((s, h) => s + h.revenue, 0);
+    const netCash = state.cash - state.loan;
+    const score = reason === 'bankrupt' ? 0 : Math.round(netCash / 1e6 + state.reputation * 8);
+    let grade = 'F';
+    if (reason !== 'bankrupt') {
+      for (const g of CONFIG.grades) { if (score >= g[1]) { grade = g[0]; break; } }
+    }
+    return {
+      reason, cash: state.cash, loan: state.loan, netCash, reputation: state.reputation, score, grade,
+      done, failed, totalRevenue, roic: roic(state), scenarioId: state.scenarioId, seed: state.seed
+    };
+  }
+
+  /* ---------- the core turn ---------- */
+  function resolveQuarter(state, rawDecisions, opts) {
+    opts = opts || {};
+    if (state.gameOver && !opts.preview) throw new Error('Game is over');
+    const C = CONFIG;
+    const q = state.quarter;
+    const d = normalizeDecisions(rawDecisions);
+    const tp = testParams(d);
+    const report = {
+      quarter: q, cashStart: state.cash, revenue: 0,
+      costs: { design: 0, rd: 0, materials: 0, logistics: 0, equipment: 0, fab: 0, packaging: 0, testing: 0, engineers: 0, rma: 0, penalties: 0, holding: 0, opex: 0, interest: 0 },
+      notes: [], stats: {}, flows: { bp: 0, l1: 0, eq: 0, l2: 0, pkg: 0, l3: 0, l4: 0 }, routes: {}, event: null
+    };
+    const log = (type, key, params) => {
+      const e = { quarter: q, type, key, params: params || {} };
+      state.log.push(e);
+      report.notes.push(e);
+    };
+    const pay = (cat, amount) => { if (amount > 0) { state.cash -= amount; report.costs[cat] += amount; } };
+
+    // 1. Offers
+    const accepted = new Set(d.acceptOrders);
+    state.orders.forEach((o) => {
+      if (o.status !== 'offer') return;
+      if (accepted.has(o.id)) {
+        o.status = 'active';
+        log('info', 'log.signed', {
+          id: o.id, qty: fmtCount(o.qty), product: tr('prod.' + o.product), customer: o.customer,
+          price: fmtMoney(o.price), due: o.dueQuarter
+        });
+      } else {
+        o.status = 'declined';
+        o.closedQuarter = q;
+      }
+    });
+
+    // 2. Finance
+    if (d.borrow > 0) {
+      const amt = Math.min(d.borrow * 1e6, C.loan.maxBalance - state.loan);
+      if (amt > 0) {
+        state.loan += amt;
+        state.cash += amt;
+        log('info', 'log.loanBorrow', { amt: fmtMoney(amt), rate: (loanRate(state) * 100).toFixed(1) });
+      }
+    }
+    if (d.repay > 0) {
+      const amt = Math.min(d.repay * 1e6, state.loan, Math.max(0, state.cash));
+      if (amt > 0) {
+        state.loan -= amt;
+        state.cash -= amt;
+        log('info', 'log.loanRepay', { amt: fmtMoney(amt) });
+      }
+    }
+
+    // 3. Field engineers repair yield crises (applies this quarter onward)
+    if (d.dispatchEngineers > 0) {
+      const live = state.activeEvents.filter((ev) => EVENTS[ev.id].yieldEvent && !ev.repaired && q >= ev.startQuarter && q <= ev.endQuarter);
+      if (live.length) {
+        pay('engineers', C.engineers.cost);
+        live.forEach((ev) => { ev.repaired = true; });
+        log('good', 'log.engineers', { cost: fmtMoney(C.engineers.cost) });
+      }
+    }
+    const m = getModifiers(state, q);
+
+    // 4. Field returns
+    settleRma(state, report, log);
+
+    // 5. Arrivals, installs, R&D completions
+    state.transit = state.transit.filter((t) => {
+      if (t.arriveQuarter <= q) { deliverCargo(state, t); return false; }
+      return true;
+    });
+    state.pendingInstalls = state.pendingInstalls.filter((inst) => {
+      if (inst.readyQuarter <= q) { applyInstall(state, inst, log); return false; }
+      return true;
+    });
+    state.pendingRd = state.pendingRd.filter((r) => {
+      if (r.readyQuarter <= q) {
+        if (r.project === 'n3') state.unlocked.N3 = true;
+        if (r.project === 'chiplet') state.unlocked.chiplet = true;
+        log('good', 'log.rdDone', { project: tr('rd.' + r.project) });
+        return false;
+      }
+      return true;
+    });
+
+    // 6. Start R&D
+    if (d.rdProject !== 'none') {
+      const key = d.rdProject === 'n3' ? 'N3' : 'chiplet';
+      const busy = state.pendingRd.some((r) => r.project === d.rdProject);
+      if (!state.unlocked[key] && !busy) {
+        const R = C.rd[d.rdProject];
+        pay('rd', R.cost);
+        state.pendingRd.push({ project: d.rdProject, readyQuarter: q + R.lead });
+        log('info', 'log.rdStarted', { project: tr('rd.' + d.rdProject), cost: fmtMoney(R.cost), q: q + R.lead });
+      }
+    }
+
+    // 7. Process node & architecture
+    const node = (d.gpuNode === 'N3' && !state.unlocked.N3) ? state.gpuNode : d.gpuNode;
+    const arch = (d.gpuArch === 'chiplet' && !state.unlocked.chiplet) ? 'mono' : d.gpuArch;
+    if (node !== state.gpuNode || arch !== state.gpuArch) {
+      log('info', 'log.nodeSwitch', { node: tr('node.' + node), arch: tr('arch.' + arch) });
+    }
+    state.gpuNode = node;
+    state.gpuArch = arch;
+
+    // 8. Design / EDA blueprints
+    if (d.gpuBlueprints > 0) {
+      const P = C.products.gpu;
+      pay('design', d.gpuBlueprints * P.blueprintCost);
+      state.fab.coverage.gpu[node] += d.gpuBlueprints * P.blueprintCoverage;
+      log('info', 'log.blueprints', { n: d.gpuBlueprints, product: tr('prod.gpu'), node: tr('node.' + node), cov: fmtCount(d.gpuBlueprints * P.blueprintCoverage) });
+    }
+    if (d.mcuBlueprints > 0) {
+      const P = C.products.mcu;
+      pay('design', d.mcuBlueprints * P.blueprintCost);
+      state.fab.coverage.mcu += d.mcuBlueprints * P.blueprintCoverage;
+      log('info', 'log.blueprints', { n: d.mcuBlueprints, product: tr('prod.mcu'), node: tr('node.M28'), cov: fmtCount(d.mcuBlueprints * P.blueprintCoverage) });
+    }
+
+    // 9. Materials (wafers + resist via l1, HBM via l4)
+    let resistQty = d.resistOrder;
+    if (resistQty > m.resistMaxOrder) {
+      log('warn', 'log.resistCapped', { cap: fmtCount(m.resistMaxOrder), ordered: fmtCount(resistQty) });
+      resistQty = m.resistMaxOrder;
+    }
+    const F = C.materials.freightSea;
+    const r1 = legRoute(m, 'l1', d.legMode.l1);
+    report.routes.l1 = r1;
+    if (d.waferOrder > 0 || resistQty > 0) {
+      pay('materials', d.waferOrder * C.materials.waferPrice + resistQty * C.materials.resistPrice * m.resistPriceMult);
+      pay('logistics', (d.waferOrder * F.wafer + resistQty * F.resist) * r1.costMult);
+      ship(state, 'l1', { wafer: d.waferOrder, resist: resistQty }, r1, q);
+      report.flows.l1 = d.waferOrder + resistQty;
+    }
+    const r4 = legRoute(m, 'l4', d.legMode.l4);
+    report.routes.l4 = r4;
+    if (d.hbmOrder > 0) {
+      pay('materials', d.hbmOrder * C.materials.hbmPrice);
+      pay('logistics', d.hbmOrder * F.hbm * r4.costMult);
+      ship(state, 'l4', { hbm: d.hbmOrder }, r4, q);
+      report.flows.l4 = d.hbmOrder;
+    }
+
+    // 10. Equipment and new fab sites
+    const eqBlocked = m.blockedLegs.indexOf('eq') >= 0;
+    report.routes.eq = { mode: 'air', blocked: eqBlocked };
+    const purchased = {};
+    C.equipmentOrder.forEach((type) => {
+      const n = d[type];
+      purchased[type] = n;
+      if (n <= 0) return;
+      const E = C.equipment[type];
+      const cost = n * E.cost * (1 - (E.subsidy || 0));
+      pay('equipment', cost);
+      state.capexTotal += cost;
+      const delay = E.lead + (E.viaLeg && eqBlocked ? C.logistics.eqBlockDelay : 0);
+      state.pendingInstalls.push({ type, qty: n, readyQuarter: q + delay });
+      if (E.viaLeg) report.flows.eq += n;
+      log('info', 'log.equipOrdered', {
+        n, equip: tr('eq.' + type), cost: fmtMoney(cost), q: q + delay,
+        late: q + delay > C.totalQuarters ? tr('log.tooLate') : ''
+      });
+    });
+
+    // 11. Fab output → CP wafer sort → ship to packaging (per site)
+    const fabOut = {};
+    PRODUCTS.forEach((p) => { fabOut[p] = { wafers: 0, dies: 0, good: 0, bad: 0, cpCaught: 0 }; });
+    const siteOut = {};
+    const producedKeys = new Set();
+    state.fab.wip = state.fab.wip.filter((w) => {
+      if (w.doneQuarter > q) return true;
+      const P = C.products[w.product];
+      const y = wipYield(state, m, w);
+      const dies = w.wafers * P.diesPerWafer;
+      const good = Math.round(dies * y);
+      const bad = dies - good;
+      const caught = Math.round(bad * tp.catchRate);
+      const o = fabOut[w.product];
+      o.wafers += w.wafers; o.dies += dies; o.good += good; o.bad += bad - caught; o.cpCaught += caught;
+      pay('testing', w.wafers * P.cpCostPerWafer);
+      const vm = w.product === 'gpu' ? C.nodes[w.node].valueMult : 1;
+      const key = w.product + '|' + w.site;
+      if (!siteOut[key]) siteOut[key] = { product: w.product, site: w.site, wafers: 0, good: 0, bad: 0, cp: 0, vmSum: 0 };
+      const so = siteOut[key];
+      so.wafers += w.wafers; so.good += good; so.bad += bad - caught; so.cp += caught; so.vmSum += vm * (good + bad - caught);
+      producedKeys.add(w.product === 'gpu' ? w.node : 'mcu');
+      return false;
+    });
+    const r2 = legRoute(m, 'l2', d.legMode.l2);
+    const r2safe = legRoute({ blockedLegs: [], seaExtraDelay: m.seaExtraDelay }, 'l2', d.legMode.l2);
+    report.routes.l2 = r2;
+    Object.keys(siteOut).forEach((k) => {
+      const so = siteOut[k];
+      const units = so.good + so.bad;
+      if (units <= 0) return;
+      const route = so.site === 'TW' ? r2 : r2safe; // export blocks hit the TW → MY lane
+      const P = C.products[so.product];
+      pay('logistics', units * P.freightSea.l2 * C.sites[so.site].l2Mult * route.costMult);
+      ship(state, 'l2', { product: so.product, good: so.good, bad: so.bad, vm: so.vmSum / units }, route, q);
+      report.flows.l2 += units;
+      log('info', 'log.fabOut', {
+        site: tr('site.' + so.site), wafers: fmtCount(so.wafers), product: tr('prod.' + so.product),
+        good: fmtCount(so.good), yield: (so.good / (so.wafers * P.diesPerWafer) * 100).toFixed(0), cp: fmtCount(so.cp)
+      });
+    });
+    // Yield learning: every node that produced this quarter lowers its defect density
+    producedKeys.forEach((k) => { state.d0[k] = Math.max(d0Floor(k), state.d0[k] * C.learning.d0Rate); });
+
+    // 12. Wafer starts per site (GPU at TW/KR/US, MCU at TW)
+    const matAvail = { wafers: state.fab.rawWafers, resist: state.fab.resist };
+    const fabStats = { out: fabOut, materialsAvailable: matAvail, node, arch, gpu: {}, yields: {} };
+    const startLot = (product, site, req, capacity, coverageRef) => {
+      const P = C.products[product];
+      const limits = {
+        capacity,
+        blueprints: coverageRef.get(),
+        wafers: state.fab.rawWafers,
+        resist: Math.floor(state.fab.resist / P.resistPerWafer)
+      };
+      let n = req;
+      let limitedBy = null;
+      LIMIT_KEYS.forEach((k) => { if (limits[k] < n) { n = limits[k]; limitedBy = k; } });
+      n = Math.max(0, Math.floor(n));
+      coverageRef.set(coverageRef.get() - n);
+      state.fab.rawWafers -= n;
+      state.fab.resist -= n * P.resistPerWafer;
+      const nodeCost = product === 'gpu' ? C.nodes[node].processCost : P.processCost;
+      pay('fab', n * nodeCost * C.sites[site].costMult);
+      if (n > 0) {
+        state.fab.wip.push({ product, site, node: product === 'gpu' ? node : 'M28', arch: product === 'gpu' ? arch : 'mono', wafers: n, doneQuarter: q + 1 });
+      }
+      report.flows.bp += n;
+      if (req > n) {
+        log('warn', 'log.startsCut', {
+          product: tr('prod.' + product), site: tr('site.' + site), n: fmtCount(n), req: fmtCount(req), limit: tr('limit.' + limitedBy)
+        });
+      }
+      return { requested: req, started: n, limits, limitedBy: req > n ? limitedBy : null, capacity };
+    };
+    const gpuCov = { get: () => state.fab.coverage.gpu[node], set: (v) => { state.fab.coverage.gpu[node] = v; } };
+    SITES.forEach((s) => {
+      fabStats.gpu[s] = startLot('gpu', s, d['gpuStarts' + s], state.sites[s].adv, gpuCov);
+      fabStats.yields[s] = gpuYield(state, m, s, node, arch);
+    });
+    const mcuCov = { get: () => state.fab.coverage.mcu, set: (v) => { state.fab.coverage.mcu = v; } };
+    fabStats.mcu = startLot('mcu', 'TW', d.mcuStarts, state.sites.TW.mature, mcuCov);
+    fabStats.yields.mcu = mcuYield(state, m);
+    report.stats.fab = fabStats;
+
+    // 13. Packaging (GPU needs one HBM kit per unit)
+    const pkgStats = {};
+    const hbmDef = C.hbm[d.hbmGen];
+    PRODUCTS.forEach((p) => {
+      const P = C.products[p];
+      const qd = state.packaging.queue[p];
+      const load = lotTotal(qd);
+      let cap = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor) : state.capacity.stdPkg;
+      let hbmLimited = false;
+      if (p === 'gpu' && state.packaging.hbm < Math.min(load, cap)) { cap = state.packaging.hbm; hbmLimited = true; }
+      const lot = takeFromLot(qd, cap);
+      const n = lot.good + lot.bad;
+      const yieldEff = p === 'gpu' ? gpuPkgYield(state, arch, d.hbmGen) : state.pkgYield.mcu;
+      const newlyBad = Math.round(lot.good * (1 - yieldEff));
+      let cost = n * P.pkgCostPerUnit;
+      let vm = lot.vm;
+      if (p === 'gpu') {
+        cost *= C.arch[arch].pkgCostMult;
+        cost += n * hbmDef.upcharge;
+        state.packaging.hbm -= n;
+        vm += hbmDef.vmAdd;
+        if (n > 0) state.pkgYield.gpu = Math.min(P.maxPkgYield, state.pkgYield.gpu + C.learning.pkgYieldGain);
+      } else if (n > 0) {
+        state.pkgYield.mcu = Math.min(P.maxPkgYield, state.pkgYield.mcu + C.learning.pkgYieldGain / 10);
+      }
+      pay('packaging', cost);
+      addLot(state.testing.queue[p], { good: lot.good - newlyBad, bad: lot.bad + newlyBad, vm });
+      report.flows.pkg += n;
+      const capShown = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor) : state.capacity.stdPkg;
+      pkgStats[p] = { load, capacity: capShown, processed: n, backlog: load - n, newlyBad, wastedOnBad: lot.bad, yieldEff, hbmLimited };
+      if (hbmLimited && load > n) log('warn', 'log.hbmShort', { n: fmtCount(load - n) });
+      else if (load > n) log('warn', 'log.pkgBottleneck', { pkg: tr('pkg.' + p), n: fmtCount(load - n), product: tr('prod.' + p) });
+    });
+    pkgStats.hbmStock = state.packaging.hbm;
+    report.stats.packaging = pkgStats;
+
+    // 14. Final test (FT + burn-in) → ship to customers
+    const r3 = legRoute(m, 'l3', d.legMode.l3);
+    report.routes.l3 = r3;
+    let hoursLeft = state.capacity.testHours;
+    let hoursNeeded = 0;
+    let hoursUsed = 0;
+    const testStats = { mode: tp.mode, coverage: tp.coverage, catchRate: tp.catchRate, timeFactor: tp.timeFactor, hoursCap: state.capacity.testHours };
+    PRODUCTS.forEach((p) => {
+      const P = C.products[p];
+      const hpu = P.testHoursPerUnit * tp.timeFactor;
+      const qd = state.testing.queue[p];
+      const load = lotTotal(qd);
+      hoursNeeded += load * hpu;
+      const lot = takeFromLot(qd, Math.floor(hoursLeft / hpu + 1e-9));
+      const n = lot.good + lot.bad;
+      const caught = Math.round(lot.bad * tp.catchRate);
+      const escaped = lot.bad - caught;
+      const used = n * hpu;
+      hoursLeft -= used;
+      hoursUsed += used;
+      pay('testing', used * C.test.costPerHour);
+      const shipped = lot.good + escaped;
+      if (shipped > 0) {
+        pay('logistics', shipped * P.freightSea.l3 * r3.costMult);
+        ship(state, 'l3', { product: p, good: lot.good, bad: escaped, vm: lot.vm }, r3, q);
+        report.flows.l3 += shipped;
+      }
+      testStats[p] = { load, tested: n, passed: shipped, caught, escaped, backlog: load - n, testYield: n ? shipped / n : 0 };
+    });
+    testStats.hoursNeeded = hoursNeeded;
+    testStats.hoursUsed = hoursUsed;
+    report.stats.testing = testStats;
+    if (hoursNeeded > state.capacity.testHours + 1e-6) {
+      log('warn', 'log.testOverload', { need: fmtCount(Math.round(hoursNeeded)), cap: fmtCount(state.capacity.testHours) });
+    }
+
+    // 15. Contract deliveries (earliest due first); revenue scales with node/HBM value
+    const delivered = { gpu: 0, mcu: 0 };
+    let completed = 0;
+    let failed = 0;
+    state.orders
+      .filter((o) => o.status === 'active')
+      .sort((a, b) => a.dueQuarter - b.dueQuarter || a.seq - b.seq)
+      .forEach((o) => {
+        const lot = takeFromLot(state.market.inventory[o.product], o.qty - o.delivered);
+        const n = lot.good + lot.bad;
+        if (n <= 0) return;
+        o.delivered += n;
+        const unit = o.price * lot.vm;
+        const rev = n * unit;
+        o.revenue += rev;
+        state.cash += rev;
+        report.revenue += rev;
+        delivered[o.product] += n;
+        if (lot.bad > 0) state.pendingRma.push({ product: o.product, units: lot.bad, price: unit, customer: o.customer, orderId: o.id });
+        if (o.delivered >= o.qty) {
+          o.status = 'done';
+          o.closedQuarter = q;
+          completed++;
+          state.reputation += C.products[o.product].completeRepGain;
+          log('good', 'log.fulfilled', { id: o.id, customer: o.customer, rev: fmtMoney(o.revenue) });
+          if (o.group && o.tranche === o.tranches) {
+            const all = state.orders.filter((x) => x.group === o.group);
+            if (all.every((x) => x.status === 'done')) {
+              state.reputation += C.lta.completeBonus;
+              log('good', 'log.ltaDone', { group: o.group, bonus: C.lta.completeBonus });
+            }
+          }
+        }
+      });
+
+    // 16. Spot market sales
+    const spot = { gpu: 0, mcu: 0, revenue: 0 };
+    PRODUCTS.forEach((p) => {
+      const want = p === 'gpu' ? d.spotGpu : d.spotMcu;
+      if (want <= 0) return;
+      const lot = takeFromLot(state.market.inventory[p], want);
+      const n = lot.good + lot.bad;
+      if (n <= 0) return;
+      const unit = spotPrice(state, m, p) * lot.vm;
+      const rev = n * unit;
+      state.cash += rev;
+      report.revenue += rev;
+      spot[p] = n;
+      spot.revenue += rev;
+      if (lot.bad > 0) state.pendingRma.push({ product: p, units: lot.bad, price: unit, customer: '', spot: true });
+      log('info', 'log.spotSold', { n: fmtCount(n), product: tr('prod.' + p), rev: fmtMoney(rev) });
+    });
+
+    // 17. Missed deadlines
+    state.orders.forEach((o) => {
+      if (o.status !== 'active' || o.dueQuarter > q) return;
+      const rem = o.qty - o.delivered;
+      const pen = rem * o.price * o.penaltyRate;
+      pay('penalties', pen);
+      const hit = 3 + 7 * rem / o.qty;
+      state.reputation -= hit;
+      o.status = 'failed';
+      o.closedQuarter = q;
+      failed++;
+      log('bad', 'log.missed', { id: o.id, due: o.dueQuarter, rem: fmtCount(rem), pen: fmtMoney(pen), hit: hit.toFixed(1) });
+    });
+    report.stats.market = { delivered, completed, failed, spot, spotPrice: { gpu: spotPrice(state, m, 'gpu'), mcu: spotPrice(state, m, 'mcu') } };
+
+    // 18. Holding, opex, interest
+    let hold = state.fab.rawWafers * C.materials.waferHolding + state.fab.resist * C.materials.resistHolding +
+      state.packaging.hbm * C.materials.hbmHolding;
+    PRODUCTS.forEach((p) => {
+      hold += (lotTotal(state.packaging.queue[p]) + lotTotal(state.testing.queue[p]) + lotTotal(state.market.inventory[p])) *
+        C.products[p].holdingCostPerUnit;
+    });
+    pay('holding', hold);
+    pay('opex', C.fixedOpex);
+    if (state.loan > 0) pay('interest', state.loan * loanRate(state));
+    if (state.cash < 0) pay('interest', -state.cash * C.creditRate);
+    state.reputation = clamp(state.reputation, 0, 100);
+
+    report.stats.materials = { ordered: { wafers: d.waferOrder, resist: resistQty, hbm: d.hbmOrder }, available: matAvail };
+    report.stats.equipment = { purchased, blocked: eqBlocked };
+    report.stats.finance = { loan: state.loan, loanRate: loanRate(state) };
+
+    const finish = () => {
+      report.totalCost = Object.keys(report.costs).reduce((s, k) => s + report.costs[k], 0);
+      report.profit = report.revenue - report.totalCost;
+      report.opProfit = report.profit + report.costs.equipment + report.costs.rd;
+      report.cashEnd = state.cash;
+      return report;
+    };
+    const record = () => {
+      state.history.push({
+        quarter: q, cash: state.cash, loan: state.loan, reputation: state.reputation,
+        revenue: report.revenue, cost: report.totalCost, profit: report.profit, opProfit: report.opProfit
+      });
+    };
+    if (opts.preview) return finish();
+
+    // ---------- end phase ----------
+    if (state.cash < -C.creditLine) {
+      finish();
+      record();
+      state.gameOver = true;
+      state.outcome = buildOutcome(state, 'bankrupt');
+      log('bad', 'log.bankrupt', {});
+      return report;
+    }
+    if (q >= C.totalQuarters) {
+      if (state.pendingRma.length) {
+        log('warn', 'log.warrantyReserve', {});
+        settleRma(state, report, log);
+        state.reputation = clamp(state.reputation, 0, 100);
+      }
+      finish();
+      record();
+      state.gameOver = true;
+      state.outcome = buildOutcome(state, 'complete');
+      log('event', 'log.finalClosed', { score: state.outcome.score, grade: state.outcome.grade });
+      return report;
+    }
+    finish();
+    record();
+    state.quarter = q + 1;
+    // spot price index: market data if provided, else mean-reverting random walk
+    if (!applyMarketSpot(state, state.quarter)) {
+      const S = C.spot;
+      PRODUCTS.forEach((p) => {
+        const shock = (nextRandom(state) - 0.5) * S.vol;
+        state.spot[p] = clamp(state.spot[p] + (S.mean - state.spot[p]) * S.revert + shock, S.min, S.max);
+      });
+    }
+    state.activeEvents = state.activeEvents.filter((e) => e.endQuarter >= state.quarter);
+    if (q % C.eventEvery === 0) report.event = triggerEvent(state, state.quarter, log);
+    generateOffers(state);
+    return report;
+  }
+
+  return {
+    CONFIG, SCENARIOS, PRODUCTS, SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
+    fmtMoney, fmtCount, clampInt,
+    newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
+    getModifiers, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
+    previewQuarter, resolveQuarter
+  };
+});

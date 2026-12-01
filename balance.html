@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>FabChain Balance Lab</title>
+  <style>
+    body { background: #070b14; color: #dbe7f7; font: 13px/1.5 ui-monospace, Consolas, monospace; margin: 0; padding: 16px; }
+    h1 { font: 700 18px system-ui, sans-serif; margin: 0 0 4px; }
+    p { color: #7d8fa9; margin: 0 0 12px; }
+    button { background: #0e7490; color: #ecfeff; border: 1px solid #22d3ee; border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; }
+    input { background: #060b15; color: inherit; border: 1px solid #2a3d5c; border-radius: 6px; padding: 6px; width: 80px; font: inherit; }
+    .wrap { overflow-x: auto; }
+    table { border-collapse: collapse; margin-top: 12px; min-width: 720px; }
+    th, td { border-bottom: 1px solid #1f2e47; padding: 4px 10px; text-align: right; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { color: #7d8fa9; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>FabChain Balance Lab</h1>
+  <p>Developer tool: plays bot strategies through the real engine across many seeds. Not linked from the game.</p>
+  <label>Seeds per cell <input id="seeds" type="number" min="1" max="500" value="40"></label>
+  <button type="button" id="run">Run</button>
+  <div class="wrap"><table id="out"></table></div>
+  <script src="js/engine.js?v=5"></script>
+  <script src="js/balance.js?v=5"></script>
+</body>
+</html>

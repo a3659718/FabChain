@@ -1,0 +1,17 @@
+{
+  "note": "Illustrative sample only (not real market data). One entry per quarter. gpuDemand/mcuDemand multiply order volume; gpuSpot/mcuSpot set the spot price index (1.0 = base price). Replace with your own series.",
+  "quarters": [
+    { "gpuDemand": 0.9, "mcuDemand": 1.2, "gpuSpot": 0.80, "mcuSpot": 1.05 },
+    { "gpuDemand": 1.0, "mcuDemand": 1.1, "gpuSpot": 0.85, "mcuSpot": 1.00 },
+    { "gpuDemand": 1.2, "mcuDemand": 1.0, "gpuSpot": 0.95, "mcuSpot": 0.90 },
+    { "gpuDemand": 1.4, "mcuDemand": 0.8, "gpuSpot": 1.10, "mcuSpot": 0.75 },
+    { "gpuDemand": 1.6, "mcuDemand": 0.7, "gpuSpot": 1.20, "mcuSpot": 0.65 },
+    { "gpuDemand": 1.5, "mcuDemand": 0.7, "gpuSpot": 1.15, "mcuSpot": 0.65 },
+    { "gpuDemand": 1.3, "mcuDemand": 0.8, "gpuSpot": 1.00, "mcuSpot": 0.70 },
+    { "gpuDemand": 1.2, "mcuDemand": 0.9, "gpuSpot": 0.95, "mcuSpot": 0.80 },
+    { "gpuDemand": 1.2, "mcuDemand": 1.0, "gpuSpot": 0.90, "mcuSpot": 0.85 },
+    { "gpuDemand": 1.3, "mcuDemand": 1.0, "gpuSpot": 0.95, "mcuSpot": 0.85 },
+    { "gpuDemand": 1.4, "mcuDemand": 1.1, "gpuSpot": 1.00, "mcuSpot": 0.90 },
+    { "gpuDemand": 1.4, "mcuDemand": 1.1, "gpuSpot": 1.00, "mcuSpot": 0.90 }
+  ]
+}

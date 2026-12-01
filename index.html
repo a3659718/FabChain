@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FabChain — Semiconductor Supply Chain Simulator</title>
+  <meta name="description" content="Turn-based global semiconductor supply chain simulator: design, materials, equipment, fab, CoWoS packaging, test and logistics.">
+  <meta name="theme-color" content="#070b14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FabChain">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+  <header class="hud">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◈</span>
+      <div>
+        <div class="brand-name">FabChain</div>
+        <div class="brand-sub" data-i18n="ui.subtitle"></div>
+      </div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat">
+        <span class="stat-label" data-i18n="ui.quarter"></span>
+        <b id="hud-quarter">—</b>
+        <div class="minibar"><i id="hud-qbar"></i></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label" data-i18n="ui.cash"></span>
+        <b id="hud-cash">—</b>
+        <span id="hud-cash-delta" class="delta"></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label" data-i18n="ui.reputation"></span>
+        <b id="hud-rep">—</b>
+        <div class="minibar"><i id="hud-repbar"></i></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label" data-i18n="ui.debt"></span>
+        <b id="hud-debt">—</b>
+        <span id="hud-roic" class="delta"></span>
+      </div>
+    </div>
+    <div id="hud-events" class="event-chips" aria-live="polite"></div>
+    <div class="hud-actions">
+      <button type="button" id="btn-lang" class="btn ghost small"></button>
+      <button type="button" id="btn-help" class="btn ghost small" data-i18n="ui.help"></button>
+      <button type="button" id="btn-new" class="btn ghost small" data-i18n="ui.newGame"></button>
+      <button type="button" id="btn-more" class="btn ghost small" aria-label="More">⋯</button>
+    </div>
+  </header>
+
+  <nav class="quicknav" aria-label="Sections">
+    <a href="#sec-map" data-i18n="ui.jumpMap"></a>
+    <a href="#sec-orders" data-i18n="ui.jumpOrders"></a>
+    <a href="#sec-plan" data-i18n="ui.jumpPlan"></a>
+    <a href="#sec-log" data-i18n="ui.jumpLog"></a>
+  </nav>
+
+  <main class="layout">
+    <div id="coach" class="coach hidden" role="note">
+      <b data-i18n="ui.tutorialTip"></b>
+      <span id="coach-text"></span>
+      <button type="button" id="coach-hide" class="btn ghost small" data-i18n="ui.hide"></button>
+    </div>
+
+    <section class="panel map-panel" id="sec-map">
+      <div class="panel-head">
+        <h2 data-i18n="ui.mapTitle"></h2>
+        <div class="legend">
+          <span><i class="lg air"></i><span data-i18n="ui.legendAir"></span></span>
+          <span><i class="lg sea"></i><span data-i18n="ui.legendSea"></span></span>
+          <span><i class="lg data"></i><span data-i18n="ui.legendData"></span></span>
+          <span><i class="lg red"></i><span data-i18n="ui.legendRed"></span></span>
+        </div>
+      </div>
+      <svg id="map" role="img" aria-label="Supply chain map"></svg>
+      <div class="map-foot" data-i18n="ui.mapFoot"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel inspector" id="inspector" aria-live="polite"></section>
+      <section class="panel orders" id="sec-orders">
+        <div class="panel-head">
+          <h2 data-i18n="ui.ordersTitle"></h2>
+          <span id="orders-hint" class="muted"></span>
+        </div>
+        <div id="orders-list" class="orders-list"></div>
+      </section>
+      <section class="panel log" id="sec-log">
+        <div class="panel-head"><h2 data-i18n="ui.logTitle"></h2></div>
+        <ol id="event-log"></ol>
+      </section>
+    </aside>
+
+    <section class="panel controls" id="sec-plan">
+      <div class="panel-head">
+        <h2 data-i18n="ui.planTitle"></h2>
+        <span class="muted" data-i18n="ui.planHint"></span>
+      </div>
+      <div class="cards" id="control-cards"></div>
+    </section>
+  </main>
+
+  <div class="bottombar" id="bottombar">
+    <div class="bb-info">
+      <span id="bb-q"></span>
+      <b id="bb-net"></b>
+    </div>
+    <button type="button" id="btn-end-mobile" class="btn primary"></button>
+  </div>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div id="modal-body"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+  <input type="file" id="import-file" accept="application/json,.json" class="hidden">
+
+  <script src="js/i18n.js?v=5"></script>
+  <script src="js/icons.js?v=5"></script>
+  <script src="js/art.js?v=5"></script>
+  <script src="js/engine.js?v=5"></script>
+  <script src="js/ui.js?v=5"></script>
+</body>
+</html>
