@@ -18,7 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'dist-artifact'
 JS_FILES = ['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/icons.js', 'js/art.js', 'js/engine.js',
-            'js/fx.js', 'js/meta.js', 'js/guide.js', 'js/fab3d.js', 'js/ui.js']
+            'js/fx.js', 'js/meta.js', 'js/guide.js', 'js/terms.js', 'js/fab3d.js', 'js/ui.js']
 
 
 def js_ascii(s):

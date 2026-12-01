@@ -1238,7 +1238,7 @@
   function showHelp(tab) {
     const how = '<ol class="help">' + [1, 2, 3, 4, 5, 6, 7, 8].map((i) => '<li>' + t('help.' + i) + '</li>').join('') + '</ol>' +
       (EMBED ? '' : '<p class="muted">' + t('ui.version') + '</p>');
-    const gl = '<dl class="glossary">' + I18N.glossaryTerms().map((k) => '<dt>' + esc(k) + '</dt><dd>' + esc(t('gl.' + k)) + '</dd>').join('') + '</dl>';
+    const gl = '<dl class="glossary" data-noterms>' + I18N.glossaryTerms().map((k) => '<dt>' + esc(k) + '</dt><dd>' + esc(t('gl.' + k)) + '</dd>').join('') + '</dl>';
     const isGl = tab === 'glossary';
     openModal('<h2 id="modal-title">' + (isGl ? t('ui.glossary') : t('ui.howTo')) + '</h2>' + (isGl ? gl : how), [
       { label: t('ui.gotIt'), primary: true },
@@ -1399,6 +1399,7 @@
 
   function init() {
     document.body.insertAdjacentHTML('afterbegin', ART.sprite());
+    if (window.FabTerms) window.FabTerms.init(t);
     applyStaticI18n();
     const saved = load();
     if (saved) {

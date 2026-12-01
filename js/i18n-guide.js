@@ -71,6 +71,14 @@
     'fh.repay': 'Repay in $M when you have spare cash. It cuts interest and raises your net-cash score.',
     'fh.spotGpu': 'Sell GPUs that open orders do not need. Spot prices are usually below contract prices, so keep enough for orders due soon.',
     'fh.spotMcu': 'Sell surplus MCUs at the spot price. Keep enough stock for MCU orders due soon.',
+    'gl.Process node': 'The manufacturing generation, named in nanometers (7nm, 5nm, 3nm). Smaller nodes pack more transistors and sell for more, but start with lower yield.',
+    'gl.ATE': 'Automatic test equipment: computers with test heads that run electrical tests on every chip (makers include Advantest and Teradyne).',
+    'gl.AMHS / OHT': 'Automated material handling: overhead hoist transport vehicles run on ceiling rails and carry FOUPs between tools.',
+    'gl.FOUP': 'Front-opening unified pod: the sealed box that carries up to 25 wafers through the fab so they never touch room air.',
+    'gl.Bin map': 'A wafer map from CP testing that marks every die as pass or fail. The pattern of failures points to the tool that caused them.',
+    'gl.Stocker': 'An automated warehouse inside the fab that stores FOUPs between process steps.',
+    'gl.FFU': 'Fan filter unit: ceiling panels that blow filtered air down through the cleanroom to sweep particles away.',
+    'gl.Load port': 'The docking station on the front of a tool where a FOUP is placed and opened so the robot can take the wafers.',
     'coach.1': 'Tick the offers you want in Customer Orders. Not sure what to enter? Tap 💡 Example plan in the Quarter Plan. Adv. Packaging glowing red means CoWoS is the bottleneck.'
   });
 
@@ -137,6 +145,14 @@
     'fh.repay': '有多餘現金時還款（百萬美元），可減少利息並提高淨現金分數。',
     'fh.spotGpu': '把進行中訂單用不到的 GPU 賣掉。現貨價通常低於合約價，要留夠近期訂單要交的量。',
     'fh.spotMcu': '把多餘的 MCU 用現貨價賣掉，留夠近期 MCU 訂單的庫存。',
+    'gl.Process node': '製程世代，用奈米命名（7nm、5nm、3nm）。越先進能放越多電晶體、賣得越貴，但初期良率較低。',
+    'gl.ATE': '自動測試設備：帶測試頭的電腦，對每顆晶片做電性測試（廠商如 Advantest、Teradyne）。',
+    'gl.AMHS / OHT': '自動物料搬運系統：天車（OHT）在天花板軌道上行駛，在機台之間搬運 FOUP。',
+    'gl.FOUP': '前開式晶圓盒：最多裝 25 片晶圓的密封盒，讓晶圓在廠內移動時不接觸外部空氣。',
+    'gl.Bin map': 'CP 測試產生的晶圓圖，標出每顆 die 是好是壞。壞 die 的分布能看出是哪台機台出問題。',
+    'gl.Stocker': '廠內的自動倉儲，在製程步驟之間存放 FOUP。',
+    'gl.FFU': '風扇過濾單元：天花板上的面板，把過濾後的空氣往下吹，帶走無塵室裡的微粒。',
+    'gl.Load port': '機台前方的晶圓盒承載台：放上 FOUP 後會自動開盒，讓機械手臂取出晶圓。',
     'coach.1': '先在「客戶訂單」勾選要接的單。不知道怎麼填？按「本季計畫」裡的「💡 範例計畫」。「先進封裝」變紅代表 CoWoS 塞車。'
   });
 })(typeof self !== 'undefined' ? self : this);

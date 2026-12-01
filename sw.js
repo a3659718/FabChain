@@ -3,23 +3,24 @@
  * Network-first for every same-origin GET, falling back to the cache when offline.
  * Bump CACHE (and the ?v= query in index.html) on each release.
  */
-const CACHE = 'fabchain-v14';
+const CACHE = 'fabchain-v17';
 const ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=14',
-  './js/i18n.js?v=14',
-  './js/i18n-extra.js?v=14',
-  './js/i18n-round3.js?v=14',
-  './js/i18n-guide.js?v=14',
-  './js/icons.js?v=14',
-  './js/art.js?v=14',
-  './js/engine.js?v=14',
-  './js/fx.js?v=14',
-  './js/meta.js?v=14',
-  './js/guide.js?v=14',
-  './js/fab3d.js?v=14',
-  './js/ui.js?v=14',
+  './css/style.css?v=17',
+  './js/i18n.js?v=17',
+  './js/i18n-extra.js?v=17',
+  './js/i18n-round3.js?v=17',
+  './js/i18n-guide.js?v=17',
+  './js/icons.js?v=17',
+  './js/art.js?v=17',
+  './js/engine.js?v=17',
+  './js/fx.js?v=17',
+  './js/meta.js?v=17',
+  './js/guide.js?v=17',
+  './js/terms.js?v=17',
+  './js/fab3d.js?v=17',
+  './js/ui.js?v=17',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

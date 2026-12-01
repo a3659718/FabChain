@@ -127,6 +127,11 @@ and ship to customers around the world, while a crisis hits every two quarters.
    and warnings.
 5. Press **End Quarter**. A report shows the results and any new crisis.
 
+### Term tooltips
+Technical terms anywhere in the interface (CoWoS, HBM, EUV, CP/FT, RMA, D0, LTA, TSV, chiplet, SoIC, FOUP, AMHS…) have a
+dotted underline. Hover over one with a mouse, or tap it on a phone, to see a short explanation; tap anywhere else to
+close it. The same explanations are in the glossary (⋯ → Glossary).
+
 ### Other controls
 - **⋯ menu:** charts, achievements, records, glossary, copy a challenge link, export or import a save.
 - **Walk the fab floor** (Fab card or Fab node): WASD / arrow keys to move, drag or click to look, E to interact, Esc to
@@ -322,6 +327,8 @@ compression, caching, MIME types and security headers.
 ├── js/i18n-round3.js     text for forecasts, the rival and the EUV queue, plus packaging glossary terms
 ├── js/fx.js              animations: quarter playback, crisis effects, number tweens, toasts
 ├── js/meta.js            achievements, daily challenge seed, history charts, post-game analysis
+├── js/guide.js           explained example plan for the current quarter
+├── js/terms.js           dotted-underline term tooltips (hover on desktop, tap on phones)
 ├── js/fab3d.js           first-person 3D fab (three.js, loaded on demand) with operators and cowork tasks
 ├── js/art.js             detailed SVG illustrations of machines and materials
 ├── js/icons.js           small line icons for the map and labels
@@ -451,6 +458,9 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 |---|---|
 | ![歷史圖表](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="手機版 bin map 問答"> |
 
+### 名詞小方框說明
+介面上出現的專有名詞（CoWoS、HBM、EUV、CP／FT、RMA、D0、長約、TSV、Chiplet、SoIC、FOUP、天車⋯）都有**虛線底線**。電腦把滑鼠移上去、手機點一下，就會跳出小方框，用一兩句話說明這是什麼；點其他地方就會關閉。同樣的說明也收錄在「⋯ → 名詞解釋」。
+
 ### 範例計畫與欄位說明
 - **💡 範例計畫**：在「本季計畫」標題旁。它會依你**目前的狀況**算出一份合理的計畫，逐張卡片列出每個欄位的建議值與**計算理由**，例如「CoWoS 本季能封裝 12,000 顆；每片晶圓 60 × 70% ≈ 42 顆好 die，所以 12,000 ÷ 42 × 1.05 ≈ 301 片」。按「套用這份範例」會一次填好整份計畫，結束本季前任何數字都還能改。如果範例包含買設備，會註明淨利已扣除多少投資。
 - **每個欄位旁的「?」**：點開會說明這個欄位做什麼、怎麼判斷，以及常見的數值。
@@ -515,6 +525,8 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/i18n.js` | 中英文文字、產業背景、名詞解釋、教學提示 |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
 | `js/fx.js` | 季末播放動畫、危機特效、數字動畫、通知 |
+| `js/guide.js` | 本季範例計畫與每個數字的理由 |
+| `js/terms.js` | 名詞虛線底線與小方框說明（電腦滑過、手機點擊） |
 | `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
 | `js/fab3d.js` | 第一人稱 3D 晶圓廠與作業員合作任務（進入時才從 cdnjs 載入 three.js） |
 | `js/i18n-extra.js` | 上述新功能的中英文文字 |
