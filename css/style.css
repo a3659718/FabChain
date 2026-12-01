@@ -226,8 +226,11 @@ button, input, select { font: inherit; color: inherit; }
 .machine:hover { border-color: var(--c-equipment); }
 .machine-art { width: 150px; padding: 2px; }
 .mbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.field.with-art { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 10px; align-items: start; }
-.field.with-art > .field-art { grid-row: span 3; }
+/* drawing + name on the first row; the number input and hint use the full card width below */
+.field.with-art { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; align-items: center; }
+.field.with-art > .field-art { grid-row: 1; grid-column: 1; }
+.field.with-art > label { grid-row: 1; grid-column: 2; margin-bottom: 0; }
+.field.with-art > .num, .field.with-art > select, .field.with-art > .hint { grid-column: 1 / -1; }
 .field-art { width: 96px; padding: 2px; cursor: pointer; transition: border-color 0.15s, transform 0.15s; }
 .field-art:hover { border-color: var(--c-equipment); transform: translateY(-1px); }
 .linkbtn { background: none; border: 0; color: var(--c-equipment); cursor: pointer; padding: 0 0 8px; font: 600 12px var(--sans); }

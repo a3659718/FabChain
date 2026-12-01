@@ -3,16 +3,16 @@
  * Network-first for every same-origin GET, falling back to the cache when offline.
  * Bump CACHE (and the ?v= query in index.html) on each release.
  */
-const CACHE = 'fabchain-v5';
+const CACHE = 'fabchain-v6';
 const ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=5',
-  './js/i18n.js?v=5',
-  './js/icons.js?v=5',
-  './js/art.js?v=5',
-  './js/engine.js?v=5',
-  './js/ui.js?v=5',
+  './css/style.css?v=6',
+  './js/i18n.js?v=6',
+  './js/icons.js?v=6',
+  './js/art.js?v=6',
+  './js/engine.js?v=6',
+  './js/ui.js?v=6',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',
