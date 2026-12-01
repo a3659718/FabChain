@@ -114,10 +114,14 @@
     tutorial: { seed: 20240101, deck: ['none', 'resistShortage', 'aiBoom', 'earthquake', 'cowosCrunch'], startCash: 800e6, coach: true },
     aiBoom: { seed: 2023, deck: ['aiBoom', 'cowosCrunch', 'aiBoom', 'resistShortage', 'exportBlock:l3'], gpuDemandGrowth: 0.1 },
     geoStorm: { seed: 8817, deck: ['exportBlock:l2', 'typhoon', 'earthquake', 'exportBlock:eq', 'exportBlock:l2'], startCash: 700e6 },
-    marketLinked: { seed: null, deck: 'shuffleStandard', needsMarketData: true }
+    marketLinked: { seed: null, deck: 'shuffleStandard', needsMarketData: true },
+    // Same seed for everyone on a given day; the UI passes the YYYYMMDD seed
+    daily: { seed: null, deck: 'shuffleStandard' }
   };
 
   const LIMIT_KEYS = ['capacity', 'blueprints', 'wafers', 'resist'];
+  /** Caps on cowork bonuses (absolute yield points, capacity fractions). */
+  const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05 };
 
   const CUSTOMERS = {
     gpu: ['Hyperscaler Alpha', 'AI Lab Borealis', 'Cloud Cirrus', 'Sovereign AI Delta', 'Model Forge Inc.'],
@@ -316,7 +320,13 @@
       repay: clampInt(d.repay, 0, 800),
       spotGpu: clampInt(d.spotGpu, 0, 1000000),
       spotMcu: clampInt(d.spotMcu, 0, 100000000),
-      acceptOrders: Array.isArray(d.acceptOrders) ? d.acceptOrders.slice() : []
+      acceptOrders: Array.isArray(d.acceptOrders) ? d.acceptOrders.slice() : [],
+      // one-quarter bonuses earned by coworking with operators in the first-person fab
+      cowork: {
+        yield: clamp(Number((d.cowork || {}).yield) || 0, 0, COWORK_MAX.yield),
+        capacity: clamp(Number((d.cowork || {}).capacity) || 0, 0, COWORK_MAX.capacity),
+        cowos: clamp(Number((d.cowork || {}).cowos) || 0, 0, COWORK_MAX.cowos)
+      }
     };
     CONFIG.equipmentOrder.forEach((k) => { out[k] = clampInt(d[k], 0, 5); });
     SITES.forEach((s) => { out['gpuStarts' + s] = clampInt(d['gpuStarts' + s], 0, 100000); });
@@ -397,12 +407,12 @@
     const P = CONFIG.products.gpu;
     const area = P.dieArea * CONFIG.arch[arch || 'mono'].areaFactor;
     const y = Math.exp(-area * state.d0[node] * CONFIG.sites[site].d0Mult);
-    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty, 0.05, 0.99);
+    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty + (m.coworkYield || 0), 0.05, 0.99);
   }
   function mcuYield(state, m) {
     const P = CONFIG.products.mcu;
     const y = Math.min(P.maxYield, Math.exp(-P.dieArea * state.d0.mcu));
-    return clamp(y - m.twYieldPenalty - m.globalYieldPenalty, 0.05, 0.99);
+    return clamp(y - m.twYieldPenalty - m.globalYieldPenalty + (m.coworkYield || 0), 0.05, 0.99);
   }
   function wipYield(state, m, w) {
     return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m);
@@ -572,6 +582,29 @@
     };
   }
 
+  /** Utilization, yields and the binding bottleneck of one resolved quarter (for charts and analysis). */
+  function quarterMetrics(report) {
+    const st = report.stats;
+    let started = 0;
+    let cap = 0;
+    SITES.forEach((k) => { started += st.fab.gpu[k].started; cap += st.fab.gpu[k].capacity; });
+    const util = {
+      fab: cap > 0 ? started / cap : 0,
+      cowos: st.packaging.gpu.capacity > 0 ? st.packaging.gpu.load / st.packaging.gpu.capacity : 0,
+      test: st.testing.hoursCap > 0 ? st.testing.hoursNeeded / st.testing.hoursCap : 0
+    };
+    let bottleneck = null;
+    let worst = 1.0001;
+    Object.keys(util).forEach((k) => { if (util[k] > worst) { worst = util[k]; bottleneck = k; } });
+    if (!bottleneck && st.packaging.gpu.hbmLimited) bottleneck = 'hbm';
+    return {
+      util, bottleneck, yieldGpu: st.fab.yields.TW, yieldMcu: st.fab.yields.mcu,
+      shipped: { gpu: st.testing.gpu.passed, mcu: st.testing.mcu.passed },
+      escaped: st.testing.gpu.escaped + st.testing.mcu.escaped,
+      completed: st.market.completed, failed: st.market.failed
+    };
+  }
+
   /* ---------- the core turn ---------- */
   function resolveQuarter(state, rawDecisions, opts) {
     opts = opts || {};
@@ -636,6 +669,8 @@
       }
     }
     const m = getModifiers(state, q);
+    m.coworkYield = d.cowork.yield;
+    m.cowosFactor *= 1 + d.cowork.cowos;
 
     // 4. Field returns
     settleRma(state, report, log);
@@ -816,7 +851,8 @@
     };
     const gpuCov = { get: () => state.fab.coverage.gpu[node], set: (v) => { state.fab.coverage.gpu[node] = v; } };
     SITES.forEach((s) => {
-      fabStats.gpu[s] = startLot('gpu', s, d['gpuStarts' + s], state.sites[s].adv, gpuCov);
+      const advCap = Math.floor(state.sites[s].adv * (s === 'TW' ? 1 + d.cowork.capacity : 1));
+      fabStats.gpu[s] = startLot('gpu', s, d['gpuStarts' + s], advCap, gpuCov);
       fabStats.yields[s] = gpuYield(state, m, s, node, arch);
     });
     const mcuCov = { get: () => state.fab.coverage.mcu, set: (v) => { state.fab.coverage.mcu = v; } };
@@ -991,7 +1027,9 @@
     const record = () => {
       state.history.push({
         quarter: q, cash: state.cash, loan: state.loan, reputation: state.reputation,
-        revenue: report.revenue, cost: report.totalCost, profit: report.profit, opProfit: report.opProfit
+        revenue: report.revenue, cost: report.totalCost, profit: report.profit, opProfit: report.opProfit,
+        costs: Object.assign({}, report.costs), metrics: quarterMetrics(report),
+        event: report.event ? report.event.id : null
       });
     };
     if (opts.preview) return finish();
@@ -1036,7 +1074,7 @@
   }
 
   return {
-    CONFIG, SCENARIOS, PRODUCTS, SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
+    CONFIG, SCENARIOS, COWORK_MAX, PRODUCTS, SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,

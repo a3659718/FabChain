@@ -10,6 +10,12 @@
   const I18N = window.FabI18n;
   const ICO = window.FabIcons;
   const ART = window.FabArt;
+  const FX = window.FabFX;
+  const META = window.FabMeta;
+  const WALK = window.FabWalk;
+  let coworkDone = [];
+  let busy = false;
+  const hudPrev = { cash: null, rep: null };
   const t = I18N.t;
   // Embedded mode (claude.ai artifact): no service worker or file downloads; links carry only #hash
   const EMBED = !!window.FABCHAIN_EMBED;
@@ -229,6 +235,7 @@
         esc(t(CARD_TITLE[card.node])) + '<small>' + esc(CARD_SUB[card.node]) + '</small></h3>';
       if (card.node === 'equipment') html += '<button type="button" class="linkbtn" data-showroom="euv">' + esc(t('ui.viewMachines')) + ' →</button>';
       if (card.node === 'materials') html += '<button type="button" class="linkbtn mat" data-showroom="wafer">' + esc(t('ui.viewMaterials')) + ' →</button>';
+      if (card.node === 'fab') html += '<button type="button" class="linkbtn walk" data-walk="1">' + esc(t('ui.walkFab')) + ' →</button><small class="hint cowork-hint" id="cowork-hint"></small>';
       card.fields.forEach((f) => {
         const id = 'in-' + f.key;
         const artKey = FIELD_ART[f.key];
@@ -274,6 +281,7 @@
       });
     });
     $$('[data-showroom]', host).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
+    $$('[data-walk]', host).forEach((b) => b.addEventListener('click', openFabWalk));
     $('#btn-end').addEventListener('click', endQuarter);
   }
 
@@ -286,7 +294,7 @@
   }
 
   function readDecisions() {
-    const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [] };
+    const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [], cowork: decisions ? decisions.cowork : null };
     $$('[data-key]').forEach((el) => {
       const k = el.dataset.key;
       if (k.indexOf('leg_') === 0) d.legMode[k.slice(4)] = el.value;
@@ -589,7 +597,7 @@
         E.NODES.forEach((n) => { h += row(t('i.d0', { node: t('node.' + n) }), s.d0[n].toFixed(3)); });
         break;
       case 'fab': {
-        h += '<p>' + t('i.fab') + '</p>';
+        h += '<p>' + t('i.fab') + '</p><button type="button" class="linkbtn walk" data-walk="1">' + esc(t('ui.walkFab')) + ' →</button>';
         E.SITES.forEach((k) => {
           const f = st.fab.gpu[k];
           if (s.sites[k].adv <= 0 && f.requested === 0) return;
@@ -732,6 +740,7 @@
     const box = $('#inspector');
     box.innerHTML = inspectorHtml(selectedNode);
     $$('[data-showroom]', box).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
+    $$('[data-walk]', box).forEach((b) => b.addEventListener('click', openFabWalk));
   }
 
   /* ================= HUD, orders, log, projection ================= */
@@ -739,7 +748,8 @@
     $('#hud-quarter').textContent = 'Q' + state.quarter + ' / ' + C.totalQuarters;
     $('#hud-qbar').style.width = (state.quarter / C.totalQuarters * 100) + '%';
     const cashEl = $('#hud-cash');
-    cashEl.textContent = money(state.cash);
+    FX.tweenNumber(cashEl, hudPrev.cash, state.cash, money);
+    hudPrev.cash = state.cash;
     cashEl.className = state.cash < 0 ? 'bad' : '';
     const last = state.history[state.history.length - 1];
     const delta = $('#hud-cash-delta');
@@ -747,7 +757,8 @@
       delta.textContent = (last.profit >= 0 ? '▲ ' : '▼ ') + money(Math.abs(last.profit)) + ' ' + t('ui.lastQ');
       delta.className = 'delta ' + (last.profit >= 0 ? 'good' : 'bad');
     } else delta.textContent = '';
-    $('#hud-rep').textContent = state.reputation.toFixed(0) + ' / 100';
+    FX.tweenNumber($('#hud-rep'), hudPrev.rep, state.reputation, (v) => v.toFixed(0) + ' / 100');
+    hudPrev.rep = state.reputation;
     const rb = $('#hud-repbar');
     rb.style.width = state.reputation + '%';
     rb.className = state.reputation < 35 ? 'bad' : state.reputation < 60 ? 'warn' : 'good';
@@ -891,7 +902,18 @@
       '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3" class="cash-dot"/>';
   }
 
+  function coworkText() {
+    const c = decisions.cowork || {};
+    const parts = [];
+    if (c.yield > 0) parts.push(t('cw.yield', { v: (c.yield * 100).toFixed(1) }));
+    if (c.capacity > 0) parts.push(t('cw.capacity', { v: Math.round(c.capacity * 100) }));
+    if (c.cowos > 0) parts.push(t('cw.cowos', { v: Math.round(c.cowos * 100) }));
+    return parts.length ? '<b class="good">' + t('h.cowork', { list: parts.join(' · ') }) + '</b>' : t('ui.walkHint');
+  }
+
   function renderHints() {
+    const cwh = $('#cowork-hint');
+    if (cwh) cwh.innerHTML = coworkText();
     ALL_FIELDS.forEach((f) => {
       const el = $('#hint-' + f.key);
       if (el && f.hint) el.innerHTML = f.hint();
@@ -930,8 +952,31 @@
     $('#btn-end-mobile').disabled = over;
   }
 
-  function endQuarter() {
-    if (state.gameOver) return;
+  function playbackSteps(r) {
+    const st = r.stats;
+    const starts = E.SITES.reduce((a, k) => a + st.fab.gpu[k].started, 0) + st.fab.mcu.started;
+    const good = st.fab.out.gpu.good + st.fab.out.mcu.good;
+    const packed = st.packaging.gpu.processed + st.packaging.mcu.processed;
+    const back = st.packaging.gpu.backlog;
+    const passed = st.testing.gpu.passed + st.testing.mcu.passed;
+    return [
+      { node: 'materials', link: 'l1', text: t('pb.starts', { n: cnt(starts) }) },
+      { node: 'fab', link: 'l2', text: t('pb.fab', { n: cnt(good) }) },
+      { node: 'packaging', link: 'pkg', text: t('pb.pkg', { n: cnt(packed) }) + (back > 0 ? '  ' + t('pb.backlog', { n: cnt(back) }) : ''), cls: back > 0 ? 'warn' : '' },
+      { node: 'testing', link: 'l3', text: t('pb.test', { n: cnt(passed) }) },
+      { node: 'market', link: null, text: t('pb.rev', { v: money(r.revenue) }), cls: 'gold' }
+    ];
+  }
+
+  function announce(list) {
+    (list || []).forEach((a) => FX.toast(t('ui.achUnlocked'), a.icon + ' ' + t('ach.' + a.id + '.name'), 'ach'));
+  }
+
+  async function endQuarter() {
+    if (state.gameOver || busy) return;
+    busy = true;
+    $('#btn-end').disabled = true;
+    $('#btn-end-mobile').disabled = true;
     decisions = readDecisions();
     const report = E.resolveQuarter(state, decisions);
     E.ONE_SHOT_KEYS.forEach((k) => { decisions[k] = 0; });
@@ -939,9 +984,65 @@
     decisions.gpuArch = state.gpuArch;
     decisions.rdProject = 'none';
     decisions.acceptOrders = [];
+    decisions.cowork = { yield: 0, capacity: 0, cowos: 0 };
+    coworkDone = [];
     save();
-    renderAll();
+    try {
+      // replay the quarter on the (not yet refreshed) map, then show the new state
+      await FX.playQuarter(playbackSteps(report), t('ui.skip'));
+      renderAll();
+      if (report.event && !state.gameOver) await FX.crisis(report.event, t('ev.' + report.event.id + '.name'));
+    } finally {
+      busy = false;
+      renderAll();
+    }
     if (state.gameOver) { addRecord(state.outcome); showGameOver(); } else showQuarterReport(report);
+    announce(META.evaluate({ state, report, over: state.gameOver }));
+  }
+
+  /** Context for the first-person fab: machine counts, the plan's bottleneck and the active crisis. */
+  function openFabWalk() {
+    const st = preview.report.stats;
+    const m = mods();
+    const util = {
+      cowos: st.packaging.gpu.load / Math.max(1, st.packaging.gpu.capacity),
+      test: st.testing.hoursNeeded / Math.max(1, st.testing.hoursCap),
+      fab: E.SITES.reduce((a, k) => (st.fab.gpu[k].capacity > 0 ? Math.max(a, st.fab.gpu[k].requested / st.fab.gpu[k].capacity) : a), 0)
+    };
+    let bn = null;
+    let worst = 1.0001;
+    Object.keys(util).forEach((k) => { if (util[k] > worst) { worst = util[k]; bn = k; } });
+    if (!bn && st.packaging.gpu.hbmLimited) bn = 'hbm';
+    const live = state.activeEvents.filter((e) => state.quarter >= e.startQuarter && state.quarter <= e.endQuarter);
+    WALK.open({
+      t,
+      context: {
+        quarter: state.quarter,
+        euv: 1 + installedCount('euv'),
+        duv: 2 + installedCount('duv'),
+        yieldCrisis: E.hasYieldPenalty(m),
+        crisisName: live.length ? t('ev.' + live[0].id + '.name') : '',
+        bottleneck: bn ? t('an.bn.' + bn) : '',
+        tip: t('fw.tipDefault')
+      },
+      done: coworkDone,
+      onBonus: (key, amount, task) => {
+        const c = decisions.cowork || (decisions.cowork = { yield: 0, capacity: 0, cowos: 0 });
+        c[key] = Math.min(E.COWORK_MAX[key], (c[key] || 0) + amount);
+        if (coworkDone.indexOf(task) < 0) coworkDone.push(task);
+        save();
+        announce(META.evaluate({ state, cowork: true }));
+      },
+      onClose: () => { refreshPreview(); }
+    });
+  }
+
+  function showCharts() {
+    openModal('<h2 id="modal-title">' + t('ui.charts') + '</h2><div class="charts">' + META.chartsHtml(state, t, money) + '</div>', [{ label: t('ui.close'), primary: true }]);
+  }
+
+  function showAchievements() {
+    openModal('<h2 id="modal-title">' + t('ui.achievements') + '</h2>' + META.achievementsHtml(t), [{ label: t('ui.close'), primary: true }]);
   }
 
   /* ================= modals ================= */
@@ -1016,12 +1117,16 @@
       '<div><span>' + t('ui.totalRevenue') + '</span><b>' + money(o.totalRevenue) + '</b></div>' +
       '<div><span>' + t('ui.score') + '</span><b>' + o.score + '</b></div></div>' +
       (o.roic != null ? '<p>' + t('ui.roic') + ': <b>' + (o.roic * 100).toFixed(0) + '%</b></p>' : '') +
-      '<p>' + t('ui.ordersSummary', { done: o.done, failed: o.failed }) + '</p><h3>' + t('ui.records') + '</h3>' + recordsHtml(5);
+      '<p>' + t('ui.ordersSummary', { done: o.done, failed: o.failed }) + '</p>' +
+      '<h2 class="an-title">' + t('ui.analysis') + '</h2>' + META.analysisHtml(state, t, money) +
+      '<h3>' + t('ui.records') + '</h3>' + recordsHtml(5);
     openModal(h, [
       { label: t('ui.playAgain'), primary: true, onClick: showNewGame },
+      { label: t('ui.charts'), onClick: showCharts },
       { label: t('ui.shareChallenge'), onClick: () => copyLink(challengeLink(o.scenarioId, o.seed)) },
       { label: t('ui.reviewBoard') }
     ]);
+    META.hydrate($('#modal-body'));
   }
 
   function showHelp(tab) {
@@ -1054,6 +1159,8 @@
 
   function showMore() {
     const h = '<h2 id="modal-title">' + t('ui.more') + '</h2><div class="menu">' +
+      '<button type="button" class="btn ghost" id="m-charts">' + t('ui.charts') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-ach">' + t('ui.achievements') + '</button>' +
       '<button type="button" class="btn ghost" id="m-records">' + t('ui.records') + '</button>' +
       '<button type="button" class="btn ghost" id="m-glossary">' + t('ui.glossary') + '</button>' +
       '<button type="button" class="btn ghost" id="m-share">' + t('ui.shareChallenge') + '</button>' +
@@ -1062,13 +1169,15 @@
     openModal(h, [{ label: t('ui.close'), primary: true }]);
     $('#m-records').addEventListener('click', () => openModal('<h2 id="modal-title">' + t('ui.records') + '</h2>' + recordsHtml(20), [{ label: t('ui.close'), primary: true }]));
     $('#m-glossary').addEventListener('click', () => showHelp('glossary'));
+    $('#m-charts').addEventListener('click', showCharts);
+    $('#m-ach').addEventListener('click', showAchievements);
     $('#m-share').addEventListener('click', () => copyLink(challengeLink(state.scenarioId, state.seed)));
     $('#m-export').addEventListener('click', exportSave);
     $('#m-import').addEventListener('click', () => { closeModal(); $('#import-file').click(); });
   }
 
   /* ================= persistence ================= */
-  function save() { store.set(SAVE_KEY, JSON.stringify({ state, decisions })); }
+  function save() { store.set(SAVE_KEY, JSON.stringify({ state, decisions, coworkDone })); }
   function validSave(data) {
     return data && data.state && data.state.version === C.version && Array.isArray(data.state.orders) && data.state.sites;
   }
@@ -1130,8 +1239,10 @@
   }
 
   function startNewGame(scenarioId, seed) {
+    if (scenarioId === 'daily') seed = META.dailySeed();
     const begin = (marketData) => {
       state = E.newGame({ scenario: scenarioId, seed, marketData });
+      coworkDone = [];
       decisions = E.suggestedDecisions();
       selectedNode = 'fab';
       save();
@@ -1187,6 +1298,7 @@
     if (saved) {
       state = saved.state;
       decisions = E.normalizeDecisions(saved.decisions);
+      coworkDone = Array.isArray(saved.coworkDone) ? saved.coworkDone : [];
     } else {
       state = E.newGame({ scenario: 'standard' });
       decisions = E.suggestedDecisions();
