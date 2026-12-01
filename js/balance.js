@@ -48,8 +48,15 @@
         if (s.unlocked.N3) d.gpuNode = 'N3';
         if (s.unlocked.chiplet) d.gpuArch = 'chiplet';
       }
+      // packaging route variants
+      const pk = opts && opts.pkg;
+      if (pk === 'cowosR') d.pkgTech = 'cowosR';
+      if (pk === 'tcncf') d.hbmStack = 'tcncf';
+      if (pk === 'cowosL') { if (q === 1) d.rdProject = 'cowosL'; if (s.unlocked.cowosL) d.pkgTech = 'cowosL'; }
+      if (pk === 'soic') { if (q === 1) d.rdProject = 'hybrid'; if (s.unlocked.hybrid) { d.pkgTech = 'soic'; d.hbmStack = 'hybrid'; } }
+      const techKey = d.pkgTech && (!E.CONFIG.pkgTech[d.pkgTech].unlock || s.unlocked[E.CONFIG.pkgTech[d.pkgTech].unlock]) ? d.pkgTech : 'cowosS';
       const node = d.gpuNode;
-      const cowos = s.capacity.cowos * m.cowosFactor;
+      const cowos = s.capacity.cowos * m.cowosFactor * E.CONFIG.pkgTech[techKey].capacity;
       const y = E.gpuYield(s, m, 'TW', node, d.gpuArch);
       const wafersForCowos = Math.round(cowos * 1.05 / (60 * y));
       let left = wafersForCowos;
@@ -80,7 +87,11 @@
       return d;
     },
     n3(s) { return STRATEGIES.grow(s, { n3: true }); },
-    geo(s) { return STRATEGIES.grow(s, { geo: true }); }
+    geo(s) { return STRATEGIES.grow(s, { geo: true }); },
+    cowosR(s) { return STRATEGIES.grow(s, { pkg: 'cowosR' }); },
+    tcncf(s) { return STRATEGIES.grow(s, { pkg: 'tcncf' }); },
+    cowosL(s) { return STRATEGIES.grow(s, { pkg: 'cowosL' }); },
+    soic(s) { return STRATEGIES.grow(s, { pkg: 'soic' }); }
   };
 
   function play(scenario, seed, strat) {

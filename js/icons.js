@@ -93,6 +93,7 @@
     waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm', hbmGen: 'hbm',
     euv: 'euv', duv: 'duv', cowos: 'cowos', tester: 'tester', fabKR: 'fab', fabUS: 'fab',
     gpuStartsTW: 'wafer', gpuStartsKR: 'wafer', gpuStartsUS: 'wafer', mcuStarts: 'wafer', dispatchEngineers: 'wrench',
+    pkgTech: 'cowos', hbmStack: 'hbm',
     testMode: 'tester', sampleCoverage: 'tester',
     leg_l1: 'ship', leg_l2: 'ship', leg_l3: 'plane', leg_l4: 'ship',
     borrow: 'bank', repay: 'bank', spotGpu: 'globe', spotMcu: 'globe'

@@ -133,9 +133,26 @@
   function transitCargo(leg, kind) {
     return state.transit.filter((x) => x.leg === leg).reduce((s, x) => s + x.cargo[kind], 0);
   }
+  const signed = (v, digits) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(digits || 0);
+  function pkgHint(tc, descKey) {
+    return t('h.pkgTech', { cap: '×' + tc.capacity.toFixed(2), y: signed(tc.yieldAdj * 100), cost: '×' + tc.costMult.toFixed(2), v: signed(tc.vmAdd * 100) + '%' }) +
+      '<br><span class="muted">' + t(descKey) + '</span>';
+  }
+  function stackHint(sk, descKey) {
+    const price = (sk.priceDelta > 0 ? '+' : sk.priceDelta < 0 ? '−' : '±') + '$' + Math.abs(sk.priceDelta);
+    return t('h.hbmStack', { price, y: signed(sk.yieldAdj * 100, 1), v: signed(sk.vmAdd * 100) + '%' }) +
+      '<br><span class="muted">' + t(descKey) + '</span>';
+  }
+
+  /** Unlocked now, or R&D finishing this quarter (the engine unlocks it before the plan is applied). */
+  function isUnlocked(key) {
+    if (state.unlocked[key]) return true;
+    return state.pendingRd.some((r) => C.rdUnlock[r.project] === key && r.readyQuarter <= state.quarter);
+  }
+
   function rdStatus(project) {
-    const key = project === 'n3' ? 'N3' : 'chiplet';
-    if (state.unlocked[key]) return t('ui.unlocked');
+    const key = C.rdUnlock[project];
+    if (isUnlocked(key)) return t('ui.unlocked');
     if (state.pendingRd.some((r) => r.project === project)) return t('ui.inProgress');
     return null;
   }
@@ -144,21 +161,22 @@
     {
       node: 'design', fields: [
         { key: 'gpuNode', type: 'select',
-          options: () => E.NODES.map((n) => [n, t('node.' + n) + (n === 'N3' && !state.unlocked.N3 ? ' (' + t('ui.locked') + ')' : ''), n === 'N3' && !state.unlocked.N3]),
+          options: () => E.NODES.map((n) => [n, t('node.' + n) + (n === 'N3' && !isUnlocked('N3') ? ' (' + t('ui.locked') + ')' : ''), n === 'N3' && !isUnlocked('N3')]),
           hint: () => {
             const n = decisions.gpuNode;
             const cyc = C.nodes[n].cycle > 1 ? ' · <b class="warn">' + t('h.cycle', { n: C.nodes[n].cycle }) + '</b>' : '';
             return t('h.node', { y: pct(E.gpuYield(state, mods(), 'TW', n, decisions.gpuArch)), v: C.nodes[n].valueMult, cost: money(C.nodes[n].processCost) }) + cyc;
           } },
         { key: 'gpuArch', type: 'select',
-          options: () => [['mono', t('arch.mono')], ['chiplet', t('arch.chiplet') + (!state.unlocked.chiplet ? ' (' + t('ui.locked') + ')' : ''), !state.unlocked.chiplet]],
+          options: () => [['mono', t('arch.mono')], ['chiplet', t('arch.chiplet') + (!isUnlocked('chiplet') ? ' (' + t('ui.locked') + ')' : ''), !isUnlocked('chiplet')]],
           hint: () => t('h.arch') },
         { key: 'rdProject', type: 'select',
-          options: () => [['none', t('opt.none')]].concat(['n3', 'chiplet'].map((p) => {
+          options: () => [['none', t('opt.none')]].concat(['n3', 'chiplet', 'cowosL', 'hybrid'].map((p) => {
             const st = rdStatus(p);
             return [p, t('rd.' + p) + (st ? ' — ' + st : ''), !!st];
           })),
-          hint: () => t('h.rd', { n3: money(C.rd.n3.cost), ch: money(C.rd.chiplet.cost) }) },
+          hint: () => t('h.rd', { n3: money(C.rd.n3.cost), ch: money(C.rd.chiplet.cost) }) + '<br>' +
+            t('h.rdPkg', { l: money(C.rd.cowosL.cost), hb: money(C.rd.hybrid.cost) }) },
         { key: 'gpuBlueprints', min: 0, max: 20, step: 1,
           hint: () => t('h.blueprints', { cost: money(P.gpu.blueprintCost), cov: cnt(P.gpu.blueprintCoverage), have: cnt(state.fab.coverage.gpu[decisions.gpuNode]) }) },
         { key: 'mcuBlueprints', min: 0, max: 20, step: 1,
@@ -202,6 +220,24 @@
       ])
     },
     {
+      node: 'packaging', fields: [
+        { key: 'pkgTech', type: 'select',
+          options: () => Object.keys(C.pkgTech).map((k) => {
+            const u = C.pkgTech[k].unlock;
+            const locked = u && !isUnlocked(u);
+            return [k, t('pkgt.' + k) + (locked ? ' (' + t('ui.locked') + ')' : ''), locked];
+          }),
+          hint: () => pkgHint(C.pkgTech[decisions.pkgTech], 'pkgtd.' + decisions.pkgTech) },
+        { key: 'hbmStack', type: 'select',
+          options: () => Object.keys(C.hbmStack).map((k) => {
+            const u = C.hbmStack[k].unlock;
+            const locked = u && !isUnlocked(u);
+            return [k, t('hbms.' + k) + (locked ? ' (' + t('ui.locked') + ')' : ''), locked];
+          }),
+          hint: () => stackHint(C.hbmStack[decisions.hbmStack], 'hbmsd.' + decisions.hbmStack) }
+      ]
+    },
+    {
       node: 'testing', fields: [
         { key: 'testMode', type: 'select', options: () => [['strict', t('opt.strict')], ['fast', t('opt.fast')]],
           hint: () => { const tp = E.testParams(decisions); return t('h.test', { c: pct(tp.catchRate), t: tp.timeFactor.toFixed(2) }); } },
@@ -224,8 +260,8 @@
       ]
     }
   ];
-  const CARD_TITLE = { design: 'card.design', materials: 'card.materials', equipment: 'card.equipment', fab: 'card.fab', testing: 'card.testing', logistics: 'card.logistics', finance: 'card.finance' };
-  const CARD_SUB = { design: 'US · TW', materials: 'JP · DE · KR', equipment: 'NL · US · JP', fab: 'TW · KR · US', testing: 'CP + FT', logistics: '✈ / ⛴', finance: '$' };
+  const CARD_TITLE = { design: 'card.design', materials: 'card.materials', equipment: 'card.equipment', fab: 'card.fab', packaging: 'card.packaging', testing: 'card.testing', logistics: 'card.logistics', finance: 'card.finance' };
+  const CARD_SUB = { design: 'US · TW', materials: 'JP · DE · KR', equipment: 'NL · US · JP', fab: 'TW · KR · US', packaging: 'TW · MY', testing: 'CP + FT', logistics: '✈ / ⛴', finance: '$' };
   const ALL_FIELDS = [];
   CARDS.forEach((c) => c.fields.forEach((f) => ALL_FIELDS.push(f)));
 
@@ -436,7 +472,7 @@
         const g = st.packaging.gpu;
         const mc = st.packaging.mcu;
         return {
-          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
+          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('pkgt.' + (st.packaging.tech || 'cowosS')) + ' · ' + t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
           util: Math.max(g.load / Math.max(1, g.capacity), mc.load / Math.max(1, mc.capacity)),
           bottleneck: g.backlog > 0 || mc.backlog > 0
         };
@@ -586,7 +622,7 @@
         h += '<p>' + t('i.design') + '</p>' + row(t('i.currentNode'), t('node.' + s.gpuNode)) + row(t('i.arch'), t('arch.' + s.gpuArch));
         E.NODES.forEach((n) => { h += row(t('i.coverage', { node: t('node.' + n) }), cnt(s.fab.coverage.gpu[n])); });
         h += row(t('i.coverage', { node: 'MCU 28nm' }), cnt(s.fab.coverage.mcu));
-        ['n3', 'chiplet'].forEach((p) => { h += row(t('i.rd') + ' · ' + t('rd.' + p), rdStatus(p) || t('ui.locked')); });
+        ['n3', 'chiplet', 'cowosL', 'hybrid'].forEach((p) => { h += row(t('i.rd') + ' · ' + t('rd.' + p), rdStatus(p) || t('ui.locked')); });
         break;
       case 'materials':
         h += '<p>' + t('i.materials') + '</p>' + materialsGallery() + row(t('i.rawWafers'), cnt(s.fab.rawWafers)) + row(t('i.resist'), cnt(s.fab.resist)) +
@@ -629,7 +665,9 @@
             row(t('i.backlog'), cnt(k.backlog), k.backlog > 0 ? 'bad' : '') + row(t('i.wasted'), cnt(k.wastedOnBad), k.wastedOnBad > 100 ? 'warn' : '') +
             row(t('i.pkgYield'), pct(k.yieldEff));
         });
-        h += row(t('i.hbm'), cnt(st.packaging.hbmStock), st.packaging.gpu.hbmLimited ? 'bad' : '');
+        h += row(t('i.hbm'), cnt(st.packaging.hbmStock), st.packaging.gpu.hbmLimited ? 'bad' : '') +
+          row(t('i.pkgTech'), t('pkgt.' + (st.packaging.tech || 'cowosS'))) +
+          row(t('i.hbmStack'), t('hbms.' + (st.packaging.stack || 'mrmuf')));
         break;
       case 'testing': {
         const x = st.testing;
@@ -660,7 +698,8 @@
   const MATERIALS = ['wafer', 'resist', 'hbm'];
   const FIELD_ART = {
     euv: 'euv', duv: 'duv', cowos: 'cowos', tester: 'tester', fabKR: 'fabKR', fabUS: 'fabUS',
-    waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm'
+    waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm',
+    pkgTech: 'cowos', hbmStack: 'hbm'
   };
   function artName(k) { return MATERIALS.indexOf(k) >= 0 ? t('mat.' + k) : t('eq.' + k); }
 
@@ -1014,6 +1053,8 @@
     E.ONE_SHOT_KEYS.forEach((k) => { decisions[k] = 0; });
     decisions.gpuNode = state.gpuNode;
     decisions.gpuArch = state.gpuArch;
+    decisions.pkgTech = state.pkgTech || 'cowosS';
+    decisions.hbmStack = state.hbmStack || 'mrmuf';
     decisions.rdProject = 'none';
     decisions.acceptOrders = [];
     decisions.cowork = { yield: 0, capacity: 0, cowos: 0 };

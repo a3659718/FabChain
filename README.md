@@ -112,6 +112,7 @@ and ship to customers around the world, while a crisis hits every two quarters.
    | Materials | Raw wafers, photoresist, HBM kits, HBM generation |
    | Equipment & Sites | EUV, DUV, CoWoS lines, ATE testers, new fab modules in Korea / USA |
    | Foundry / Fab | GPU wafer starts per site, MCU wafer starts, dispatch field engineers |
+   | Advanced Packaging | GPU packaging technology (CoWoS-S / R / L, SoIC) and HBM stacking method |
    | Testing / OSAT | Strict test or fast sampling, sampling coverage |
    | Logistics | Air or sea for each of the four shipping lanes |
    | Finance | Borrow, repay, sell surplus chips on the spot market |
@@ -167,6 +168,26 @@ Four lanes: Materials → Fab (JP/DE → TW), Fab → Packaging (TW → MY), HBM
 OSAT → Customers.
 - **Air:** arrives the same quarter at 3× the sea freight rate.
 - **Sea:** arrives one quarter later.
+
+### Packaging route
+The **Advanced Packaging** card chooses how GPUs are packaged. CoWoS-S with MR-MUF HBM is the default and keeps the
+original balance; the other routes trade capacity, yield and cost for chip value.
+
+| Packaging technology | Packages per CoWoS line | Packaging yield | Packaging cost | Chip value | Unlock |
+|---|---|---|---|---|---|
+| CoWoS-S (silicon interposer) | ×1.00 | — | ×1.00 | — | start |
+| CoWoS-R (RDL interposer) | ×1.15 | +2 pts | ×0.80 | −8% | start |
+| CoWoS-L (silicon bridges) | ×0.85 | −3 pts | ×1.35 | +25% | R&D $80M, 1 quarter |
+| SoIC + CoWoS (3D hybrid bonding) | ×0.70 | −6 pts | ×1.60 | +55% | R&D $120M, 2 quarters |
+
+| HBM stacking | HBM kit price | Packaging yield | Chip value | Unlock |
+|---|---|---|---|---|
+| MR-MUF (mass reflow) | — | — | — | start |
+| TC-NCF (thermo-compression) | −$120 | −1.5 pts | — | start |
+| Hybrid-bonded 16-Hi | +$700 | −3 pts | +20% | same hybrid-bonding R&D |
+
+Bot results over 40 seeds (standard scenario, average score): CoWoS-S 1478, CoWoS-R 1502, TC-NCF 1472,
+CoWoS-L 1485, SoIC + hybrid HBM 1573. Research that finishes this quarter can be selected in this quarter's plan.
 
 ### Market dynamics
 - **Demand forecast:** the Orders panel shows the expected order volume for the next two quarters as a range. The error
@@ -362,7 +383,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | **本季損益預估** | 計畫區最後 | 預估營收、生產成本、物流、資本支出、費用、RMA 與罰款、本季淨利、季末現金，加上現金走勢小圖與 ⚠ 警告，最下方是 **結束本季** 按鈕。 |
 | **事件紀錄** | 右下 | 每季發生的事：簽約、出貨、交貨、瓶頸、RMA、危機⋯ 依顏色區分（綠＝好事、黃＝警告、紅＝問題）。 |
 
-#### 本季計畫的七張卡片
+#### 本季計畫的八張卡片
 ![本季計畫卡片](docs/screenshots/desktop-plan.png)
 
 | 卡片 | 可以決定的事 |
@@ -374,6 +395,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | **測試／OSAT** | 嚴格測試（攔截 99%）或快速抽測（攔截率＝90%×覆蓋率），以及抽測覆蓋率。 |
 | **物流** | 四條航線各自選空運（當季到、運費 3 倍）或海運（多一季）：材料→晶圓廠、晶圓廠→封裝、HBM→封裝、OSAT→客戶。航線被封鎖時會強制空運並標紅。 |
 | **財務** | 借款、還款（百萬美元）、把多餘的 GPU／MCU 賣到現貨市場。 |
+| **先進封裝** | GPU 封裝技術（CoWoS-S／R／L、SoIC）與 HBM 堆疊方式（MR-MUF、TC-NCF、混合鍵合 16 層）。 |
 
 #### 彈出視窗
 | 視窗 | 什麼時候出現 |
@@ -439,6 +461,24 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **競爭晶圓廠**：對手一開始在 5nm，會在第 5～8 季之間量產 3nm。對手製程領先你時，你的 GPU 需求 −15%、價格 −8%；你領先時需求 +12%、價格 +6%。第 5 季後對手還會發動兩次價格戰（當季 GPU 價格 −10%、現貨 −15%）。對手量產 3nm 的前一季，頂部會出現提醒。
 - **全球 EUV 排隊**：你每訂兩台 EUV，下一台的交期就多 1 季（最多 +2 季）。
 - **封裝名詞**：名詞解釋新增了打線、覆晶、ABF 載板、中介層、TSV、InFO、CoWoS-S／R／L、EMIB、SoIC／Foveros、混合鍵合、MR-MUF／TC-NCF、FOPLP、CPO。
+
+### 封裝路線
+「先進封裝」卡片可以選 GPU 的封裝方式。預設是 CoWoS-S 搭配 MR-MUF 的 HBM，數值與原本相同；其他路線是在產能、良率、成本與晶片價值之間取捨：
+
+| 封裝技術 | 每條 CoWoS 產線產出 | 封裝良率 | 封裝成本 | 晶片價值 | 解鎖 |
+|---|---|---|---|---|---|
+| CoWoS-S（矽中介層） | ×1.00 | — | ×1.00 | — | 一開始就有 |
+| CoWoS-R（RDL 中介層） | ×1.15 | +2 點 | ×0.80 | −8% | 一開始就有 |
+| CoWoS-L（矽橋） | ×0.85 | −3 點 | ×1.35 | +25% | 研發 $80M、1 季 |
+| SoIC + CoWoS（3D 混合鍵合） | ×0.70 | −6 點 | ×1.60 | +55% | 研發 $120M、2 季 |
+
+| HBM 堆疊 | HBM 套件價格 | 封裝良率 | 晶片價值 | 解鎖 |
+|---|---|---|---|---|
+| MR-MUF（批次回焊） | — | — | — | 一開始就有 |
+| TC-NCF（熱壓） | −$120 | −1.5 點 | — | 一開始就有 |
+| 混合鍵合 16 層 | +$700 | −3 點 | +20% | 與 SoIC 共用混合鍵合研發 |
+
+電腦策略各玩 40 局的平均分數（標準情境）：CoWoS-S 1478、CoWoS-R 1502、TC-NCF 1472、CoWoS-L 1485、SoIC + 混合鍵合 HBM 1573。研發在本季完成的技術，本季計畫就能選用。
 
 ### 新手提示
 - **GPU 投片量要配合 CoWoS 產能**，多投的晶圓只會卡在封裝排隊。

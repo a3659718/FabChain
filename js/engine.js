@@ -87,7 +87,21 @@
       fabUS: { cost: 320e6, subsidy: 0.3, lead: 2, viaLeg: true, site: 'US', adv: 400 }
     },
     equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS'],
-    rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 } },
+    rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 }, cowosL: { cost: 80e6, lead: 1 }, hybrid: { cost: 120e6, lead: 2 } },
+    rdUnlock: { n3: 'N3', chiplet: 'chiplet', cowosL: 'cowosL', hybrid: 'hybrid' },
+    // GPU packaging technology: units per CoWoS line, yield/cost adjustments and chip value premium
+    pkgTech: {
+      cowosS: { capacity: 1.0, yieldAdj: 0, costMult: 1.0, vmAdd: 0, unlock: null },
+      cowosR: { capacity: 1.15, yieldAdj: 0.02, costMult: 0.8, vmAdd: -0.08, unlock: null },
+      cowosL: { capacity: 0.85, yieldAdj: -0.03, costMult: 1.35, vmAdd: 0.25, unlock: 'cowosL' },
+      soic: { capacity: 0.7, yieldAdj: -0.06, costMult: 1.6, vmAdd: 0.55, unlock: 'hybrid' }
+    },
+    // HBM stacking method: price change per kit at packaging, yield and value adjustments
+    hbmStack: {
+      mrmuf: { priceDelta: 0, yieldAdj: 0, vmAdd: 0, unlock: null },
+      tcncf: { priceDelta: -120, yieldAdj: -0.015, vmAdd: 0, unlock: null },
+      hybrid: { priceDelta: 700, yieldAdj: -0.03, vmAdd: 0.2, unlock: 'hybrid' }
+    },
     engineers: { cost: 40e6 },
     test: { strictCatch: 0.99, strictTime: 1.0, fastMaxCatch: 0.9, fastBaseTime: 0.15, fastSlopeTime: 0.45, costPerHour: 60 },
     logistics: { seaDelay: 1, airMultiplier: 3, blockedAirMultiplier: 2.5, eqBlockDelay: 2 },
@@ -388,7 +402,9 @@
     const out = {
       gpuNode: NODES.indexOf(d.gpuNode) >= 0 ? d.gpuNode : 'N5',
       gpuArch: d.gpuArch === 'chiplet' ? 'chiplet' : 'mono',
-      rdProject: d.rdProject === 'n3' || d.rdProject === 'chiplet' ? d.rdProject : 'none',
+      rdProject: ['n3', 'chiplet', 'cowosL', 'hybrid'].indexOf(d.rdProject) >= 0 ? d.rdProject : 'none',
+      pkgTech: ['cowosS', 'cowosR', 'cowosL', 'soic'].indexOf(d.pkgTech) >= 0 ? d.pkgTech : 'cowosS',
+      hbmStack: ['mrmuf', 'tcncf', 'hybrid'].indexOf(d.hbmStack) >= 0 ? d.hbmStack : 'mrmuf',
       gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
       mcuBlueprints: clampInt(d.mcuBlueprints, 0, 20),
       waferOrder: clampInt(d.waferOrder, 0, 200000),
@@ -501,8 +517,10 @@
   function wipYield(state, m, w) {
     return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m);
   }
-  function gpuPkgYield(state, arch, hbmGen) {
-    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj, 0.3, 0.99);
+  function gpuPkgYield(state, arch, hbmGen, pkgTech, hbmStack) {
+    const tech = CONFIG.pkgTech[pkgTech || 'cowosS'];
+    const stack = CONFIG.hbmStack[hbmStack || 'mrmuf'];
+    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj + tech.yieldAdj + stack.yieldAdj, 0.3, 0.99);
   }
   function loanRate(state) {
     return CONFIG.loan.baseRate + (100 - state.reputation) / 100 * CONFIG.loan.repSpread;
@@ -603,8 +621,8 @@
       capacity: { cowos: I.cowos, stdPkg: I.stdPkg, testHours: I.testHours },
       d0: { N7: CONFIG.nodes.N7.d0, N5: CONFIG.nodes.N5.d0, N3: CONFIG.nodes.N3.d0, mcu: CONFIG.products.mcu.d0 },
       pkgYield: { gpu: CONFIG.products.gpu.pkgYield, mcu: CONFIG.products.mcu.pkgYield },
-      unlocked: { N3: false, chiplet: false },
-      gpuNode: 'N5', gpuArch: 'mono',
+      unlocked: { N3: false, chiplet: false, cowosL: false, hybrid: false },
+      gpuNode: 'N5', gpuArch: 'mono', pkgTech: 'cowosS', hbmStack: 'mrmuf',
       fab: {
         rawWafers: I.rawWafers, resist: I.resist,
         coverage: { gpu: Object.assign({}, I.coverage.gpu), mcu: I.coverage.mcu },
@@ -771,8 +789,7 @@
     });
     state.pendingRd = state.pendingRd.filter((r) => {
       if (r.readyQuarter <= q) {
-        if (r.project === 'n3') state.unlocked.N3 = true;
-        if (r.project === 'chiplet') state.unlocked.chiplet = true;
+        state.unlocked[C.rdUnlock[r.project]] = true;
         log('good', 'log.rdDone', { project: tr('rd.' + r.project) });
         return false;
       }
@@ -781,7 +798,7 @@
 
     // 6. Start R&D
     if (d.rdProject !== 'none') {
-      const key = d.rdProject === 'n3' ? 'N3' : 'chiplet';
+      const key = C.rdUnlock[d.rdProject];
       const busy = state.pendingRd.some((r) => r.project === d.rdProject);
       if (!state.unlocked[key] && !busy) {
         const R = C.rd[d.rdProject];
@@ -799,6 +816,16 @@
     }
     state.gpuNode = node;
     state.gpuArch = arch;
+    // packaging route (falls back to the defaults while a route is still locked)
+    const techKey = C.pkgTech[d.pkgTech].unlock && !state.unlocked[C.pkgTech[d.pkgTech].unlock] ? 'cowosS' : d.pkgTech;
+    const stackKey = C.hbmStack[d.hbmStack].unlock && !state.unlocked[C.hbmStack[d.hbmStack].unlock] ? 'mrmuf' : d.hbmStack;
+    if (techKey !== (state.pkgTech || 'cowosS') || stackKey !== (state.hbmStack || 'mrmuf')) {
+      log('info', 'log.pkgSwitch', { tech: tr('pkgt.' + techKey), stack: tr('hbms.' + stackKey) });
+    }
+    state.pkgTech = techKey;
+    state.hbmStack = stackKey;
+    const tech = C.pkgTech[techKey];
+    const stack = C.hbmStack[stackKey];
 
     // 8. Design / EDA blueprints
     if (d.gpuBlueprints > 0) {
@@ -953,20 +980,20 @@
       const P = C.products[p];
       const qd = state.packaging.queue[p];
       const load = lotTotal(qd);
-      let cap = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor) : state.capacity.stdPkg;
+      let cap = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : state.capacity.stdPkg;
       let hbmLimited = false;
       if (p === 'gpu' && state.packaging.hbm < Math.min(load, cap)) { cap = state.packaging.hbm; hbmLimited = true; }
       const lot = takeFromLot(qd, cap);
       const n = lot.good + lot.bad;
-      const yieldEff = p === 'gpu' ? gpuPkgYield(state, arch, d.hbmGen) : state.pkgYield.mcu;
+      const yieldEff = p === 'gpu' ? gpuPkgYield(state, arch, d.hbmGen, techKey, stackKey) : state.pkgYield.mcu;
       const newlyBad = Math.round(lot.good * (1 - yieldEff));
       let cost = n * P.pkgCostPerUnit;
       let vm = lot.vm;
       if (p === 'gpu') {
-        cost *= C.arch[arch].pkgCostMult;
-        cost += n * hbmDef.upcharge;
+        cost *= C.arch[arch].pkgCostMult * tech.costMult;
+        cost += n * (hbmDef.upcharge + stack.priceDelta);
         state.packaging.hbm -= n;
-        vm += hbmDef.vmAdd;
+        vm += hbmDef.vmAdd + tech.vmAdd + stack.vmAdd;
         if (n > 0) state.pkgYield.gpu = Math.min(P.maxPkgYield, state.pkgYield.gpu + C.learning.pkgYieldGain);
       } else if (n > 0) {
         state.pkgYield.mcu = Math.min(P.maxPkgYield, state.pkgYield.mcu + C.learning.pkgYieldGain / 10);
@@ -974,12 +1001,14 @@
       pay('packaging', cost);
       addLot(state.testing.queue[p], { good: lot.good - newlyBad, bad: lot.bad + newlyBad, vm });
       report.flows.pkg += n;
-      const capShown = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor) : state.capacity.stdPkg;
+      const capShown = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : state.capacity.stdPkg;
       pkgStats[p] = { load, capacity: capShown, processed: n, backlog: load - n, newlyBad, wastedOnBad: lot.bad, yieldEff, hbmLimited };
       if (hbmLimited && load > n) log('warn', 'log.hbmShort', { n: fmtCount(load - n) });
       else if (load > n) log('warn', 'log.pkgBottleneck', { pkg: tr('pkg.' + p), n: fmtCount(load - n), product: tr('prod.' + p) });
     });
     pkgStats.hbmStock = state.packaging.hbm;
+    pkgStats.tech = techKey;
+    pkgStats.stack = stackKey;
     report.stats.packaging = pkgStats;
 
     // 14. Final test (FT + burn-in) → ship to customers
