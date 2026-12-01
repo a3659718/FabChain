@@ -36,9 +36,9 @@
     loan: { baseRate: 0.02, repSpread: 0.03, maxBalance: 800e6 },
     gpuDemandGrowth: 0.06,
     nodes: {
-      N7: { d0: 0.030, processCost: 9000, valueMult: 0.7 },
-      N5: { d0: 0.045, processCost: 13000, valueMult: 1.0 },
-      N3: { d0: 0.075, processCost: 17000, valueMult: 1.35 }
+      N7: { d0: 0.030, processCost: 9000, valueMult: 0.7, cycle: 1, rank: 0 },
+      N5: { d0: 0.045, processCost: 13000, valueMult: 1.0, cycle: 1, rank: 1 },
+      N3: { d0: 0.075, processCost: 17000, valueMult: 1.5, cycle: 2, rank: 2 }
     },
     learning: { d0Rate: 0.92, d0FloorRatio: 0.45, pkgYieldGain: 0.015 },
     products: {
@@ -104,6 +104,11 @@
         { product: 'mcu', site: 'TW', node: 'M28', arch: 'mono', wafers: 3000 }
       ]
     },
+    demandNoise: { gpu: 0.5, mcu: 0.4 },
+    forecast: { errPerQuarter: 0.12, horizon: 2 },
+    rival: { n3From: 5, n3To: 8, behindDemand: 0.85, behindPrice: 0.92, aheadDemand: 1.12, aheadPrice: 1.06,
+      priceWars: 2, priceWarFrom: 5, priceWarPrice: 0.9, priceWarSpot: 0.85 },
+    euvQueue: { perExtraQuarter: 2, maxExtra: 2 },
     grades: [['S', 2600], ['A', 2000], ['B', 1500], ['C', 1000], ['D', -Infinity]]
   };
 
@@ -263,10 +268,89 @@
       if (md.gpuDemand) m.gpuDemand *= md.gpuDemand;
       if (md.mcuDemand) m.mcuDemand *= md.mcuDemand;
     }
+    const dp = state.demandPath && state.demandPath[q - 1];
+    if (dp) { m.gpuDemand *= dp.gpu; m.mcuDemand *= dp.mcu; }
+    const rv = rivalStatus(state, q);
+    if (rv) {
+      const R = CONFIG.rival;
+      if (rv.gap < 0) { m.gpuDemand *= R.behindDemand; m.gpuPrice *= R.behindPrice; }
+      if (rv.gap > 0) { m.gpuDemand *= R.aheadDemand; m.gpuPrice *= R.aheadPrice; }
+      if (rv.priceWar) { m.gpuPrice *= R.priceWarPrice; m.spotMult.gpu *= R.priceWarSpot; }
+    }
     state.activeEvents.forEach((ev) => {
       if (q >= ev.startQuarter && q <= ev.endQuarter) EVENTS[ev.id].apply(m, ev, q);
     });
     return m;
+  }
+
+  /** Competing foundry: its node, whether it is ahead (-1) / level (0) / behind (+1 = you lead), price war. */
+  function rivalStatus(state, q) {
+    if (!state.rival) return null;
+    const node = q >= state.rival.n3Quarter ? 'N3' : 'N5';
+    const gap = CONFIG.nodes[state.gpuNode].rank - CONFIG.nodes[node].rank;
+    return { name: state.rival.name, node, gap: gap < 0 ? -1 : gap > 0 ? 1 : 0, priceWar: state.rival.priceWars.indexOf(q) >= 0, n3Quarter: state.rival.n3Quarter };
+  }
+
+  /** Separate deterministic stream so market noise does not disturb the main game RNG. */
+  function sideRng(seed) {
+    let a = (seed ^ 0x9E3779B9) | 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function initMarket(state) {
+    const r = sideRng(state.seed);
+    const N = CONFIG.demandNoise;
+    const T = CONFIG.totalQuarters + CONFIG.forecast.horizon;
+    state.demandPath = [];
+    state.forecastNoise = [];
+    for (let i = 0; i < T; i++) {
+      state.demandPath.push({ gpu: 1 + (r() - 0.5) * N.gpu, mcu: 1 + (r() - 0.5) * N.mcu });
+      state.forecastNoise.push({ gpu: r() - 0.5, mcu: r() - 0.5 });
+    }
+    const R = CONFIG.rival;
+    const wars = [];
+    while (wars.length < R.priceWars) {
+      const q = R.priceWarFrom + Math.floor(r() * (CONFIG.totalQuarters - R.priceWarFrom + 1));
+      if (wars.indexOf(q) < 0) wars.push(q);
+    }
+    state.rival = { name: 'Rival Foundry', n3Quarter: R.n3From + Math.floor(r() * (R.n3To - R.n3From + 1)), priceWars: wars.sort((a, b) => a - b) };
+    state.euvOrdered = 0;
+  }
+
+  /**
+   * Demand forecast for quarter q as a range of expected order units. Known modifiers (active events,
+   * the rival, growth) are included; crises not yet announced are not. The error widens with horizon.
+   */
+  function forecast(state, q) {
+    if (q > CONFIG.totalQuarters) return null;
+    const m = getModifiers(state, q);
+    const repF = 0.6 + (state.reputation / 100) * 0.8;
+    const h = Math.max(1, q - state.quarter);
+    const err = CONFIG.forecast.errPerQuarter * h;
+    const out = { quarter: q, horizon: h };
+    PRODUCTS.forEach((p) => {
+      const D = CONFIG.products[p].demand;
+      const offers = (D.offers[0] + D.offers[1]) / 2;
+      const expected = offers * (D.qtyMin + D.qtyRange / 2) * (p === 'gpu' ? m.gpuDemand : m.mcuDemand) * repF;
+      const fn = state.forecastNoise ? state.forecastNoise[q - 1][p] : 0;
+      const est = expected * (1 + fn * 2 * err);
+      out[p] = { lo: est * (1 - err), hi: est * (1 + err), est };
+    });
+    return out;
+  }
+
+  /** Quarters until a tool ordered now is installed (lead + export block + global EUV queue). */
+  function equipLead(state, type, m) {
+    const E = CONFIG.equipment[type];
+    let d = E.lead + (E.viaLeg && m.blockedLegs.indexOf('eq') >= 0 ? CONFIG.logistics.eqBlockDelay : 0);
+    if (type === 'euv') d += Math.min(CONFIG.euvQueue.maxExtra, Math.floor((state.euvOrdered || 0) / CONFIG.euvQueue.perExtraQuarter));
+    return d;
   }
 
   function hasYieldPenalty(m) { return m.twYieldPenalty > 0 || m.globalYieldPenalty > 0; }
@@ -536,6 +620,7 @@
     };
     if (scn.deck === 'shuffleStandard') state.eventDeck = shuffle(state, STANDARD_DECK);
     else state.eventDeck = scn.deck.slice();
+    initMarket(state);
     applyMarketSpot(state, 1);
     state.log.push({ quarter: 1, type: 'info', key: 'log.welcome', params: { seed, scenario: tr('scn.' + scenarioId + '.name') } });
     generateOffers(state);
@@ -765,7 +850,8 @@
       const cost = n * E.cost * (1 - (E.subsidy || 0));
       pay('equipment', cost);
       state.capexTotal += cost;
-      const delay = E.lead + (E.viaLeg && eqBlocked ? C.logistics.eqBlockDelay : 0);
+      const delay = equipLead(state, type, m);
+      if (type === 'euv') state.euvOrdered = (state.euvOrdered || 0) + n;
       state.pendingInstalls.push({ type, qty: n, readyQuarter: q + delay });
       if (E.viaLeg) report.flows.eq += n;
       log('info', 'log.equipOrdered', {
@@ -839,7 +925,7 @@
       const nodeCost = product === 'gpu' ? C.nodes[node].processCost : P.processCost;
       pay('fab', n * nodeCost * C.sites[site].costMult);
       if (n > 0) {
-        state.fab.wip.push({ product, site, node: product === 'gpu' ? node : 'M28', arch: product === 'gpu' ? arch : 'mono', wafers: n, doneQuarter: q + 1 });
+        state.fab.wip.push({ product, site, node: product === 'gpu' ? node : 'M28', arch: product === 'gpu' ? arch : 'mono', wafers: n, doneQuarter: q + (product === 'gpu' ? C.nodes[node].cycle : 1) });
       }
       report.flows.bp += n;
       if (req > n) {
@@ -1077,7 +1163,7 @@
     CONFIG, SCENARIOS, COWORK_MAX, PRODUCTS, SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
-    getModifiers, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
+    getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
     previewQuarter, resolveQuarter
   };
 });

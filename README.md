@@ -151,11 +151,11 @@ coverage, one raw wafer and photoresist (2 units for a GPU wafer, 1 for an MCU w
 - **CP wafer sort** removes bad dies before packaging. Defects that slip through waste CoWoS slots.
 
 ### Process nodes
-| Node | Defect density D0 | Processing cost / wafer | Chip value |
-|---|---|---|---|
-| 7 nm | 0.030 | $9,000 | ×0.70 |
-| 5 nm (start) | 0.045 | $13,000 | ×1.00 |
-| 3 nm (R&D) | 0.075 | $17,000 | ×1.35 |
+| Node | Defect density D0 | Processing cost / wafer | Chip value | Fab cycle |
+|---|---|---|---|---|
+| 7 nm | 0.030 | $9,000 | ×0.70 | 1 quarter |
+| 5 nm (start) | 0.045 | $13,000 | ×1.00 | 1 quarter |
+| 3 nm (R&D) | 0.075 | $17,000 | ×1.50 | **2 quarters** |
 
 ### Testing
 - **Strict test** catches 99% of defects but takes full tester time.
@@ -167,6 +167,15 @@ Four lanes: Materials → Fab (JP/DE → TW), Fab → Packaging (TW → MY), HBM
 OSAT → Customers.
 - **Air:** arrives the same quarter at 3× the sea freight rate.
 - **Sea:** arrives one quarter later.
+
+### Market dynamics
+- **Demand forecast:** the Orders panel shows the expected order volume for the next two quarters as a range. The error
+  is about ±12% for next quarter and ±24% two quarters out, and real demand also moves with a hidden market path, so
+  orders can land outside the range. Crises that have not been announced are not in the forecast.
+- **Rival foundry:** a competitor starts on 5 nm and ramps 3 nm somewhere between Q5 and Q8. While its node is ahead
+  of yours, your GPU demand falls 15% and prices 8%; while you lead, demand rises 12% and prices 6%. Twice after Q5 it
+  starts a price war (GPU prices −10%, spot −15% for that quarter). The top bar warns a quarter before its 3 nm ramp.
+- **Global EUV queue:** every two EUV scanners you have ordered add a quarter to the next one's lead time (up to +2).
 
 ### Orders and finance
 - **Spot orders:** one-off quantity, price and due quarter. Missing the due quarter costs a penalty (20% of the
@@ -283,6 +292,7 @@ compression, caching, MIME types and security headers.
 ├── js/ui.js              map, controls, live preview, dialogs, saves, records, PWA registration
 ├── js/i18n.js            English / Traditional Chinese text, industry notes, glossary, tutorial tips
 ├── js/i18n-extra.js      text for animations, achievements, charts and the fab walk
+├── js/i18n-round3.js     text for forecasts, the rival and the EUV queue, plus packaging glossary terms
 ├── js/fx.js              animations: quarter playback, crisis effects, number tweens, toasts
 ├── js/meta.js            achievements, daily challenge seed, history charts, post-game analysis
 ├── js/fab3d.js           first-person 3D fab (three.js, loaded on demand) with operators and cowork tasks
@@ -423,6 +433,13 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
    5. 按「結束本季」。
 3. **計分**：12 季後，分數 ＝ 淨現金（百萬美元，現金減貸款）＋ 商譽 × 8。評級 S ≥ 2600、A ≥ 2000、B ≥ 1500、C ≥ 1000，其餘為 D；現金低於 −$300M 即破產（F）。
 
+### 第三輪新增：市場動態
+- **製程週期**：3nm 晶圓要在晶圓廠待 **2 季**才出廠（5nm、7nm 是 1 季）。切換到 3nm 要提早規劃，避免中間斷貨；3nm 晶片價值是 5nm 的 1.5 倍。
+- **需求預測**：訂單面板最上方顯示未來兩季的預估訂單量範圍（下一季約 ±12%、兩季後約 ±24%）。實際需求會偏離預測，尚未公布的危機也不在預測內，所以要決定要不要多備產能或庫存。
+- **競爭晶圓廠**：對手一開始在 5nm，會在第 5～8 季之間量產 3nm。對手製程領先你時，你的 GPU 需求 −15%、價格 −8%；你領先時需求 +12%、價格 +6%。第 5 季後對手還會發動兩次價格戰（當季 GPU 價格 −10%、現貨 −15%）。對手量產 3nm 的前一季，頂部會出現提醒。
+- **全球 EUV 排隊**：你每訂兩台 EUV，下一台的交期就多 1 季（最多 +2 季）。
+- **封裝名詞**：名詞解釋新增了打線、覆晶、ABF 載板、中介層、TSV、InFO、CoWoS-S／R／L、EMIB、SoIC／Foveros、混合鍵合、MR-MUF／TC-NCF、FOPLP、CPO。
+
 ### 新手提示
 - **GPU 投片量要配合 CoWoS 產能**，多投的晶圓只會卡在封裝排隊。
 - **本季投片、下季出廠**，海運再多一季，材料要提前訂。
@@ -448,6 +465,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/meta.js` | 成就、每日挑戰、歷史圖表、賽後分析 |
 | `js/fab3d.js` | 第一人稱 3D 晶圓廠與作業員合作任務（進入時才從 cdnjs 載入 three.js） |
 | `js/i18n-extra.js` | 上述新功能的中英文文字 |
+| `js/i18n-round3.js` | 第三輪（預測、競爭對手、EUV 排隊）與封裝名詞的中英文文字 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |

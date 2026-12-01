@@ -589,3 +589,11 @@ body.fw-open { overflow: hidden; }
 .fw-use { position: absolute; right: 24px; bottom: calc(70px + var(--safe-b)); width: 76px; height: 76px; border-radius: 50%; border: 2px solid rgba(34, 211, 238, 0.8); background: rgba(7, 11, 20, 0.7); color: #fff; font-weight: 800; font-size: 15px; }
 .fabwalk.dialog-open .fw-joy, .fabwalk.dialog-open .fw-use, .fabwalk.dialog-open .fw-help { display: none; }
 @media (prefers-reduced-motion: reduce) { .fx-float, #map.fx-quake, .node.fx-alarm .node-box { animation: none; } }
+
+/* ---------- round 3: demand forecast strip, positive chips ---------- */
+.forecast { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; border-radius: 10px;
+  background: rgba(59, 130, 246, 0.08); border: 1px dashed rgba(96, 165, 250, 0.45); font-size: 12px; cursor: help; }
+.forecast b { color: #93c5fd; }
+.forecast .fc { font-family: var(--mono); font-size: 11.5px; }
+.forecast .fc i { font-style: normal; color: var(--muted); margin-right: 4px; }
+.chip.good { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.45); color: #bbf7d0; }

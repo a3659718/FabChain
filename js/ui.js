@@ -110,8 +110,11 @@
   function whenText(type) {
     const Eq = C.equipment[type];
     const blocked = Eq.viaLeg && mods().blockedLegs.indexOf('eq') >= 0;
-    const ready = state.quarter + Eq.lead + (blocked ? C.logistics.eqBlockDelay : 0);
-    const s = t('h.online', { q: ready }) + (ready > C.totalQuarters ? ' ' + t('h.tooLate') : '');
+    const lead = E.equipLead(state, type, mods());
+    const ready = state.quarter + lead;
+    const queue = type === 'euv' ? lead - Eq.lead - (blocked ? C.logistics.eqBlockDelay : 0) : 0;
+    const s = t('h.online', { q: ready }) + (queue > 0 ? ' · ' + t('h.euvQueue', { n: queue }) : '') +
+      (ready > C.totalQuarters ? ' ' + t('h.tooLate') : '');
     return blocked || ready > C.totalQuarters ? '<b class="bad">' + s + '</b>' : s;
   }
   function eqCost(type) { const Eq = C.equipment[type]; return money(Eq.cost * (1 - (Eq.subsidy || 0))); }
@@ -144,7 +147,8 @@
           options: () => E.NODES.map((n) => [n, t('node.' + n) + (n === 'N3' && !state.unlocked.N3 ? ' (' + t('ui.locked') + ')' : ''), n === 'N3' && !state.unlocked.N3]),
           hint: () => {
             const n = decisions.gpuNode;
-            return t('h.node', { y: pct(E.gpuYield(state, mods(), 'TW', n, decisions.gpuArch)), v: C.nodes[n].valueMult, cost: money(C.nodes[n].processCost) });
+            const cyc = C.nodes[n].cycle > 1 ? ' · <b class="warn">' + t('h.cycle', { n: C.nodes[n].cycle }) + '</b>' : '';
+            return t('h.node', { y: pct(E.gpuYield(state, mods(), 'TW', n, decisions.gpuArch)), v: C.nodes[n].valueMult, cost: money(C.nodes[n].processCost) }) + cyc;
           } },
         { key: 'gpuArch', type: 'select',
           options: () => [['mono', t('arch.mono')], ['chiplet', t('arch.chiplet') + (!state.unlocked.chiplet ? ' (' + t('ui.locked') + ')' : ''), !state.unlocked.chiplet]],
@@ -644,6 +648,7 @@
           row(t('i.projDelivered'), 'GPU ' + cnt(st.market.delivered.gpu) + ' · MCU ' + cnt(st.market.delivered.mcu)) +
           row(t('i.spotPrice'), 'GPU ' + money(st.market.spotPrice.gpu) + ' · MCU ' + money(st.market.spotPrice.mcu)) +
           row(t('i.failing'), String(st.market.failed), st.market.failed ? 'bad' : '') +
+          rivalRows() +
           row(t('i.pendingRma'), cnt(s.pendingRma.reduce((x, y) => x + y.units, 0)), s.pendingRma.length ? 'bad' : '');
         break;
       default: break;
@@ -725,6 +730,19 @@
     $$('[data-room]').forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.room)));
   }
 
+  function rivalRows() {
+    const rv = E.rivalStatus(state, state.quarter);
+    if (!rv) return '';
+    const rel = rv.gap < 0 ? t('i.rivalAhead') : rv.gap > 0 ? t('i.rivalBehind') : t('i.rivalLevel');
+    let h = row(t('i.rivalNode'), t('node.' + rv.node) + ' · ' + rel, rv.gap < 0 ? 'bad' : rv.gap > 0 ? 'good' : '') +
+      row(t('i.rivalPlan'), 'Q' + rv.n3Quarter);
+    [1, 2].forEach((k) => {
+      const f = E.forecast(state, state.quarter + k);
+      if (f) h += row(t('i.forecast', { q: f.quarter }), 'GPU ' + cnt(f.gpu.est) + ' · MCU ' + cnt(f.mcu.est));
+    });
+    return h;
+  }
+
   function selectNode(id, fromInput) {
     if (NODE_IDS.indexOf(id) < 0) return;
     selectedNode = id;
@@ -774,6 +792,13 @@
         ' <small>' + t('ui.qLeft', { n: e.endQuarter - state.quarter + 1 }) + '</small></span>';
     });
     if (state.quarter % C.eventEvery === 0 && state.quarter < C.totalQuarters) chips.push('<span class="chip soon">' + esc(t('ui.crisisSoon')) + '</span>');
+    const rv = E.rivalStatus(state, state.quarter);
+    if (rv) {
+      if (rv.gap < 0) chips.push('<span class="chip">' + esc(t('rv.behind', { node: t('node.' + rv.node) })) + '</span>');
+      else if (rv.gap > 0) chips.push('<span class="chip good">' + esc(t('rv.ahead')) + '</span>');
+      if (rv.priceWar) chips.push('<span class="chip">' + esc(t('rv.priceWar')) + '</span>');
+      if (state.quarter === rv.n3Quarter - 1) chips.push('<span class="chip soon">' + esc(t('rv.soon')) + '</span>');
+    }
     $('#hud-events').innerHTML = chips.join('');
     $('#btn-lang').textContent = t('ui.langSwitch');
   }
@@ -793,6 +818,13 @@
     ids.forEach((id) => { if (checked) set.add(id); else set.delete(id); });
     decisions.acceptOrders = Array.from(set);
     refreshPreview();
+  }
+
+  function forecastHtml() {
+    const parts = [1, 2].map((k) => E.forecast(state, state.quarter + k)).filter(Boolean).map((f) =>
+      '<span class="fc"><i>Q' + f.quarter + '</i>GPU ' + cnt(f.gpu.lo) + '–' + cnt(f.gpu.hi) + ' · MCU ' + cnt(f.mcu.lo) + '–' + cnt(f.mcu.hi) + '</span>');
+    if (!parts.length) return '';
+    return '<div class="forecast" title="' + esc(t('fc.note')) + '"><b>' + esc(t('fc.title')) + '</b>' + parts.join('') + '</div>';
   }
 
   function renderOrders() {
@@ -826,7 +858,7 @@
         '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + o.dueQuarter + '</span></span></span></label>';
     });
     const list = $('#orders-list');
-    list.innerHTML = h;
+    list.innerHTML = forecastHtml() + h;
     $$('.fill i', list).forEach((i) => { i.style.width = i.dataset.w + '%'; });
     $$('input.accept', list).forEach((cb) => {
       cb.addEventListener('change', () => {
