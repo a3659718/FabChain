@@ -17,6 +17,7 @@
     'i.rival': 'Rival foundry', 'i.rivalNode': 'Rival node', 'i.rivalPlan': 'Rival 3nm ramp', 'i.forecast': 'Forecast Q{q}',
     'i.rivalLevel': 'level with you', 'i.rivalAhead': 'ahead of you', 'i.rivalBehind': 'behind you',
 
+    'pkgts.cowosS': 'CoWoS-S', 'pkgts.cowosR': 'CoWoS-R', 'pkgts.cowosL': 'CoWoS-L', 'pkgts.soic': 'SoIC',
     'card.packaging': 'Advanced Packaging', 'f.pkgTech': 'GPU packaging technology', 'f.hbmStack': 'HBM stacking method',
     'pkgt.cowosS': 'CoWoS-S (silicon interposer)', 'pkgt.cowosR': 'CoWoS-R (RDL interposer)', 'pkgt.cowosL': 'CoWoS-L (silicon bridges)', 'pkgt.soic': 'SoIC + CoWoS (3D hybrid bond)',
     'pkgtd.cowosS': 'One large silicon interposer with TSVs. The proven default.',

@@ -117,6 +117,12 @@ and ship to customers around the world, while a crisis hits every two quarters.
    | Logistics | Air or sea for each of the four shipping lanes |
    | Finance | Borrow, repay, sell surplus chips on the spot market |
 
+   **Not sure what to enter?** Tap **💡 Example plan** in the Quarter Plan header. It builds a reasonable plan for your
+   current situation and explains every number (for example "CoWoS can package 12,000 GPUs; one wafer gives 60 × 70% ≈ 42
+   good dies, so 12,000 ÷ 42 × 1.05 ≈ 301 wafers"). **Apply this example** fills in the whole plan, and you can still change
+   anything. Every field also has a **?** button with what it does, how to decide and typical values. Followed blindly for
+   30 games, the example plan averages a score of about 1,725 (mostly B, some A); research, 3 nm and better packaging
+   routes can beat it.
 4. **Check the projection** at the end of the plan (the bottom bar on phones): projected revenue, costs, net profit
    and warnings.
 5. Press **End Quarter**. A report shows the results and any new crisis.
@@ -444,6 +450,13 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 歷史圖表 | 手機：CP bin map 問答 |
 |---|---|
 | ![歷史圖表](docs/screenshots/charts.png) | <img src="docs/screenshots/phone-fab3d-zh.png" width="300" alt="手機版 bin map 問答"> |
+
+### 範例計畫與欄位說明
+- **💡 範例計畫**：在「本季計畫」標題旁。它會依你**目前的狀況**算出一份合理的計畫，逐張卡片列出每個欄位的建議值與**計算理由**，例如「CoWoS 本季能封裝 12,000 顆；每片晶圓 60 × 70% ≈ 42 顆好 die，所以 12,000 ÷ 42 × 1.05 ≈ 301 片」。按「套用這份範例」會一次填好整份計畫，結束本季前任何數字都還能改。如果範例包含買設備，會註明淨利已扣除多少投資。
+- **每個欄位旁的「?」**：點開會說明這個欄位做什麼、怎麼判斷，以及常見的數值。
+- **範例有多好**：每季都照範例玩 30 局，平均約 1,725 分（大多 B、部分 A），沒有破產。它不會做研發、3nm 或升級封裝路線，所以懂得用這些的玩家可以打敗它。
+
+<img src="docs/screenshots/phone-example-zh.png" width="300" alt="範例計畫（手機）">
 
 ### 怎麼玩
 1. 打開網址，在「New game／新遊戲」選 **Tutorial（新手教學）**。右上角「中文／EN」可切換語言。

@@ -282,7 +282,9 @@
         const hasArt = !!artKey && ART.has(artKey);
         html += '<div class="field' + (hasArt ? ' with-art' : '') + '">' +
           (hasArt ? '<button type="button" class="field-art" data-showroom="' + artKey + '" aria-label="' + esc(artName(artKey)) + '">' + ART.art(artKey) + '</button>' : '') +
-          '<label for="' + id + '">' + (hasArt ? '' : ICO.icon(ICO.FIELD_ICON[f.key], 'field-ico')) + '<span>' + esc(t('f.' + f.key)) + '</span></label>';
+          '<label for="' + id + '">' + (hasArt ? '' : ICO.icon(ICO.FIELD_ICON[f.key], 'field-ico')) + '<span>' + esc(t('f.' + f.key)) + '</span>' +
+          '<button type="button" class="fh-btn" data-fh="' + f.key + '" aria-expanded="false" aria-controls="fh-' + f.key + '" aria-label="?">?</button></label>' +
+          '<div class="fh hidden" id="fh-' + f.key + '">' + esc(t('fh.' + f.key)) + '</div>';
         if (f.type === 'select') {
           html += '<select id="' + id + '" data-key="' + f.key + '"></select>';
         } else {
@@ -322,6 +324,14 @@
     });
     $$('[data-showroom]', host).forEach((b) => b.addEventListener('click', () => showShowroom(b.dataset.showroom)));
     $$('[data-walk]', host).forEach((b) => b.addEventListener('click', openFabWalk));
+    $$('.fh-btn', host).forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const box = $('#fh-' + b.dataset.fh);
+      const open = box.classList.toggle('hidden') === false;
+      b.setAttribute('aria-expanded', String(open));
+      b.classList.toggle('on', open);
+    }));
     $('#btn-end').addEventListener('click', endQuarter);
   }
 
@@ -472,7 +482,7 @@
         const g = st.packaging.gpu;
         const mc = st.packaging.mcu;
         return {
-          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('pkgt.' + (st.packaging.tech || 'cowosS')) + ' · ' + t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
+          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('pkgts.' + (st.packaging.tech || 'cowosS')) + ' · ' + t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
           util: Math.max(g.load / Math.max(1, g.capacity), mc.load / Math.max(1, mc.capacity)),
           bottleneck: g.backlog > 0 || mc.backlog > 0
         };
@@ -1110,6 +1120,29 @@
     });
   }
 
+  function showExample() {
+    const G = window.FabGuide.suggest(state, decisions, { cnt, money });
+    const cardName = (card) => (card === 'orders' ? t('ui.ordersTitle') : t(CARD_TITLE[card] || ('card.' + card)));
+    const fieldName = (key) => (key === 'orders' ? t('ex.orders') : t('f.' + key));
+    const rows = G.notes.map((n) =>
+      '<div class="ex-row"><div class="ex-head"><span class="ex-card">' + esc(cardName(n.card)) + '</span><b>' + esc(fieldName(n.key)) + '</b>' +
+      (n.value !== '' ? '<span class="ex-val">' + esc(n.value) + '</span>' : '') + '</div><p>' + esc(t(n.why[0], n.why[1])) + '</p></div>').join('');
+    const pr = G.projected;
+    const h = '<h2 id="modal-title">' + t('ex.title', { q: state.quarter }) + '</h2><p class="muted">' + t('ex.intro') + '</p>' +
+      '<details class="ex-how" open><summary>' + t('ex.how') + '</summary><ol>' + [1, 2, 3, 4, 5].map((i) => '<li>' + t('ex.step' + i) + '</li>').join('') + '</ol></details>' +
+      '<div class="ex-list">' + rows + '</div>' +
+      '<p class="ex-proj">' + t('ex.projected', { rev: money(pr.revenue), net: (pr.profit >= 0 ? '+' : '') + money(pr.profit), cash: money(pr.cash) }) + (pr.capex > 0 ? ' ' + t('ex.capex', { v: money(pr.capex) }) : '') + '</p>';
+    openModal(h, [
+      { label: t('ex.apply'), primary: true, onClick: () => {
+        decisions = G.d;
+        writeDecisions(decisions, true);
+        refreshPreview();
+        FX.toast('💡', t('ex.applied'));
+      } },
+      { label: t('ui.close') }
+    ]);
+  }
+
   function showCharts() {
     openModal('<h2 id="modal-title">' + t('ui.charts') + '</h2><div class="charts">' + META.chartsHtml(state, t, money) + '</div>', [{ label: t('ui.close'), primary: true }]);
   }
@@ -1384,6 +1417,7 @@
     $('#btn-help').addEventListener('click', () => showHelp('how'));
     $('#btn-new').addEventListener('click', showNewGame);
     $('#btn-more').addEventListener('click', showMore);
+    $('#btn-example').addEventListener('click', showExample);
     $('#btn-lang').addEventListener('click', () => { I18N.setLang(I18N.getLang() === 'zh-TW' ? 'en' : 'zh-TW'); rebuildUi(); });
     $('#btn-end-mobile').addEventListener('click', endQuarter);
     $('#coach-hide').addEventListener('click', () => { store.set(COACH_KEY, '1'); renderCoach(); });
