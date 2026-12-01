@@ -132,6 +132,8 @@ Technical terms anywhere in the interface (CoWoS, HBM, EUV, CP/FT, RMA, D0, LTA,
 dotted underline. Hover over one with a mouse, or tap it on a phone, to see a short explanation; tap anywhere else to
 close it. The same explanations are in the glossary (⋯ → Glossary).
 
+<img src="docs/screenshots/tip-phone-zh.png" width="300" alt="Phone: tapping CoWoS shows a short explanation box">
+
 ### Other controls
 - **⋯ menu:** charts, achievements, records, glossary, copy a challenge link, export or import a save.
 - **Walk the fab floor** (Fab card or Fab node): WASD / arrow keys to move, drag or click to look, E to interact, Esc to
@@ -460,6 +462,8 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
 ### 名詞小方框說明
 介面上出現的專有名詞（CoWoS、HBM、EUV、CP／FT、RMA、D0、長約、TSV、Chiplet、SoIC、FOUP、天車⋯）都有**虛線底線**。電腦把滑鼠移上去、手機點一下，就會跳出小方框，用一兩句話說明這是什麼；點其他地方就會關閉。同樣的說明也收錄在「⋯ → 名詞解釋」。
+
+<img src="docs/screenshots/tip-phone-zh.png" width="300" alt="手機：點 CoWoS 跳出說明小方框">
 
 ### 範例計畫與欄位說明
 - **💡 範例計畫**：在「本季計畫」標題旁。它會依你**目前的狀況**算出一份合理的計畫，逐張卡片列出每個欄位的建議值與**計算理由**，例如「CoWoS 本季能封裝 12,000 顆；每片晶圓 60 × 70% ≈ 42 顆好 die，所以 12,000 ÷ 42 × 1.05 ≈ 301 片」。按「套用這份範例」會一次填好整份計畫，結束本季前任何數字都還能改。如果範例包含買設備，會註明淨利已扣除多少投資。
