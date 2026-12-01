@@ -1186,6 +1186,7 @@
 
     const onKey = (e, down) => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (document.querySelector('.learn')) return;
       keys[e.code] = down;
       if (down && (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !dialogOpen && !zonesOpen && !follow && !inside) { e.preventDefault(); interact(); }
       if (down && e.code === 'Escape') {
@@ -1304,7 +1305,8 @@
       if (document.pointerLockElement) document.exitPointerLock();
       ui.zones.innerHTML = '<b>' + escapeHtml(t('fw.zones')) + '</b><div class="fw-zone-list">' +
         zones.map((z, i) => '<button type="button" class="btn small" data-zone="' + i + '">' + escapeHtml(t('zone.' + z.id)) + '</button>').join('') +
-        '</div><button type="button" class="btn small fw-quality">' + escapeHtml(qualityLabel()) + '</button>' +
+        '</div>' + (root.FabLearn ? '<button type="button" class="btn small fw-zquiz">' + escapeHtml(t('fw.quiz')) + '</button>' : '') +
+        '<button type="button" class="btn small fw-quality">' + escapeHtml(qualityLabel()) + '</button>' +
         '<button type="button" class="btn small primary fw-switch">' + escapeHtml(t('fw.switch')) + '</button>' +
         '<button type="button" class="btn small ghost fw-zclose">' + escapeHtml(t('fw.close')) + '</button>';
       Array.prototype.forEach.call(ui.zones.querySelectorAll('[data-zone]'), (b) => b.addEventListener('click', () => {
@@ -1314,6 +1316,8 @@
         flash(t('zone.' + z.id));
       }));
       ui.zones.querySelector('.fw-switch').addEventListener('click', () => { close(true); });
+      const zq = ui.zones.querySelector('.fw-zquiz');
+      if (zq) zq.addEventListener('click', () => openQuiz());
       ui.zones.querySelector('.fw-quality').addEventListener('click', (e) => { toggleQuality(); e.currentTarget.textContent = qualityLabel(); });
       ui.zones.querySelector('.fw-zclose').addEventListener('click', () => toggleZones(false));
     }
@@ -1346,6 +1350,7 @@
       if (!inside && flowIds.length) items.push({ label: follow ? t('fw.followStop') : t('fw.follow'), run: () => ui.follow.onclick() });
       if (!inside) items.push({ label: t('fw.zones'), run: () => toggleZones(true) });
       if (!inside && !ui.guide.classList.contains('hidden')) items.push({ label: t('fw.guideBtn'), run: () => ui.guide.onclick() });
+      if (root.FabLearn) items.push({ label: t('fw.quiz'), run: () => openQuiz() });
       items.push({ label: qualityLabel(), run: () => toggleQuality() });
       items.push({ label: t('fw.switch'), run: () => close(true) });
       ui.menu.innerHTML = items.map((it, i) => '<button type="button" class="btn small" role="menuitem" data-mi="' + i + '">' + escapeHtml(it.label) + '</button>').join('');
@@ -1590,7 +1595,17 @@
     function finishFollow() {
       openCard('<b>' + escapeHtml(t('flow.doneTitle')) + '</b>');
       ui.line.textContent = t('flow.done.' + (isFab ? 'fab' : fac));
-      actions([{ label: t('fw.close'), primary: true, onClick: endFollow }]);
+      const list = [];
+      if (root.FabLearn) list.push({ label: t('flow.quiz'), primary: true, onClick: () => { endFollow(); openQuiz(); } });
+      list.push({ label: t('fw.close'), primary: !root.FabLearn, onClick: endFollow });
+      actions(list);
+    }
+    function openQuiz() {
+      if (dialogOpen) closeDialog();
+      if (zonesOpen) toggleZones(false);
+      if (document.pointerLockElement) document.exitPointerLock();
+      Object.keys(keys).forEach((k) => { keys[k] = false; });
+      root.FabLearn.openQuiz(t, (isFab ? 'fab' : fac));
     }
     ui.follow.onclick = () => { if (inside) return; if (follow) endFollow(); else startFollow(); };
 
@@ -1966,33 +1981,26 @@
     }
 
     /** New-fab tool qualification: read an SPC control chart. */
-    function miniSpc(task) {
-      const KINDS = ['beyond', 'run', 'trend', 'ok'];
-      const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
-      const pts = [];
-      for (let i = 0; i < 14; i++) pts.push((Math.random() - 0.5) * 1.6);
-      if (kind === 'beyond') pts[6 + Math.floor(Math.random() * 6)] = (Math.random() < 0.5 ? -1 : 1) * (3.3 + Math.random() * 0.5);
-      if (kind === 'run') { const s = Math.random() < 0.5 ? -1 : 1; for (let i = 5; i < 13; i++) pts[i] = s * (0.3 + Math.random() * 1.1); }
-      if (kind === 'trend') for (let i = 6; i < 13; i++) pts[i] = -1.8 + (i - 6) * 0.55 + Math.random() * 0.15;
-      ui.line.textContent = t('mini.spc.ask');
-      ui.mini.innerHTML = '<canvas class="mg-chart" width="280" height="150"></canvas>';
-      const g = ui.mini.querySelector('canvas').getContext('2d');
-      const Y = (v) => 75 - v * 18;
-      g.fillStyle = '#0b1220'; g.fillRect(0, 0, 280, 150);
-      [[3, '#f87171', 'UCL'], [0, '#34d399', 'CL'], [-3, '#f87171', 'LCL']].forEach((l) => {
-        g.strokeStyle = l[1]; g.setLineDash(l[0] ? [6, 4] : []); g.beginPath(); g.moveTo(30, Y(l[0])); g.lineTo(276, Y(l[0])); g.stroke();
-        g.fillStyle = l[1]; g.font = '10px monospace'; g.fillText(l[2], 2, Y(l[0]) + 3);
-      });
-      g.setLineDash([]);
-      g.strokeStyle = '#a5f3fc'; g.lineWidth = 1.5; g.beginPath();
-      pts.forEach((v, i) => { const x = 38 + i * 17.5; if (i) g.lineTo(x, Y(v)); else g.moveTo(x, Y(v)); });
-      g.stroke();
-      pts.forEach((v, i) => { g.fillStyle = Math.abs(v) > 3 ? '#f87171' : '#e2e8f0'; g.beginPath(); g.arc(38 + i * 17.5, Y(v), 3, 0, Math.PI * 2); g.fill(); });
-      const opts2 = KINDS.slice().sort(() => Math.random() - 0.5);
-      actions(opts2.map((k) => ({ label: t('mini.spc.' + k), onClick: () => {
-        if (k === kind) { ui.line.textContent = t('mini.bin.right') + ' ' + t('mini.spc.why.' + kind); complete(task); }
-        else ui.line.textContent = t('mini.bin.wrong', { why: t('mini.spc.why.' + kind) });
-        actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+    /** New-fab tool qualification: read an SPC control chart (Western Electric rules, three levels). */
+    function miniSpc(task, level) {
+      const L = root.FabLearn;
+      if (!level) {
+        ui.line.textContent = t('spc.pick');
+        ui.mini.innerHTML = '';
+        actions(Object.keys(L.spc.LEVELS).map((lv) => ({ label: t('spc.level.' + lv), primary: lv === 'basic', onClick: () => miniSpc(task, lv) }))
+          .concat([{ label: t('fw.later'), onClick: closeDialog }]));
+        return;
+      }
+      const c = L.spc.make(level);
+      ui.line.textContent = t('mini.spc.ask') + ' ' + t('spc.levelHelp.' + level);
+      ui.mini.innerHTML = '<canvas class="mg-chart" width="300" height="160"></canvas>';
+      L.spc.draw(ui.mini.querySelector('canvas'), c.pts, level);
+      actions(c.options.map((k) => ({ label: t('mini.spc.' + k), onClick: () => {
+        if (k === c.kind) { ui.line.textContent = t('mini.bin.right') + ' ' + t('mini.spc.why.' + c.kind); complete(task); }
+        else ui.line.textContent = t('mini.bin.wrong', { why: t('mini.spc.why.' + c.kind) });
+        const next = [{ label: t('fw.close'), primary: true, onClick: closeDialog }];
+        if (k !== c.kind) next.unshift({ label: t('fw.retry'), onClick: () => miniSpc(task, level) });
+        actions(next);
       } })));
     }
 

@@ -105,7 +105,7 @@
       'i.queue': 'Queue (incl. arrivals)', 'i.processed': 'Processed', 'i.backlog': 'Backlog', 'i.wasted': 'Slots wasted on bad dies', 'i.pkgYield': 'Packaging yield',
       'i.testing': 'CP (wafer sort) + FT / burn-in. Fast Sampling saves tester-hours, but escaped defects return as RMA claims next quarter.',
       'i.mode': 'Mode', 'i.catch': 'Defect catch rate', 'i.hours': 'Tester-hours', 'i.testedPassed': 'Tested → passed', 'i.testYield': 'Test yield', 'i.escaped': 'Escaped defects',
-      'i.market': 'Deliveries go to the earliest due order first. Chip value scales with node (7nm ×0.7, 3nm ×1.5) and HBM3E (+20%).',
+      'i.market': 'Deliveries go to the earliest due order first. Chip value scales with node (7nm ×0.7, 3nm ×1.65) and HBM3E (+20%).',
       'i.stock': '{p} stock', 'i.projDelivered': 'Projected deliveries', 'i.failing': 'Orders failing this quarter', 'i.pendingRma': 'Pending RMA claims', 'i.spotPrice': 'Spot price',
 
       'w.noAccept': 'No offers ticked — unticked offers expire.', 'w.bankrupt': 'Cash would fall below the −{limit} credit line: BANKRUPTCY.',
@@ -337,7 +337,7 @@
       'i.queue': '排隊量（含到貨）', 'i.processed': '本季處理', 'i.backlog': '積壓', 'i.wasted': '被壞 die 浪費的產能', 'i.pkgYield': '封裝良率',
       'i.testing': 'CP（晶圓針測）＋ FT／Burn-in。快速抽測省測試時數，但漏網不良品下季會變成 RMA 求償。',
       'i.mode': '模式', 'i.catch': '不良品攔截率', 'i.hours': '測試時數', 'i.testedPassed': '測試 → 通過', 'i.testYield': '測試良率', 'i.escaped': '漏網不良品',
-      'i.market': '出貨優先給交期最早的訂單。晶片價值隨製程（7nm ×0.7、3nm ×1.5）與 HBM3E（+20%）調整。',
+      'i.market': '出貨優先給交期最早的訂單。晶片價值隨製程（7nm ×0.7、3nm ×1.65）與 HBM3E（+20%）調整。',
       'i.stock': '{p} 庫存', 'i.projDelivered': '預估出貨', 'i.failing': '本季將違約訂單', 'i.pendingRma': '待處理 RMA', 'i.spotPrice': '現貨價',
 
       'w.noAccept': '尚未勾選任何新訂單 — 未勾選的會失效。', 'w.bankrupt': '現金將低於 −{limit} 信用額度：會破產！',

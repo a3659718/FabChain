@@ -1375,6 +1375,7 @@
 
   function showMore() {
     const h = '<h2 id="modal-title">' + t('ui.more') + '</h2><div class="menu">' +
+      '<button type="button" class="btn ghost" id="m-learn">🎓 ' + t('ln.menu') + '</button>' +
       '<button type="button" class="btn ghost" id="m-tour">' + t('tour.replay') + '</button>' +
       '<button type="button" class="btn ghost" id="m-charts">' + t('ui.charts') + '</button>' +
       '<button type="button" class="btn ghost" id="m-ach">' + t('ui.achievements') + '</button>' +
@@ -1388,6 +1389,7 @@
     $('#m-glossary').addEventListener('click', () => showHelp('glossary'));
     $('#m-charts').addEventListener('click', showCharts);
     $('#m-tour').addEventListener('click', startTour);
+    $('#m-learn').addEventListener('click', () => { closeModal(); if (window.FabLearn) window.FabLearn.open(t); });
     $('#m-ach').addEventListener('click', showAchievements);
     $('#m-share').addEventListener('click', () => copyLink(challengeLink(state.scenarioId, state.seed)));
     $('#m-export').addEventListener('click', exportSave);

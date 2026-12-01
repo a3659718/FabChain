@@ -757,3 +757,53 @@ body.tour-open #toasts { display: none; }
   .fw-actions .btn { padding: 8px 10px; font-size: 14px; min-height: 40px; }
   .fw-dialog { padding: 12px 12px; }
 }
+
+/* ---------- learning center (learn.js) ---------- */
+.learn { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 6, 12, 0.7); }
+.learn-card { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 16px 18px; border-radius: 16px;
+  background: linear-gradient(180deg, #13233a, #0d1828); border: 1px solid rgba(34, 211, 238, 0.5); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
+.learn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.learn-title { color: var(--cyan); font-size: 18px; }
+.learn-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.learn-body .small { font-size: 12px; }
+.learn-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.job-list { display: flex; flex-direction: column; gap: 8px; }
+.job { border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px; background: rgba(255, 255, 255, 0.02); }
+.job summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.job summary b { color: var(--cyan); }
+.job summary span { color: var(--muted); font-size: 13px; }
+.job dl { margin: 8px 0 0; }
+.job dt { font-weight: 700; color: #a5f3fc; margin-top: 8px; font-size: 13px; }
+.job dd { margin: 2px 0 0; line-height: 1.55; font-size: 14px; }
+.job ol { margin: 2px 0 0; padding-left: 20px; }
+.quiz-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.quiz-mod { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid rgba(34, 211, 238, 0.45);
+  background: rgba(34, 211, 238, 0.06); color: var(--text); font: inherit; cursor: pointer; }
+.quiz-mod b { color: var(--cyan); }
+.quiz-mod span { color: var(--muted); font-size: 13px; }
+.quiz-mod.passed { border-color: rgba(52, 211, 153, 0.7); background: rgba(52, 211, 153, 0.08); }
+.quiz-mod.passed span { color: #86efac; }
+.quiz-q h3 { margin: 6px 0 12px; line-height: 1.45; font-size: 17px; }
+.quiz-opts { display: flex; flex-direction: column; gap: 8px; }
+.quiz-opt { justify-content: flex-start; text-align: left; white-space: normal; line-height: 1.4; min-height: 44px; }
+.quiz-opt.right { border-color: #34d399; background: rgba(52, 211, 153, 0.18); color: #bbf7d0; }
+.quiz-opt.wrong { border-color: #f87171; background: rgba(248, 113, 113, 0.16); color: #fecaca; }
+.quiz-why { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.4); line-height: 1.5; }
+.quiz-why.bad { background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.45); }
+.quiz-next { margin-top: 8px; }
+.quiz-done.ok h3 { color: #86efac; }
+.quiz-done.bad h3 { color: #fca5a5; }
+.spc-levels { display: flex; gap: 6px; margin-bottom: 6px; }
+.cert-req { list-style: none; padding: 0; margin: 8px 0; }
+.cert-req li { padding: 4px 0; color: var(--muted); }
+.cert-req li.ok { color: #86efac; }
+.cert-name { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.cert-name input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: #0a1322; color: var(--text); font-size: 16px; }
+.cert-out { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cert-out img { width: 100%; border-radius: 10px; border: 1px solid var(--line-2); }
+@media (max-width: 640px) {
+  .learn { padding: 0; align-items: stretch; }
+  .learn-card { max-height: 100vh; border-radius: 0; padding: calc(12px + var(--safe-t)) 14px calc(16px + var(--safe-b)); }
+}
+.quiz-opt:disabled { opacity: 0.55; cursor: default; }
+.quiz-opt.right:disabled, .quiz-opt.wrong:disabled { opacity: 1; }

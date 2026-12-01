@@ -22,9 +22,10 @@ packaging house and test house in first person.
 - [Features](#features)
 - [How to play](#how-to-play)
 - [The 3D facility walk](#the-3d-facility-walk)
+- [Learning center](#learning-center)
 - [Game mechanics](#game-mechanics)
 - [Scenarios](#scenarios) · [Crisis events](#crisis-events) · [Equipment and materials](#equipment-and-materials) · [Scoring](#scoring) · [Tips](#tips)
-- [Run it yourself](#run-it-yourself) · [Project structure](#project-structure) · [Development](#development)
+- [Run it yourself](#run-it-yourself) · [Tests](#tests) · [Project structure](#project-structure) · [Development](#development)
 - [中文介紹](#中文介紹)
 
 ---
@@ -79,6 +80,20 @@ packaging house and test house in first person.
 |---|---|
 | ![Heater coils, quartz tube, rising wafer boat and process gas](docs/screenshots/inside-furnace.png) | ![Probe card over a wafer whose bin map fills in green and red](docs/screenshots/inside-probe.png) |
 
+### Learning center · 學習中心
+
+| Career guide · 職務圖鑑 | SPC practice · SPC 練習 |
+|---|---|
+| ![Career guide with eight roles, skills, where to practise and interview questions](docs/screenshots/learn-careers.png) | ![SPC practice at the standard level with zone lines](docs/screenshots/learn-spc.png) |
+
+| Certificate · 結業證明 | SPC task in the Korea fab (advanced) · 韓國廠 SPC（進階） |
+|---|---|
+| ![FabChain Semiconductor Fundamentals certificate](docs/screenshots/certificate-zh.png) | ![Advanced SPC chart with Western Electric options](docs/screenshots/spc-advanced.png) |
+
+| Phone: quiz with explanation · 手機：小測驗與解說 | Phone: career guide · 手機：職務圖鑑 |
+|---|---|
+| <img src="docs/screenshots/learn-quiz-zh.png" width="260" alt="Quiz question with the explanation after a wrong answer"> | <img src="docs/screenshots/learn-careers-zh.png" width="260" alt="Career guide on a phone"> |
+
 ### 3D on a phone · 手機上的 3D 廠區
 
 | Two-thumb hint · 操作提示 | ⋯ menu · ⋯ 選單 | Folded card · 收合說明卡 | Inside, pinch to zoom · 機台內部 |
@@ -101,6 +116,9 @@ packaging house and test house in first person.
   long-term contracts vs the spot market, a rival foundry, demand forecasts and loans.
 - **Learn while you play:** a guided spotlight tour, dotted-underline term tooltips, an explained example plan, a
   "?" on every field, industry notes for every crisis and stage, and a glossary.
+- **Learning center:** facility quizzes with explanations, a downloadable "Semiconductor Fundamentals" certificate, a
+  career guide that maps game tasks to real jobs with interview questions, and SPC chart practice with the Western
+  Electric rules at three levels. [More ↓](#learning-center)
 - **3D facility walk:** walk your Taiwan fab, Korea/Arizona modules, CoWoS packaging house and test house in first
   person; cowork with operators for a bonus; watch the floor react to your plan; follow a wafer through the process;
   open 12 tools into animated cutaways. [More ↓](#the-3d-facility-walk)
@@ -191,7 +209,7 @@ Each task works once per quarter; the bonus applies to this quarter's results an
 | Packaging | Luis, materials technician | Flag HBM dry cabinets above 5% RH | +4% usable HBM kits |
 | Test house | Priya, test engineer | Sort chips PASS/FAIL against the datasheet | tester hours +4% |
 | Test house | Tom, probe technician | Probe-card change in the right order | tester hours +4% |
-| Korea / Arizona | Minji / Jake | Read an SPC control chart to qualify a tool | that site's yield +2.5 pts |
+| Korea / Arizona | Minji / Jake | Read an SPC control chart to qualify a tool (basic, standard or advanced rules) | that site's yield +2.5 pts |
 
 Arjun, the shift lead in Taiwan, briefs you on this quarter's bottleneck and crisis.
 
@@ -245,6 +263,19 @@ buttons, and **Graphics: High / Low** (Low by default on touch screens) trades p
 
 ---
 
+## Learning center
+Open it from **⋯ → 🎓 Learning center** on the dashboard. Facility quizzes are also offered in the 3D walk (⋯ menu,
+Zones panel, and at the end of **Follow a wafer**).
+
+| Tab | What it does |
+|---|---|
+| **Career guide** | Eight roles: process (PE), equipment (EE), yield (YE), production control (PC), supply chain (SCM), test (TE), packaging and quality (QE) engineers. Each shows what the job is, the skills it needs, where you practise it in FabChain and three common interview questions. |
+| **Quizzes** | Front-end fab, advanced packaging, test & quality: 5 questions drawn from 8 per module, options shuffled, an explanation after every answer. Score 4/5 to pass. |
+| **SPC practice** | Endless control charts. **Basic:** a point beyond 3σ, eight in a row on one side, in control. **Standard:** adds two of three beyond 2σ and a six-point trend, with 1σ/2σ zone lines. **Advanced:** adds four of five beyond 1σ. Every chart breaks exactly one rule (or none). |
+| **Certificate** | Pass all three quizzes to create a "FabChain Semiconductor Fundamentals" certificate with your name, scores, date and an ID, and download it as a PNG. The name stays on your device. |
+
+---
+
 ## Game mechanics
 
 ### The pipeline
@@ -270,7 +301,7 @@ wafer of mask coverage, one raw wafer and photoresist (2 units for a GPU wafer, 
 |---|---|---|---|---|
 | 7 nm | 0.030 | $9,000 | ×0.70 | 1 quarter |
 | 5 nm (start) | 0.045 | $13,000 | ×1.00 | 1 quarter |
-| 3 nm (R&D) | 0.075 | $17,000 | ×1.50 | **2 quarters** |
+| 3 nm (R&D) | 0.075 (ramp risk) | $17,000 | ×1.65 | **2 quarters** |
 
 ### Testing
 - **Strict test** catches 99% of defects but takes full tester time.
@@ -291,17 +322,39 @@ trade capacity, yield and cost for chip value.
 |---|---|---|---|---|---|
 | CoWoS-S (silicon interposer) | ×1.00 | — | ×1.00 | — | start |
 | CoWoS-R (RDL interposer) | ×1.15 | +2 pts | ×0.80 | −8% | start |
-| CoWoS-L (silicon bridges) | ×0.85 | −3 pts | ×1.35 | +25% | R&D $80M, 1 quarter |
-| SoIC + CoWoS (3D hybrid bonding) | ×0.70 | −6 pts | ×1.60 | +55% | R&D $120M, 2 quarters |
+| CoWoS-L (silicon bridges) | ×0.85 | −3 pts | ×1.35 | +35% | R&D $80M, 1 quarter |
+| SoIC + CoWoS (3D hybrid bonding) | ×0.70 | −6 pts (ramp risk) | ×1.60 | +80% | R&D $120M, 2 quarters |
 
 | HBM stacking | HBM kit price | Packaging yield | Chip value | Unlock |
 |---|---|---|---|---|
 | MR-MUF (mass reflow) | — | — | — | start |
 | TC-NCF (thermo-compression) | −$120 | −1.5 pts | — | start |
-| Hybrid-bonded 16-Hi | +$700 | −3 pts | +20% | same hybrid-bonding R&D |
+| Hybrid-bonded 16-Hi | +$700 | −3 pts (ramp risk) | +25% | same hybrid-bonding R&D |
 
-Bot results over 40 seeds (standard scenario, average score): CoWoS-S 1478, CoWoS-R 1502, TC-NCF 1472,
-CoWoS-L 1485, SoIC + hybrid HBM 1573. Research that finishes this quarter can be selected in this quarter's plan.
+Research that finishes this quarter can be selected in this quarter's plan.
+
+### Risk and reward
+3 nm and hybrid bonding pay the most but carry **ramp risk**: when the R&D completes, its ramp is drawn as fast (30%),
+normal (40%) or slow (30%) and announced in the event log.
+
+| Ramp | 3 nm | Hybrid bonding (SoIC, 16-Hi HBM) |
+|---|---|---|
+| Fast | starting D0 ×0.8, learns faster | packaging yield +2 pts |
+| Normal | as planned | packaging yield −2 pts |
+| Slow | starting D0 ×1.7, barely learns | packaging yield −15 pts |
+
+Bot results over 40 seeds (standard scenario):
+
+| Route | Mean score | Spread (sd) | Worst | Best |
+|---|---|---|---|---|
+| Safe: CoWoS-S / CoWoS-R / TC-NCF | 1472–1502 | 109–158 | 891–1200 | 1831–1875 |
+| Medium: CoWoS-L | 1614 | 94 | 1384 | 1779 |
+| High risk: 3 nm | 1724 | 181 | 1318 | 1989 |
+| High risk: SoIC + hybrid HBM | 1703 | 193 | 1264 | 2063 |
+
+The bots never react to a slow ramp; a player who sees one and switches back to the proven option can keep the upside
+and cut the downside. The same ordering holds in the AI Boom and Geopolitical Storm scenarios
+(`node tools/balance_report.js 40 aiBoom`).
 
 ### Market dynamics
 - **Demand forecast:** the Orders panel shows the expected order volume for the next two quarters as a range (about
@@ -403,6 +456,22 @@ Then open http://localhost:8080. To try it on a phone on the same Wi-Fi, add `--
 - **Challenge links:** append `#c-<scenario>-<seed>`, for example `https://a3659718.github.io/FabChain/#c-geoStorm-8817`,
   to start a specific game. `?scenario=…&seed=…` also works.
 
+## Tests
+The engine is deterministic and has no DOM, so it is tested in Node with no dependencies:
+
+```bash
+npm test                    # or: node --test tests/
+node tools/balance_report.js 40 standard   # bot score table for balancing
+```
+- `tests/engine.test.js`: same seed → same game, preview does not change the state, every strategy finishes every
+  scenario, every cowork bonus works and is capped, the example plan never goes bankrupt and averages a B, saving and
+  loading mid-game gives the same result, risky routes pay more but swing more, ramp risk only applies to its research.
+- `tests/i18n.test.js`: English and Chinese have the same keys and placeholders.
+- `tests/learn.test.js`: SPC rule detection, every generated chart breaks exactly one rule, quiz and career content
+  complete in both languages.
+
+GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
+
 ## Project structure
 ```
 ├── index.html             single-screen dashboard (desktop / tablet / phone layouts)
@@ -417,6 +486,7 @@ Then open http://localhost:8080. To try it on a phone on the same Wi-Fi, add `--
 ├── js/fab3d.js            3D facility walk (three.js, loaded on demand): facilities, operators and cowork tasks,
 │                          kiosks, live floor state, follow-a-wafer tour, phone controls
 ├── js/fab3d-inside.js     animated "look inside" cutaways of 12 tools with labelled parts
+├── js/learn.js            learning center: quizzes, certificate, career guide, SPC practice (Western Electric rules)
 ├── js/art.js              detailed SVG illustrations of machines and materials
 ├── js/icons.js            small line icons for the map and labels
 ├── js/i18n.js             English / Traditional Chinese text, industry notes, glossary, tutorial tips
@@ -425,6 +495,7 @@ Then open http://localhost:8080. To try it on a phone on the same Wi-Fi, add `--
 ├── js/i18n-guide.js       text for the example plan, field help and extra glossary terms
 ├── js/i18n-tour.js        text for the guided tour, coach tips and the fab guide
 ├── js/i18n-fab.js         text for facilities, zones, kiosks, cowork tasks, the tour and the cutaways
+├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
 ├── data/market.json       sample series for the Market-linked scenario (illustrative, not real data)
@@ -432,6 +503,9 @@ Then open http://localhost:8080. To try it on a phone on the same Wi-Fi, add `--
 ├── sw.js                  service worker (network-first with offline fallback)
 ├── icons/                 app icons
 ├── tools/build_artifact.py  builds a claude.ai artifact bundle into dist-artifact/
+├── tools/balance_report.js  bot score table across many seeds (Node)
+├── tests/                 Node tests (engine, i18n, learning center); package.json has `npm test`
+├── .github/workflows/     runs the tests on every push
 ├── .htaccess              Apache compression, caching and security headers
 ├── docs/screenshots/      README screenshots
 └── .nojekyll              tells GitHub Pages to serve the files as-is
@@ -469,6 +543,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **即時試算**：每輸入一個數字就先模擬一次本季結果，地圖立刻標出瓶頸（紅色），並顯示預估損益。
 - **貼近真實產業的取捨**：7／5／3 nm 製程、以缺陷密度 D0 計算的良率與學習曲線、Chiplet、HBM3／HBM3E、CoWoS-S／R／L 與 SoIC 封裝路線、海外備援廠、長約與現貨、競爭對手、需求預測、貸款。
 - **邊玩邊學**：導覽教學、名詞小方框、範例計畫、每個欄位的「?」、危機與節點的產業背景、名詞解釋。
+- **學習中心**：廠區小測驗（附解說）、可下載的「半導體入門結業證明」、把遊戲任務對應到真實職缺的職務圖鑑（含面試題），以及三種難度的 SPC 管制圖練習（Western Electric 規則）。
 - **3D 廠區**：走進晶圓廠、封裝廠、測試廠，和作業員合作拿加成，工廠會反映你的經營狀況，還能「跟著晶圓走」和「看機台內部」。
 - **精細插圖、季末動畫、成就、每日挑戰、歷史圖表、賽後分析**。
 - **中英文介面**、**電腦／平板／手機三種版面**、可**安裝到手機主畫面離線玩**、**自動存檔**。
@@ -557,7 +632,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 先進封裝廠 | 物料技術員 路易 | 找出濕度超過 5% RH 的 HBM 防潮櫃 | 可用 HBM 多 4% |
 | 測試廠 | 測試工程師 普莉雅 | 照規格（Fmax ≥ 2.00 GHz、漏電 ≤ 30 mA）分 PASS／FAIL | 測試工時 +4% |
 | 測試廠 | 針測技術員 阿湯 | 依正確順序更換探針卡 | 測試工時 +4% |
-| 韓國／亞利桑那 | 敏智／Jake | 判讀 SPC 管制圖、驗證新機台 | 該廠良率 +2.5 點 |
+| 韓國／亞利桑那 | 敏智／Jake | 判讀 SPC 管制圖、驗證新機台（可選入門／標準／進階） | 該廠良率 +2.5 點 |
 
 台灣廠的值班主管阿俊會簡報本季的瓶頸和危機。
 
@@ -601,8 +676,18 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
 手機第一次進場會用動畫示範兩手操作；每張說明卡右上角的 **▾** 可收合成只剩標題和按鈕；**畫質：高／低**（觸控裝置預設「低」）可換取更順暢的畫面。
 
+### 學習中心
+在主畫面「⋯ → 🎓 學習中心」打開。3D 廠區裡也能做小測驗（⋯ 選單、「區域」面板，以及「跟著晶圓走」完成時）。
+
+| 分頁 | 內容 |
+|---|---|
+| **職務圖鑑** | 8 個職務：製程（PE）、設備（EE）、良率（YE）、生管（PC）、供應鏈／採購（SCM）、測試（TE）、封裝製程、品質（QE）工程師。每個職務都有工作內容、需要的能力、在 FabChain 哪裡練習，以及 3 個面試常見問題。 |
+| **小測驗** | 前段晶圓廠、先進封裝、測試與品質三個模組：每次從 8 題中抽 5 題、選項順序打亂、每題都有解說，答對 4 題以上就通過。 |
+| **SPC 練習** | 無限出題的管制圖。**入門**：超出 3σ、連續 8 點同側、在管制內。**標準**：新增 3 點中 2 點超過 2σ、連續 6 點趨勢，並畫出 1σ／2σ 區間線。**進階**：再新增 5 點中 4 點超過 1σ。每張圖都剛好違反一條規則（或都沒違反）。 |
+| **結業證明** | 三個模組都通過後，輸入名字就能產生「FabChain 半導體入門結業證明」，上面有分數、日期與證書編號，可下載成 PNG。名字只存在你的裝置上。 |
+
 ### 遊戲機制重點
-- **製程週期**：本季投片、下季出廠；3nm 要 **2 季**。3nm 晶片價值是 5nm 的 1.5 倍，切換前要提早規劃。
+- **製程週期**：本季投片、下季出廠；3nm 要 **2 季**。3nm 晶片價值是 5nm 的 1.65 倍，切換前要提早規劃。
 - **良率**：最終良品 ＝ 投片 × 每片晶粒數 × 晶圓良率 × 封裝良率 × 測試良率。晶圓良率依 `Y ≈ e^(−晶粒面積 × D0)`，D0 隨量產與 EUV 數量下降；Chiplet 把晶粒切半，良率高很多。
 - **需求預測**：訂單面板顯示未來兩季的預估範圍（下一季約 ±12%、兩季後約 ±24%），實際需求會偏離，未公布的危機不在預測內。
 - **競爭晶圓廠**：對手會在第 5～8 季量產 3nm。對手領先時你的 GPU 需求 −15%、價格 −8%；你領先時需求 +12%、價格 +6%；第 5 季後還會有兩次價格戰。
@@ -613,16 +698,29 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   |---|---|---|---|---|---|
   | CoWoS-S（矽中介層） | ×1.00 | — | ×1.00 | — | 一開始就有 |
   | CoWoS-R（RDL 中介層） | ×1.15 | +2 點 | ×0.80 | −8% | 一開始就有 |
-  | CoWoS-L（矽橋） | ×0.85 | −3 點 | ×1.35 | +25% | 研發 $80M、1 季 |
-  | SoIC + CoWoS（3D 混合鍵合） | ×0.70 | −6 點 | ×1.60 | +55% | 研發 $120M、2 季 |
+  | CoWoS-L（矽橋） | ×0.85 | −3 點 | ×1.35 | +35% | 研發 $80M、1 季 |
+  | SoIC + CoWoS（3D 混合鍵合） | ×0.70 | −6 點（有爬坡風險） | ×1.60 | +80% | 研發 $120M、2 季 |
 
   | HBM 堆疊 | HBM 套件價格 | 封裝良率 | 晶片價值 | 解鎖 |
   |---|---|---|---|---|
   | MR-MUF（批次回焊） | — | — | — | 一開始就有 |
   | TC-NCF（熱壓） | −$120 | −1.5 點 | — | 一開始就有 |
-  | 混合鍵合 16 層 | +$700 | −3 點 | +20% | 與 SoIC 共用混合鍵合研發 |
+  | 混合鍵合 16 層 | +$700 | −3 點（有爬坡風險） | +25% | 與 SoIC 共用混合鍵合研發 |
 
-  電腦策略各玩 40 局的平均分數（標準情境）：CoWoS-S 1478、CoWoS-R 1502、TC-NCF 1472、CoWoS-L 1485、SoIC + 混合鍵合 HBM 1573。
+- **高風險、高報酬**：3nm 和混合鍵合報酬最高，但有**量產爬坡風險**。研發完成時會抽出爬坡「快（30%）／正常（40%）／慢（30%）」，並寫在事件紀錄：
+  - **3nm**：快 → 起始 D0 ×0.8、學習更快；慢 → 起始 D0 ×1.7、幾乎學不動。
+  - **混合鍵合**（SoIC、16 層 HBM）：快 → 封裝良率 +2 點；正常 → −2 點；慢 → −15 點。
+
+  電腦策略各玩 40 局（標準情境）：
+
+  | 路線 | 平均分數 | 波動（標準差） | 最差 | 最好 |
+  |---|---|---|---|---|
+  | 穩健：CoWoS-S／CoWoS-R／TC-NCF | 1472–1502 | 109–158 | 891–1200 | 1831–1875 |
+  | 中等：CoWoS-L | 1614 | 94 | 1384 | 1779 |
+  | 高風險：3nm | 1724 | 181 | 1318 | 1989 |
+  | 高風險：SoIC + 混合鍵合 HBM | 1703 | 193 | 1264 | 2063 |
+
+  電腦策略遇到爬坡慢也不會換回來；懂得在爬坡慢時改回成熟選項的玩家，可以保住好處、降低損失。
 - 危機、設備價格、情境的完整數字見上方英文的 [Crisis events](#crisis-events)、[Equipment and materials](#equipment-and-materials)、[Scenarios](#scenarios) 表格。
 
 ### 新手提示
@@ -652,12 +750,15 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/tour.js` | 導覽教學與教練的「指給我看」 |
 | `js/fab3d.js` | 3D 廠區：廠區、作業員與合作任務、資訊站、反映經營狀況、跟著晶圓走、手機操作（進入時才從 cdnjs 載入 three.js） |
 | `js/fab3d-inside.js` | 看機台內部：12 台機台的剖面動畫與零件標籤 |
+| `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
-| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區 |
+| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |
 | `.htaccess` | 架在 Apache 時的壓縮、快取與安全設定 |
 | `docs/screenshots/` | README 用的截圖 |
+| `tests/`、`package.json`、`.github/workflows/` | 自動化測試：`npm test`（或 `node --test tests/`），每次推送到 GitHub 都會自動跑 |
+| `tools/balance_report.js` | 平衡報表：用 Node 讓電腦策略跑很多局 |
 
 在本機執行：`python -m http.server 8080` 後打開 http://localhost:8080 。推送到 `main` 後約一分鐘，GitHub Pages 上的網站就會更新；改動 CSS／JS 時記得同步調高 `index.html` 的 `?v=` 與 `sw.js` 的 `CACHE` 版本，玩家才會拿到新版。

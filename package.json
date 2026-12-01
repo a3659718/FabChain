@@ -1,0 +1,8 @@
+{
+  "name": "fabchain",
+  "private": true,
+  "description": "FabChain semiconductor supply chain game (static site). No dependencies; Node is only used to run the tests.",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

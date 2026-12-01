@@ -38,7 +38,7 @@
     nodes: {
       N7: { d0: 0.030, processCost: 9000, valueMult: 0.7, cycle: 1, rank: 0 },
       N5: { d0: 0.045, processCost: 13000, valueMult: 1.0, cycle: 1, rank: 1 },
-      N3: { d0: 0.075, processCost: 17000, valueMult: 1.5, cycle: 2, rank: 2 }
+      N3: { d0: 0.075, processCost: 17000, valueMult: 1.65, cycle: 2, rank: 2 }
     },
     learning: { d0Rate: 0.92, d0FloorRatio: 0.45, pkgYieldGain: 0.015 },
     products: {
@@ -89,18 +89,24 @@
     equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS'],
     rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 }, cowosL: { cost: 80e6, lead: 1 }, hybrid: { cost: 120e6, lead: 2 } },
     rdUnlock: { n3: 'N3', chiplet: 'chiplet', cowosL: 'cowosL', hybrid: 'hybrid' },
+    // High-risk R&D: when it completes, the ramp is drawn as fast / normal / slow (weights).
+    // 3nm: starting defect density and learning rate. Hybrid bonding: GPU packaging yield.
+    rampRisk: {
+      n3: { weights: [0.3, 0.4, 0.3], fast: { d0Mult: 0.8, d0Rate: 0.86 }, normal: { d0Mult: 1.0, d0Rate: 0.92 }, slow: { d0Mult: 1.7, d0Rate: 0.99 } },
+      hybrid: { weights: [0.3, 0.4, 0.3], fast: { yieldAdj: 0.02 }, normal: { yieldAdj: -0.02 }, slow: { yieldAdj: -0.15 } }
+    },
     // GPU packaging technology: units per CoWoS line, yield/cost adjustments and chip value premium
     pkgTech: {
       cowosS: { capacity: 1.0, yieldAdj: 0, costMult: 1.0, vmAdd: 0, unlock: null },
       cowosR: { capacity: 1.15, yieldAdj: 0.02, costMult: 0.8, vmAdd: -0.08, unlock: null },
-      cowosL: { capacity: 0.85, yieldAdj: -0.03, costMult: 1.35, vmAdd: 0.25, unlock: 'cowosL' },
-      soic: { capacity: 0.7, yieldAdj: -0.06, costMult: 1.6, vmAdd: 0.55, unlock: 'hybrid' }
+      cowosL: { capacity: 0.85, yieldAdj: -0.03, costMult: 1.35, vmAdd: 0.35, unlock: 'cowosL' },
+      soic: { capacity: 0.7, yieldAdj: -0.06, costMult: 1.6, vmAdd: 0.8, unlock: 'hybrid' }
     },
     // HBM stacking method: price change per kit at packaging, yield and value adjustments
     hbmStack: {
       mrmuf: { priceDelta: 0, yieldAdj: 0, vmAdd: 0, unlock: null },
       tcncf: { priceDelta: -120, yieldAdj: -0.015, vmAdd: 0, unlock: null },
-      hybrid: { priceDelta: 700, yieldAdj: -0.03, vmAdd: 0.2, unlock: 'hybrid' }
+      hybrid: { priceDelta: 700, yieldAdj: -0.03, vmAdd: 0.25, unlock: 'hybrid' }
     },
     engineers: { cost: 40e6 },
     test: { strictCatch: 0.99, strictTime: 1.0, fastMaxCatch: 0.9, fastBaseTime: 0.15, fastSlopeTime: 0.45, costPerHour: 60 },
@@ -520,7 +526,8 @@
   function gpuPkgYield(state, arch, hbmGen, pkgTech, hbmStack) {
     const tech = CONFIG.pkgTech[pkgTech || 'cowosS'];
     const stack = CONFIG.hbmStack[hbmStack || 'mrmuf'];
-    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj + tech.yieldAdj + stack.yieldAdj, 0.3, 0.99);
+    const hyb = state.ramp && state.ramp.hybrid && (pkgTech === 'soic' || hbmStack === 'hybrid') ? CONFIG.rampRisk.hybrid[state.ramp.hybrid].yieldAdj : 0;
+    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj + tech.yieldAdj + stack.yieldAdj + hyb, 0.3, 0.99);
   }
   function loanRate(state) {
     return CONFIG.loan.baseRate + (100 - state.reputation) / 100 * CONFIG.loan.repSpread;
@@ -792,6 +799,16 @@
       if (r.readyQuarter <= q) {
         state.unlocked[C.rdUnlock[r.project]] = true;
         log('good', 'log.rdDone', { project: tr('rd.' + r.project) });
+        const risk = C.rampRisk[r.project];
+        if (risk) {
+          const x = nextRandom(state);
+          const w = risk.weights;
+          const tier = x < w[0] ? 'fast' : x < w[0] + w[1] ? 'normal' : 'slow';
+          state.ramp = state.ramp || {};
+          state.ramp[r.project] = tier;
+          if (r.project === 'n3') state.d0.N3 *= risk[tier].d0Mult;
+          log(tier === 'slow' ? 'bad' : tier === 'fast' ? 'good' : 'info', 'log.ramp.' + tier, { project: tr('rd.' + r.project) });
+        }
         return false;
       }
       return true;
@@ -930,7 +947,11 @@
       });
     });
     // Yield learning: every node that produced this quarter lowers its defect density
-    producedKeys.forEach((k) => { state.d0[k] = Math.max(d0Floor(k), state.d0[k] * C.learning.d0Rate); });
+    producedKeys.forEach((k) => {
+      const tier = k === 'N3' && state.ramp && state.ramp.n3;
+      const rate = tier ? C.rampRisk.n3[tier].d0Rate : C.learning.d0Rate;
+      state.d0[k] = Math.max(d0Floor(k), state.d0[k] * rate);
+    });
 
     // 12. Wafer starts per site (GPU at TW/KR/US, MCU at TW)
     const matAvail = { wafers: state.fab.rawWafers, resist: state.fab.resist };
