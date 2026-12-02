@@ -55,3 +55,32 @@ test('a bottleneck quarter names the bottleneck and suggests a fix', () => {
   const keys = x.lines.map((l) => l.key);
   assert.ok(keys.some((k) => k.indexOf('xp.bn.') === 0), keys.join(','));
 });
+
+test('what-if: signing vs declining an offer runs to its last due quarter without touching the real game', () => {
+  let s = null;
+  let offer = null;
+  for (let seed = 1; seed < 200 && !offer; seed++) {
+    s = E.newGame({ scenario: 'aiServer', seed });
+    for (let q = 0; q < 4 && !offer; q++) {
+      offer = s.orders.find((o) => o.status === 'offer' && o.kind === 'asic' && o.tranche === 1);
+      if (!offer) E.resolveQuarter(s, E.suggestedDecisions());
+    }
+  }
+  assert.ok(offer, 'found an ASIC offer');
+  const ids = s.orders.filter((o) => o.group === offer.group).map((o) => o.id);
+  const before = JSON.stringify(s);
+  const d = E.suggestedDecisions();
+  const x = X.compareOffer(E, s, d, ids);
+  assert.equal(JSON.stringify(s), before, 'the real game is unchanged');
+  assert.equal(x.to, Math.max.apply(null, s.orders.filter((o) => ids.indexOf(o.id) >= 0).map((o) => o.dueQuarter)));
+  assert.equal(x.decline.delivered, 0);
+  assert.equal(x.sign.tranches, ids.length);
+  assert.ok(x.sign.delivered > 0 || x.sign.missed > 0);
+  assert.equal(x.diff, x.sign.netCash - x.decline.netCash);
+  // a plain spot order works too
+  const single = s.orders.find((o) => o.status === 'offer' && !o.group);
+  if (single) {
+    const y = X.compareOffer(E, s, d, [single.id]);
+    assert.ok(y.to >= s.quarter && Number.isFinite(y.diff));
+  }
+});

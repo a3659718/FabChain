@@ -58,7 +58,18 @@
     'xp.tip.rma': 'keep Strict testing for automotive MCUs; escapes cost 15× the price.',
     'xp.tip.orders': 'tick customer orders; nothing is paid without a contract or spot sale.',
     'xp.tip.good': 'keep the pipeline full and plan equipment a quarter or two ahead.',
-    'xp.tip.patience': 'keep going: this quarter’s wafers turn into revenue next quarter.'
+    'xp.tip.patience': 'keep going: this quarter’s wafers turn into revenue next quarter.',
+    'ord.trancheN': 'Delivery {k}/{n}', 'ord.contractN': 'ASIC contract · {n} deliveries', 'ord.ltaN': 'LTA · {n} deliveries',
+    'ord.perQ': '{q} a quarter × {n} = {total}', 'ord.groupProg': '{got} / {total} proj. · {done}/{n} deliveries done', 'ord.groupFailed': '{n} missed',
+    'ord.showTranches': 'Show the {n} deliveries',
+    'cmp.btn': 'Compare', 'cmp.title': 'What if: sign or decline?', 'cmp.decline': 'Decline', 'cmp.sign': 'Sign', 'cmp.diff': 'Difference',
+    'cmp.thisQ': 'Net profit this quarter (Q{q})', 'cmp.revenue': 'Revenue {r}', 'cmp.penalties': 'Penalties and returns',
+    'cmp.delivered': 'Delivered on this offer', 'cmp.missed': '· {n} missed', 'cmp.rep': 'Reputation after Q{q}', 'cmp.cash': 'Net cash + unsold chips after Q{q}', 'cmp.stock': 'Unsold chips after Q{q} (at spot price)',
+    'cmp.score': 'Score impact (cash + reputation × 8)',
+    'cmp.better': 'Signing is worth about +{v} points by Q{q}.', 'cmp.worse': 'Signing costs about {v} points by Q{q}.',
+    'cmp.cantDeliver': 'With your current plan {n} delivery(ies) would be late: raise wafer starts or packaging first, or leave it.',
+    'cmp.assume': 'Both columns play the same quarters on a copy of your game: this quarter with your current plan, later quarters repeating it (no new equipment, loans or offers; surplus chips are sold on the spot market). Chips left at the end count at the spot price. Crises still happen as they would. Change the plan and compare again to test other answers.',
+    'cmp.signIt': 'Sign it', 'cmp.leave': 'Leave it', 'cmp.keep': 'Keep it signed', 'cmp.unsign': 'Untick it'
   });
 
   Object.assign(S['zh-TW'], {
@@ -113,6 +124,17 @@
     'xp.tip.rma': '車用 MCU 維持嚴格測試；漏網不良品的賠償是售價的 15 倍。',
     'xp.tip.orders': '勾選客戶訂單；沒有合約或現貨銷售就不會有收入。',
     'xp.tip.good': '保持產線滿載，提早一兩季規劃設備。',
-    'xp.tip.patience': '繼續玩：本季的晶圓下一季就會變成營收。'
+    'xp.tip.patience': '繼續玩：本季的晶圓下一季就會變成營收。',
+    'ord.trancheN': '第 {k}/{n} 批', 'ord.contractN': 'ASIC 合約・{n} 批', 'ord.ltaN': '長約・{n} 批',
+    'ord.perQ': '每季 {q} × {n} 季 ＝ {total}', 'ord.groupProg': '預估 {got} / {total}・已交完 {done}/{n} 批', 'ord.groupFailed': '{n} 批逾期',
+    'ord.showTranches': '展開 {n} 批交貨',
+    'cmp.btn': '比較', 'cmp.title': '如果……會怎樣：接或不接？', 'cmp.decline': '不接', 'cmp.sign': '接', 'cmp.diff': '差異',
+    'cmp.thisQ': '本季淨利（Q{q}）', 'cmp.revenue': '營收 {r}', 'cmp.penalties': '罰款與退貨',
+    'cmp.delivered': '這張單交出的數量', 'cmp.missed': '・{n} 批逾期', 'cmp.rep': 'Q{q} 後的商譽', 'cmp.cash': 'Q{q} 後的淨現金＋未售晶片', 'cmp.stock': 'Q{q} 後未售出的晶片（依現貨價）',
+    'cmp.score': '對分數的影響（現金＋商譽 × 8）',
+    'cmp.better': '接這張單到 Q{q} 約可多 {v} 分。', 'cmp.worse': '接這張單到 Q{q} 約會少 {v} 分。',
+    'cmp.cantDeliver': '照目前的計畫會有 {n} 批延遲交貨：先提高投片或封裝產能，或乾脆不接。',
+    'cmp.assume': '兩欄都在你這局的複本上跑同樣的幾季：本季用你目前的計畫，之後幾季重複同一份計畫（不買新設備、不借款、不接新單，多餘的晶片賣到現貨市場）。最後剩下的晶片依現貨價計算，危機照常發生。改計畫後再比較一次，就能試試別的做法。',
+    'cmp.signIt': '接這張單', 'cmp.leave': '不接', 'cmp.keep': '維持已勾選', 'cmp.unsign': '取消勾選'
   });
 })(typeof self !== 'undefined' ? self : this);

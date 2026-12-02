@@ -1108,38 +1108,97 @@
     return '<div class="forecast" title="' + esc(t('fc.note')) + '"><b>' + esc(t('fc.title')) + '</b>' + parts.join('') + '</div>';
   }
 
+  const openGroups = new Set();
+  function kindTagHtml(o) {
+    return o.kind === 'asic' ? '<span class="tag asic" title="' + esc(t('ord.asicTip')) + '">ASIC</span>' :
+      o.kind === 'bmc' ? '<span class="tag bmc" title="' + esc(t('ord.bmcTip')) + '">BMC</span>' : '';
+  }
+  /** Status pill for one order, using this quarter's projection. */
+  function orderStatus(o, pr) {
+    const signed = decisions.acceptOrders.indexOf(o.id) >= 0;
+    if (o.status === 'offer') return { status: signed ? 'accept' : 'new', cls: 'offer' };
+    if (o.status === 'active' && pr.status === 'failed') return { status: 'willFail', cls: 'failed' };
+    if (o.status === 'active' && pr.status === 'done') return { status: 'willShip', cls: 'done' };
+    return { status: o.status, cls: o.status };
+  }
+  function cmpButton(ids) {
+    return ' <button type="button" class="linkbtn ocmp" data-cmp="' + ids.join(',') + '">⚖ ' + esc(t('cmp.btn')) + '</button>';
+  }
+
+  /** One order row; `sub` rows sit inside an expanded contract and have no checkbox. */
+  function orderRowHtml(o, projected, sub) {
+    const pr = projected[o.id] || o;
+    const fillPct = Math.min(100, pr.delivered / o.qty * 100);
+    const signed = decisions.acceptOrders.indexOf(o.id) >= 0;
+    const st = orderStatus(o, pr);
+    const dueSoon = (o.status === 'active' || o.status === 'offer') && o.dueQuarter <= state.quarter;
+    const showBox = !sub && o.status === 'offer';
+    const tranche = sub ? '<span class="tag lta">' + t('ord.trancheN', { k: o.tranche, n: o.tranches }) + '</span>' : '';
+    const nre = !sub && o.nre && o.status === 'offer' ? ' · <b class="good">' + t('ord.nre', { v: money(o.nre) }) + '</b>' : '';
+    return '<label class="order ' + o.status + (sub ? ' sub' : '') + '">' +
+      '<span class="ochk">' + (showBox ? '<input type="checkbox" class="accept" data-order="' + o.id + '"' + (signed ? ' checked' : '') + '>' : '') + '</span>' +
+      '<span class="obody"><span class="otop"><b>' + o.id + '</b>' + (sub ? tranche : '<span class="prod ' + o.product + '">' + (o.product === 'gpu' ? 'GPU' : 'MCU') + '</span>' + kindTagHtml(o)) +
+      '<span class="pill ' + st.cls + '">' + t('ui.status.' + st.status) + '</span></span>' +
+      (sub ? '' : '<span class="cust">' + esc(o.customer) + ' · ' + cnt(o.qty) + ' × ' + money(o.price) + (o.kind === 'asic' ? ' ' + t('ord.flat') : '') + nre +
+        (o.status === 'offer' ? cmpButton([o.id]) : '') + '</span>') +
+      '<span class="obar"><span class="fill"><i data-w="' + fillPct.toFixed(1) + '"></i></span><span class="muted">' + cnt(pr.delivered) + ' ' + t('ui.projected') + '</span>' +
+      '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + o.dueQuarter + '</span></span></span></label>';
+  }
+
+  /** A multi-quarter contract (LTA or ASIC) as one summary row that expands into its deliveries. */
+  function groupRowHtml(members, projected) {
+    const o = members[0];
+    const pr = (x) => projected[x.id] || x;
+    const offers = members.filter((x) => x.status === 'offer');
+    const active = members.filter((x) => x.status === 'active');
+    const signed = offers.length && decisions.acceptOrders.indexOf(offers[0].id) >= 0;
+    const status = offers.length ? 'offer' : active.length ? 'active' : members.some((x) => x.status === 'failed') ? 'failed' : 'done';
+    let pill;
+    if (status === 'offer') pill = { status: signed ? 'accept' : 'new', cls: 'offer' };
+    else if (status === 'active') pill = orderStatus(active[0], pr(active[0]));
+    else pill = { status, cls: status };
+    const qty = members.reduce((a, x) => a + x.qty, 0);
+    const got = members.reduce((a, x) => a + pr(x).delivered, 0);
+    const doneN = members.filter((x) => pr(x).status === 'done').length;
+    const failN = members.filter((x) => x.status === 'failed').length;
+    const firstDue = Math.min.apply(null, members.map((x) => x.dueQuarter));
+    const lastDue = Math.max.apply(null, members.map((x) => x.dueQuarter));
+    const next = active.concat(offers).sort((a, b) => a.dueQuarter - b.dueQuarter)[0];
+    const dueSoon = next && next.dueQuarter <= state.quarter;
+    const label = t(o.kind === 'asic' ? 'ord.contractN' : 'ord.ltaN', { n: members.length });
+    const nre = o.nre && status === 'offer' ? ' · <b class="good">' + t('ord.nre', { v: money(o.nre) }) + '</b>' : '';
+    const open = openGroups.has(o.group);
+    const ids = members[0].id + '–' + members[members.length - 1].id.replace('PO-', '');
+    return '<div class="order group ' + status + '">' +
+      '<label class="ogroup-head"><span class="ochk">' + (status === 'offer' ? '<input type="checkbox" class="accept" data-order="' + offers[0].id + '"' + (signed ? ' checked' : '') + '>' : '') + '</span>' +
+      '<span class="obody"><span class="otop"><b>' + ids + '</b><span class="prod ' + o.product + '">' + (o.product === 'gpu' ? 'GPU' : 'MCU') + '</span>' + kindTagHtml(o) +
+      '<span class="tag lta">' + label + '</span><span class="pill ' + pill.cls + '">' + t('ui.status.' + pill.status) + '</span></span>' +
+      '<span class="cust">' + esc(o.customer) + ' · ' + t('ord.perQ', { q: cnt(o.qty), n: members.length, total: cnt(qty) }) + ' × ' + money(o.price) +
+      (o.kind === 'asic' ? ' ' + t('ord.flat') : '') + nre + (status === 'offer' ? cmpButton(offers.map((x) => x.id)) : '') + '</span>' +
+      '<span class="obar"><span class="fill"><i data-w="' + Math.min(100, got / qty * 100).toFixed(1) + '"></i></span><span class="muted">' +
+      t('ord.groupProg', { got: cnt(got), total: cnt(qty), done: doneN, n: members.length }) + (failN ? ' · <b class="bad">' + t('ord.groupFailed', { n: failN }) + '</b>' : '') + '</span>' +
+      '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + firstDue + (lastDue > firstDue ? '–Q' + lastDue : '') + '</span></span></span></label>' +
+      '<details class="ogroup-more" data-group="' + esc(o.group) + '"' + (open ? ' open' : '') + '><summary>' + esc(t('ord.showTranches', { n: members.length })) + '</summary>' +
+      members.map((x) => orderRowHtml(x, projected, true)).join('') + '</details></div>';
+  }
+
   function renderOrders() {
     const projected = {};
     preview.state.orders.forEach((o) => { projected[o.id] = o; });
     const recent = (o) => o.closedQuarter != null && o.closedQuarter >= state.quarter - 2;
     const rank = { offer: 0, active: 1, done: 2, failed: 2 };
-    const rows = state.orders
-      .filter((o) => o.status === 'offer' || o.status === 'active' || ((o.status === 'done' || o.status === 'failed') && recent(o)))
+    const shown = (o) => o.status === 'offer' || o.status === 'active' || ((o.status === 'done' || o.status === 'failed') && recent(o));
+    const rows = state.orders.filter(shown)
       .sort((a, b) => rank[a.status] - rank[b.status] || a.dueQuarter - b.dueQuarter || a.seq - b.seq);
     let h = '';
     if (!rows.length) h = '<p class="muted">' + t('ui.noOrders') + '</p>';
+    const seen = new Set();
     rows.forEach((o) => {
-      const pr = projected[o.id] || o;
-      const fillPct = Math.min(100, pr.delivered / o.qty * 100);
-      const signed = decisions.acceptOrders.indexOf(o.id) >= 0;
-      let status = o.status;
-      let cls = o.status;
-      if (o.status === 'offer') status = signed ? 'accept' : 'new';
-      else if (o.status === 'active' && pr.status === 'failed') { status = 'willFail'; cls = 'failed'; }
-      else if (o.status === 'active' && pr.status === 'done') { status = 'willShip'; cls = 'done'; }
-      const dueSoon = (o.status === 'active' || o.status === 'offer') && o.dueQuarter <= state.quarter;
-      const showBox = o.status === 'offer' && (!o.group || o.tranche === 1);
-      const kindTag = o.kind === 'asic' ? '<span class="tag asic" title="' + esc(t('ord.asicTip')) + '">ASIC</span>' :
-        o.kind === 'bmc' ? '<span class="tag bmc" title="' + esc(t('ord.bmcTip')) + '">BMC</span>' : '';
-      const tag = kindTag + (o.group ? '<span class="tag lta">' + t(o.kind === 'asic' ? 'ord.contract' : 'ui.lta', { k: o.tranche, n: o.tranches }) + '</span>' : '');
-      const nre = o.nre && o.status === 'offer' ? ' · <b class="good">' + t('ord.nre', { v: money(o.nre) }) + '</b>' : '';
-      h += '<label class="order ' + o.status + (o.group && o.tranche > 1 && o.status === 'offer' ? ' sub' : '') + '">' +
-        '<span class="ochk">' + (showBox ? '<input type="checkbox" class="accept" data-order="' + o.id + '"' + (signed ? ' checked' : '') + '>' : '') + '</span>' +
-        '<span class="obody"><span class="otop"><b>' + o.id + '</b><span class="prod ' + o.product + '">' + (o.product === 'gpu' ? 'GPU' : 'MCU') + '</span>' + tag +
-        '<span class="pill ' + cls + '">' + t('ui.status.' + status) + '</span></span>' +
-        '<span class="cust">' + esc(o.customer) + ' · ' + cnt(o.qty) + ' × ' + money(o.price) + (o.kind === 'asic' ? ' ' + t('ord.flat') : '') + nre + '</span>' +
-        '<span class="obar"><span class="fill"><i data-w="' + fillPct.toFixed(1) + '"></i></span><span class="muted">' + cnt(pr.delivered) + ' ' + t('ui.projected') + '</span>' +
-        '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + o.dueQuarter + '</span></span></span></label>';
+      if (!o.group) { h += orderRowHtml(o, projected, false); return; }
+      if (seen.has(o.group)) return;
+      seen.add(o.group);
+      const members = state.orders.filter((x) => x.group === o.group && x.status !== 'declined').sort((a, b) => a.tranche - b.tranche);
+      if (members.length) h += groupRowHtml(members, projected);
     });
     const list = $('#orders-list');
     list.innerHTML = forecastHtml() + h;
@@ -1150,8 +1209,52 @@
         toggleOffer(o, cb.checked);
       });
     });
+    $$('.ogroup-more', list).forEach((d) => d.addEventListener('toggle', () => {
+      if (d.open) openGroups.add(d.dataset.group); else openGroups.delete(d.dataset.group);
+    }));
+    $$('.ocmp', list).forEach((b) => b.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showCompare(b.dataset.cmp.split(','));
+    }));
     const offers = state.orders.filter((o) => o.status === 'offer').length;
     $('#orders-hint').textContent = offers ? t('ui.offersHint', { n: offers }) : '';
+  }
+
+  /** Side-by-side "sign vs decline" over the offer's whole delivery window. */
+  function showCompare(ids) {
+    const offers = state.orders.filter((o) => ids.indexOf(o.id) >= 0);
+    if (!offers.length || !window.FabExplain) return;
+    const o = offers[0];
+    const x = window.FabExplain.compareOffer(E, state, decisions, ids);
+    const S = x.sign;
+    const D = x.decline;
+    const sgn = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '±') + f(Math.abs(v));
+    const row = (label, d, s, diff, good) => '<tr><th>' + label + '</th><td>' + d + '</td><td>' + s + '</td><td class="' +
+      (good == null ? '' : good ? 'good' : 'bad') + '">' + diff + '</td></tr>';
+    const rng = 'Q' + x.from + (x.to > x.from ? '–Q' + x.to : '');
+    const scoreDiff = Math.round(x.diff / 1e6 + x.repDiff * 8);
+    let h = '<h2 id="modal-title">' + esc(t('cmp.title')) + '</h2>' +
+      '<p><b>' + esc(o.customer) + '</b> · ' + (offers.length > 1 ? t('ord.perQ', { q: cnt(o.qty), n: offers.length, total: cnt(offers.reduce((a, y) => a + y.qty, 0)) }) : cnt(o.qty)) +
+      ' × ' + money(o.price) + (o.nre ? ' · ' + t('ord.nre', { v: money(o.nre) }) : '') + '</p>' +
+      '<table class="cmp"><thead><tr><th></th><th>' + esc(t('cmp.decline')) + '</th><th>' + esc(t('cmp.sign')) + '</th><th>' + esc(t('cmp.diff')) + '</th></tr></thead><tbody>' +
+      row(t('cmp.thisQ', { q: x.from }), money(D.firstNet), money(S.firstNet), sgn(S.firstNet - D.firstNet, money), S.firstNet >= D.firstNet) +
+      row(t('cmp.revenue', { r: rng }), money(D.revenue), money(S.revenue), sgn(S.revenue - D.revenue, money), S.revenue >= D.revenue) +
+      row(t('cmp.penalties'), money(D.penalties + D.rma), money(S.penalties + S.rma), sgn((S.penalties + S.rma) - (D.penalties + D.rma), money), (S.penalties + S.rma) <= (D.penalties + D.rma)) +
+      row(t('cmp.delivered'), '—', cnt(S.delivered) + ' / ' + cnt(S.qty) + (S.missed ? ' <b class="bad">' + t('cmp.missed', { n: S.missed }) + '</b>' : ''), '', null) +
+      row(t('cmp.stock', { q: x.to }), money(D.stock), money(S.stock), sgn(S.stock - D.stock, money), null) +
+      row(t('cmp.rep', { q: x.to }), D.reputation.toFixed(1), S.reputation.toFixed(1), sgn(x.repDiff, (v) => v.toFixed(1)), x.repDiff >= 0) +
+      row(t('cmp.cash', { q: x.to }), money(D.netCash), money(S.netCash), sgn(x.diff, money), x.diff >= 0) +
+      row(t('cmp.score'), '', '', sgn(scoreDiff, (v) => String(v)), scoreDiff >= 0) +
+      '</tbody></table>' +
+      '<p class="cmp-verdict ' + (scoreDiff >= 0 ? 'good' : 'bad') + '">' + t(scoreDiff >= 0 ? 'cmp.better' : 'cmp.worse', { v: Math.abs(scoreDiff), q: x.to }) +
+      (S.missed ? ' ' + t('cmp.cantDeliver', { n: S.missed }) : '') + '</p>' +
+      '<p class="muted small">' + t('cmp.assume') + '</p>';
+    const signed = decisions.acceptOrders.indexOf(ids[0]) >= 0;
+    openModal(h, [
+      { label: signed ? t('cmp.keep') : t('cmp.signIt'), primary: scoreDiff >= 0, onClick: () => { if (!signed) toggleOffer(o, true); } },
+      { label: signed ? t('cmp.unsign') : t('cmp.leave'), primary: scoreDiff < 0, onClick: () => { if (signed) toggleOffer(o, false); } }
+    ]);
   }
 
   function logText(e) {

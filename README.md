@@ -53,7 +53,7 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | **Scenarios** | Standard, Tutorial, 2023 AI Boom, Geopolitical Storm, Chips Act Race, 2021 Car-Chip Shortage, 2024 AI Server Rush, Market-linked, Daily challenge | 標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、2024 AI 伺服器搶貨潮、市場連動、每日挑戰 |
 | **Crises** | AI boom, CoWoS crunch, export block, earthquake, resist shock, auto correction, typhoon, EU energy shock, monsoon outage, BMC shortage | AI 爆發、CoWoS 緊縮、出口管制、地震、光阻斷鏈、車用修正、颱風、歐洲能源、季風停電、BMC 缺貨 |
 | **3D facilities** | Photomask shop, Taiwan fab, Korea/US modules, HBM fab, packaging house, test house; 14 cowork mini-games, follow-a-wafer tours, 17 tool cutaways | 光罩廠、台灣晶圓廠、韓國／美國模組、HBM 廠、封裝廠、測試廠；14 個合作小遊戲、跟著晶圓走、17 台機台剖面 |
-| **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
+| **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, ⚖ sign-or-decline comparison for every offer, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、每張訂單的「接或不接」比較、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
 | **Platform** | Desktop, tablet and phone layouts, PWA offline play, autosave, English and Traditional Chinese, no build step | 電腦／平板／手機版面、可離線、自動存檔、中英文、免編譯 |
 
 ## Screenshots · 截圖
@@ -68,6 +68,16 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | Phone: checklist · 手機：清單 | Phone: simple mode · 手機：簡易模式 | Phone: why this result · 手機：結算說明 |
 |---|---|---|
 | <img src="docs/screenshots/phone-q1-zh.png" width="220" alt="First-quarter checklist on a phone"> | <img src="docs/screenshots/phone-simple-zh.png" width="220" alt="Simple mode shows only materials and wafer starts"> | <img src="docs/screenshots/phone-why-zh.png" width="220" alt="Why this result in the quarter report"> |
+
+### Orders: contracts and what-if · 訂單：合約與比較
+
+| Contracts in one row · 合約合併成一列 | Compare: sign or decline · 比較：接或不接 |
+|---|---|
+| ![An ASIC contract shown as one row with three deliveries expanded below](docs/screenshots/orders-grouped.png) | ![Side-by-side projection of signing vs declining an ASIC contract up to its last due quarter](docs/screenshots/compare-offer.png) |
+
+| Phone: contracts · 手機：合約 | Phone: compare · 手機：比較 |
+|---|---|
+| <img src="docs/screenshots/phone-orders-grouped-zh.png" width="240" alt="Grouped contract rows on a phone"> | <img src="docs/screenshots/phone-compare-zh.png" width="240" alt="Sign-or-decline comparison on a phone"> |
 
 ### Dashboard · 主畫面
 

@@ -37,7 +37,8 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
 - `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
   task's bonus exists in the engine within its cap.
 - `tests/explain.test.js`: "why this result" names the missing revenue, pipeline lag and bottlenecks, and every
-  explanation produced across many games is translated with no unfilled placeholders.
+  explanation produced across many games is translated with no unfilled placeholders; the sign-or-decline comparison
+  runs to the offer's last due quarter and never changes the real game.
 - `tests/ai.test.js`: ASIC contracts (tranches, NRE on signing, flat price), NPO/CPO (locked fallback, value and yield,
   CPO ramp draw), BMC orders following GPU deliveries, the BMC crunch, the AI Server Rush, text and the CPO cutaway.
 - `tests/regions.test.js`: the overseas mature fabs, India OSAT, regional crises and the two new scenarios: subsidies,
@@ -60,7 +61,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 │                          kiosks, live floor state, follow-a-wafer tour, phone controls
 ├── js/fab3d-inside.js     animated "look inside" cutaways of 17 tools with labelled parts
 ├── js/learn.js            learning center: quizzes, certificate, career guide, SPC practice (Western Electric rules)
-├── js/explain.js          "why this result": plain-language reasons for each quarter report
+├── js/explain.js          "why this result" for each quarter report and the sign-or-decline comparison
 ├── js/art.js              detailed SVG illustrations of machines and materials
 ├── js/icons.js            small line icons for the map and labels
 ├── js/i18n.js             English / Traditional Chinese text, industry notes, glossary, tutorial tips
@@ -116,7 +117,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 | `js/fab3d.js` | 3D 廠區：廠區、作業員與合作任務、資訊站、反映經營狀況、跟著晶圓走、手機操作（進入時才從 cdnjs 載入 three.js） |
 | `js/fab3d-inside.js` | 看機台內部：17 台機台的剖面動畫與零件標籤 |
 | `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
-| `js/explain.js` | 季度結算的「為什麼是這個結果」 |
+| `js/explain.js` | 季度結算的「為什麼是這個結果」與訂單「接或不接」比較 |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
 | `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-ai` ASIC／光學 I/O／BMC、`i18n-simple` 簡易模式與結算說明、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |

@@ -78,5 +78,64 @@
     return { lines, tip };
   }
 
-  root.FabExplain = { quarter };
+  /**
+   * "What if": play the coming quarters twice on copies of the game, once signing the offer(s) `ids` and once
+   * declining them. This quarter uses the player's plan; later quarters repeat it with one-shot inputs (equipment,
+   * loans, spot sales…) cleared and new offers declined, so the only difference between the two runs is this decision.
+   * Runs until the last due quarter of the offer (at least one quarter, at most the end of the game).
+   */
+  function compareOffer(E, state, decisions, ids) {
+    const T = E.CONFIG.totalQuarters;
+    const offers = state.orders.filter((o) => ids.indexOf(o.id) >= 0);
+    const horizon = Math.min(T, Math.max(state.quarter, Math.max.apply(null, offers.map((o) => o.dueQuarter))));
+    const run = (sign) => {
+      const s = E.cloneState(state);
+      const base = JSON.parse(JSON.stringify(decisions));
+      const keep = base.acceptOrders.filter((id) => ids.indexOf(id) < 0);
+      base.acceptOrders = sign ? keep.concat(ids) : keep;
+      const later = JSON.parse(JSON.stringify(base));
+      E.ONE_SHOT_KEYS.forEach((k) => { later[k] = 0; });
+      later.acceptOrders = [];
+      later.rdProject = 'none';
+      const startCash = s.cash - s.loan;
+      let first = null;
+      let revenue = 0;
+      let penalties = 0;
+      let rma = 0;
+      let quarters = 0;
+      // later quarters sell surplus chips on the spot market (keeping what open orders need), as the example plan does
+      const withSpot = () => {
+        const d = JSON.parse(JSON.stringify(later));
+        const owed = { gpu: 0, mcu: 0 };
+        s.orders.filter((o) => o.status === 'active').forEach((o) => { owed[o.product] += o.qty - o.delivered; });
+        const inv = s.market.inventory;
+        d.spotGpu = Math.max(0, inv.gpu.good + inv.gpu.bad - owed.gpu - 2000);
+        d.spotMcu = Math.max(0, inv.mcu.good + inv.mcu.bad - owed.mcu - 500000);
+        return d;
+      };
+      while (!s.gameOver && s.quarter <= horizon) {
+        const r = E.resolveQuarter(s, quarters === 0 ? base : withSpot());
+        if (first === null) first = r.profit;
+        revenue += r.revenue;
+        penalties += r.costs.penalties;
+        rma += r.costs.rma;
+        quarters++;
+      }
+      const mine = s.orders.filter((o) => ids.indexOf(o.id) >= 0);
+      // chips still in the warehouse are worth their spot price
+      const m = E.getModifiers(s, s.quarter);
+      const stock = ['gpu', 'mcu'].reduce((a, p) => a + (s.market.inventory[p].good + s.market.inventory[p].bad) * E.spotPrice(s, m, p), 0);
+      return {
+        firstNet: first || 0, revenue, penalties, rma, reputation: s.reputation, stock,
+        netCash: s.cash - s.loan + stock, cashChange: s.cash - s.loan + stock - startCash,
+        delivered: mine.reduce((a, o) => a + o.delivered, 0), qty: mine.reduce((a, o) => a + o.qty, 0),
+        missed: mine.filter((o) => o.status === 'failed').length, tranches: mine.length, quarters
+      };
+    };
+    const sign = run(true);
+    const decline = run(false);
+    return { sign, decline, from: state.quarter, to: horizon, diff: sign.netCash - decline.netCash, repDiff: sign.reputation - decline.reputation };
+  }
+
+  root.FabExplain = { quarter, compareOffer };
 })(typeof self !== 'undefined' ? self : this);

@@ -329,6 +329,14 @@ orders earn more per package.
 - **Global EUV queue:** every two EUV scanners you have ordered add a quarter to the next one's lead time (up to +2).
 
 ### Orders and finance
+- **Contracts in one row:** a long-term agreement or ASIC contract is one row with the per-quarter quantity, the total,
+  delivery progress (for example "2/3 deliveries done") and the due range. **Show the N deliveries** expands it.
+- **⚖ Compare (what if):** every offer has a Compare button. It plays the coming quarters twice on a copy of your game,
+  once signing and once declining, up to the offer's last due quarter: this quarter uses your current plan, later
+  quarters repeat it without new equipment, loans or offers and sell surplus chips on the spot market, and chips left at
+  the end count at the spot price. The table shows this quarter's net profit, revenue, penalties and returns, units
+  delivered, unsold chips, reputation, net cash and the score impact side by side, with a one-line verdict and a warning
+  when your plan cannot deliver on time. **Sign it** or **Leave it** acts on the answer.
 - **Spot orders:** one-off quantity, price and due quarter. Missing the due quarter costs a penalty (20% of the
   undelivered value for GPUs, 30% for MCUs) plus reputation.
 - **Long-term agreements (LTA):** several quarterly deliveries at a fixed price, with a reputation bonus when every
