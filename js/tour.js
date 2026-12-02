@@ -98,7 +98,10 @@
       const r = target.getBoundingClientRect();
       const reserve = innerWidth < 720 ? 0.45 : 0.15;
       const tall = r.height > innerHeight * (1 - reserve) - 70;
-      if (r.top < 70 || r.bottom > innerHeight * (1 - reserve)) target.scrollIntoView({ block: innerWidth < 720 || tall ? 'start' : 'center' });
+      if (r.top < 70 || r.bottom > innerHeight * (1 - reserve)) target.scrollIntoView({ block: innerWidth < 720 || tall ? 'start' : 'center', behavior: 'instant' });
+      // keep the target clear of the sticky header and section bar after a "start" scroll
+      const r2 = target.getBoundingClientRect();
+      if (r2.top < 90 && !tall) root.scrollBy({ top: r2.top - 90, behavior: 'instant' });
     }
     ui.step.textContent = state.labels.step.replace('{n}', i + 1).replace('{total}', state.steps.length);
     ui.title.textContent = s.title;

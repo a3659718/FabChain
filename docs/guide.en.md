@@ -80,6 +80,9 @@ The full rules and numbers. For screenshots and a quick start see the [README](.
 - **Guided tour:** the first game starts a 13-step spotlight tour of the scoreboard, map, orders (it asks you to tick
   one), forecast, plan cards, packaging route, example plan, projection and ⋯ menu. Replay it from **How to play** or
   **⋯ → Guided tour**. In the Tutorial, each coach tip has a **Show me** button that spotlights the control it means.
+- **Feature tips:** the first time a crisis card, a floor surprise, a ⚖ comparison, a grouped contract or the map's
+  stock gauges appear, one short spotlight explains it (one tip at a time, each only once). Your first walk on the
+  floor explains the patrol. Switch tips off, or back on to see them all again, with **⋯ → Feature tips**.
 - **Term tooltips:** technical terms (CoWoS, HBM, EUV, CP/FT, RMA, D0, LTA, TSV, chiplet, SoIC, FOUP, AMHS…) have a
   dotted underline. Hover with a mouse or tap on a phone for a short explanation. The same text is in ⋯ → Glossary.
 - **💡 Example plan:** in the Quarter Plan header. It builds a reasonable plan for your current situation and explains
@@ -209,7 +212,8 @@ Each quarter, every facility hides three things that are out of place: liquid on
 light, a carrier left on the floor, a cabinet door left open or a dropped glove. Nothing points at them; walk the aisles
 and when you face one the prompt says *Something looks off here — inspect*. Each report explains why it matters and adds
 +0.3 pts of fab yield this quarter (up to +1.5 pts in all). Progress shows in the top bar (*Patrol 1/3*) and on each
-facility card. The spots change every quarter and are the same for everyone on the same seed.
+facility card. The spots change every quarter and are the same for everyone on the same seed. Finding all three in
+one facility unlocks the 🔍 *Sharp eye* achievement.
 
 ### Docks linking the facilities
 At the far wall of each facility, hatched bays show what comes in and what goes out, with crates that follow the real

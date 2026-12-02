@@ -30,6 +30,7 @@
     { id: 'billion', icon: '💰', check: (c) => c.state.cash >= 1e9 },
     { id: 'rep90', icon: '⭐', check: (c) => c.state.reputation >= 90 },
     { id: 'teamPlayer', icon: '🤝', check: (c) => !!c.cowork },
+    { id: 'sharpEye', icon: '🔍', check: (c) => (c.patrolFound || 0) >= 3 },
     { id: 'zeroDefect', icon: '✅', check: (c) => c.over && c.state.outcome.reason === 'complete' && c.state.history.every((h) => !h.costs || h.costs.rma === 0) },
     { id: 'noDefault', icon: '📜', check: (c) => c.over && c.state.outcome.reason === 'complete' && c.state.outcome.failed === 0 },
     { id: 'gradeA', icon: '🏅', check: (c) => c.over && (c.state.outcome.grade === 'A' || c.state.outcome.grade === 'S') },

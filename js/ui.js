@@ -1133,6 +1133,54 @@
       step: t('tour.step'), nice: t('tour.nice') };
   }
 
+  /* ---------- first-time tips: one short spotlight the first time each feature shows up ---------- */
+  const HINT_KEY = 'fabchain_hints_seen';
+  const HINTS = [
+    { id: 'crisis', el: () => visible($('#crisis-card')) },
+    { id: 'surprise', el: () => visible($('.sp-chip.soon')) },
+    { id: 'compare', el: () => visible($('#orders-list .ocmp')) },
+    { id: 'group', el: () => visible($('#orders-list .ogroup-more')) },
+    { id: 'gauges', el: () => (state.quarter >= 2 ? visible($('#map .gauge')) : null) }
+  ];
+  function visible(el) {
+    if (!el || el.classList.contains('hidden')) return null;
+    const r = el.getBoundingClientRect();
+    return r.width || r.height ? el : null;
+  }
+  function hintsSeen() {
+    try { return JSON.parse(store.get(HINT_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function hintsOff() { return hintsSeen().off === 1; }
+  let hintTimer = 0;
+  /** Shows at most one unseen tip, after the page settles and only when nothing else is on screen. */
+  function queueHint() {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(showHint, 700);
+  }
+  function showHint() {
+    if (!state || state.gameOver || busy || !window.FabTour || window.FabTour.active() || hintsOff()) return;
+    if (store.get(TOUR_KEY) !== '1') return; // the first-run tour comes first
+    if (!$('#modal').classList.contains('hidden') || document.body.classList.contains('fw-open')) return;
+    const seen = hintsSeen();
+    const h = HINTS.find((x) => !seen[x.id] && x.el());
+    if (!h) return;
+    seen[h.id] = 1;
+    store.set(HINT_KEY, JSON.stringify(seen));
+    activeHint = h.id;
+    window.FabTour.start([{ target: () => h.el(), title: t('hint.' + h.id + '.t'), text: esc(t('hint.' + h.id + '.d')) + '<br><small class="muted">' + esc(t('hint.once')) + '</small>' }],
+      { labels: tourLabels(), single: true, onEnd: () => { activeHint = null; } });
+  }
+  let activeHint = null;
+  /** A dialog that opens over a tip (e.g. the quarter report) takes the tip down; it shows again later. */
+  function yieldHint() {
+    clearTimeout(hintTimer);
+    if (!activeHint || !window.FabTour || !window.FabTour.active()) return;
+    const seen = hintsSeen();
+    delete seen[activeHint];
+    store.set(HINT_KEY, JSON.stringify(seen));
+    window.FabTour.end();
+  }
+
   function tourSteps() {
     const step = (key, target, extra) => Object.assign({ target, title: t('tour.' + key + '.t'), text: esc(t('tour.' + key + '.d')) }, extra || {});
     return [
@@ -1442,6 +1490,7 @@
     renderInspector();
     renderCrisisCard();
     if (state.quarter === 1 && $('#coach').classList.contains('q1')) renderCoach(); // live first-quarter checklist
+    queueHint();
   }
 
   /** A new crisis waits for the player's response: options with cost, effect and this quarter's projected net. */
@@ -1695,7 +1744,11 @@
         c[key] = Math.min(E.COWORK_MAX[key], (c[key] || 0) + amount);
         if (coworkDone.indexOf(task) < 0) coworkDone.push(task);
         save();
-        announce(META.evaluate({ state, cowork: true }));
+        if (key === 'patrol') {
+          const fac = String(task).split(':')[1];
+          const n = coworkDone.filter((x) => String(x).indexOf('patrol:' + fac + ':') === 0).length;
+          announce(META.evaluate({ state, patrolFound: n }));
+        } else announce(META.evaluate({ state, cowork: true }));
       },
       onClose: () => { refreshPreview(); }
     });
@@ -1735,6 +1788,7 @@
 
   /* ================= modals ================= */
   function openModal(bodyHtml, actions) {
+    yieldHint();
     $('#modal-body').innerHTML = bodyHtml;
     const host = $('#modal-actions');
     host.innerHTML = '';
@@ -1751,7 +1805,7 @@
     const first = $('button', host);
     if (first) first.focus({ preventScroll: true });
   }
-  function closeModal() { $('#modal').classList.add('hidden'); document.body.classList.remove('modal-open'); }
+  function closeModal() { $('#modal').classList.add('hidden'); document.body.classList.remove('modal-open'); queueHint(); }
 
   function costTable(r) {
     return Object.keys(r.costs).filter((k) => r.costs[k] > 0)
@@ -1882,6 +1936,7 @@
     const h = '<h2 id="modal-title">' + t('ui.more') + '</h2><div class="menu">' +
       '<button type="button" class="btn ghost" id="m-learn">🎓 ' + t('ln.menu') + '</button>' +
       '<button type="button" class="btn ghost" id="m-tour">' + t('tour.replay') + '</button>' +
+      '<button type="button" class="btn ghost" id="m-hints" aria-pressed="' + !hintsOff() + '">💡 ' + t(hintsOff() ? 'hint.menuOff' : 'hint.menuOn') + '</button>' +
       '<button type="button" class="btn ghost" id="m-charts">' + t('ui.charts') + '</button>' +
       '<button type="button" class="btn ghost" id="m-ach">' + t('ui.achievements') + '</button>' +
       '<button type="button" class="btn ghost" id="m-records">' + t('ui.records') + '</button>' +
@@ -1894,6 +1949,11 @@
     $('#m-glossary').addEventListener('click', () => showHelp('glossary'));
     $('#m-charts').addEventListener('click', showCharts);
     $('#m-tour').addEventListener('click', startTour);
+    $('#m-hints').addEventListener('click', () => {
+      // turning tips back on shows every tip again; turning them off silences them for good
+      store.set(HINT_KEY, JSON.stringify(hintsOff() ? {} : Object.assign(hintsSeen(), { off: 1 })));
+      showMore();
+    });
     $('#m-learn').addEventListener('click', () => { closeModal(); if (window.FabLearn) window.FabLearn.open(t); });
     $('#m-ach').addEventListener('click', showAchievements);
     $('#m-share').addEventListener('click', () => copyLink(challengeLink(state.scenarioId, state.seed)));

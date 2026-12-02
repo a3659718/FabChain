@@ -55,7 +55,7 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | **Difficulty** | Easy, Normal, Hard: starting cash, demand swings and crisis strength | 簡單／一般／困難：起始資金、需求波動與危機強度 |
 | **3D facilities** | Photomask shop, Taiwan fab, Korea/US modules, HBM fab, packaging house, test house; 14 cowork mini-games, follow-a-wafer tours, 17 tool cutaways | 光罩廠、台灣晶圓廠、韓國／美國模組、HBM 廠、封裝廠、測試廠；14 個合作小遊戲、跟著晶圓走、17 台機台剖面 |
 | **Charts** | Money waterfall and chip-flow chart in every quarter report, stock gauges and ships / planes on the map | 每季結算的資金瀑布圖與晶片流向圖、地圖上的庫存量表與船／飛機 |
-| **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, ⚖ sign-or-decline comparison for every offer, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、每張訂單的「接或不接」比較、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
+| **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, ⚖ sign-or-decline comparison for every offer, guided tour, one-time feature tips, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、每張訂單的「接或不接」比較、導覽、首次功能提示、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
 | **Platform** | Desktop, tablet and phone layouts, PWA offline play, autosave, English and Traditional Chinese, no build step | 電腦／平板／手機版面、可離線、自動存檔、中英文、免編譯 |
 
 ## Screenshots · 截圖

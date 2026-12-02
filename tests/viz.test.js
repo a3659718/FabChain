@@ -85,3 +85,16 @@ test('a surprise handled early on the floor costs half and skips nothing else', 
   assert.ok(E.SURPRISE_FLOOR[sp.id] && E.SURPRISE_FLOOR[sp.id].fac);
   Object.keys(E.SURPRISES).forEach((id) => assert.ok(E.SURPRISE_FLOOR[id], 'floor place for ' + id));
 });
+
+test('first-time tips and the patrol achievement have text in both languages', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'ui.js'), 'utf8');
+  const block = src.slice(src.indexOf('const HINTS = ['), src.indexOf('];', src.indexOf('const HINTS = [')));
+  const ids = Array.from(block.matchAll(/id: '([a-z0-9]+)'/gi)).map((m) => m[1]);
+  assert.ok(ids.length >= 5, 'found the tip list');
+  ['en', 'zh-TW'].forEach((lang) => {
+    ids.forEach((id) => ['t', 'd'].forEach((k) => assert.ok(I.STRINGS[lang]['hint.' + id + '.' + k], lang + ' hint.' + id + '.' + k)));
+    ['hint.once', 'hint.menuOn', 'hint.menuOff', 'hint.patrol3d', 'ach.sharpEye.name', 'ach.sharpEye.desc'].forEach((k) => assert.ok(I.STRINGS[lang][k], lang + ' ' + k));
+  });
+});

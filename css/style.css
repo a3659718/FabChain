@@ -291,8 +291,8 @@ button, input, select { font: inherit; color: inherit; }
 .otop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--mono); }
 .otop .pill { margin-left: auto; }
 .cust { color: var(--muted); font-size: 11.5px; }
-.obar { display: flex; align-items: center; gap: 8px; font: 11px var(--mono); }
-.obar .due { margin-left: auto; }
+.obar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font: 11px/1.35 var(--mono); }
+.obar .due { margin-left: auto; white-space: nowrap; }
 .prod { font-size: 10px; padding: 0 5px; border-radius: 4px; }
 .prod.gpu { background: rgba(34, 211, 238, 0.15); color: var(--cyan); }
 .prod.mcu { background: rgba(244, 114, 182, 0.15); color: var(--c-market); }

@@ -3143,11 +3143,11 @@
     scene.add(camera);
 
     let toastTimer = null;
-    function flash(text) {
+    function flash(text, ms) {
       ui.toast.textContent = text;
       ui.toast.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 3200);
+      toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), ms || 3200);
     }
     function updateTasks() {
       ui.tasks.textContent = (facTasks.length ? t('fw.tasks', { n: facTasks.filter((k) => done.has(k)).length, total: facTasks.length }) : t('fw.noTasks')) +
@@ -3907,6 +3907,10 @@
     root.addEventListener('resize', resize);
     applyQuality();
     flash(t('fac.' + fac + '.welcome'));
+    // first visit ever: say once that every facility hides a few problems to find
+    let seenPatrolTip = '1';
+    try { seenPatrolTip = localStorage.getItem('fabchain_hint_patrol'); localStorage.setItem('fabchain_hint_patrol', '1'); } catch (e) { /* storage unavailable */ }
+    if (seenPatrolTip !== '1') setTimeout(() => { if (!closed) flash(t('hint.patrol3d'), 7000); }, spBeacon ? 4400 : 3400);
     let introSeen = false;
     try { introSeen = localStorage.getItem('fabchain_fab_intro') === '1'; } catch (e) { /* storage unavailable */ }
     if (isTW && !introSeen) introGuide();
@@ -3989,7 +3993,7 @@
       facility: fac,
       zones: () => zones.map((z) => z.id),
       player: () => ({ x: player.x, z: player.z, yaw: player.yaw }),
-      teleport: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; showPrompt(); return ui.prompt.textContent; },
+      teleport: (x, z, yaw) => { player.x = x; player.z = z; if (yaw != null) player.yaw = yaw; showPrompt(); return ui.prompt.classList.contains('hidden') ? '' : ui.prompt.textContent; },
       npcs: () => npcs.filter((n) => n.id).map((n) => ({ id: n.id, x: +n.g.position.x.toFixed(2), z: +n.g.position.z.toFixed(2) })),
       blocked: (x, z) => blocked(x, z),
       interact: () => interact(),
@@ -3999,6 +4003,7 @@
       followState: () => (follow ? { i: follow.i, moving: follow.moving } : null),
       inside: (id) => { if (id) openInside(id, null); return inside ? inside.id : null; },
       level: () => level,
+      flags: () => ({ dialogOpen, zonesOpen, follow: !!follow, inside: !!inside, target: target ? target.label() : null }),
       patrol: () => interactables.filter((it) => it.patrolId).map((it) => ({ id: it.patrolId, kind: it.patrolKind, x: +it.x.toFixed(2), z: +it.z.toFixed(2), found: done.has(it.patrolId) })),
       docks: () => interactables.filter((it) => it.dock).map((it) => ({ x: it.x, z: it.z, label: it.label() })),
       surprise: () => (spBeacon ? { done: spBeacon.done, kind: spBeacon.tool.kind, x: spBeacon.beacon.position.x, z: spBeacon.beacon.position.z } : null),
