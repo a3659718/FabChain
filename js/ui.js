@@ -412,6 +412,64 @@
     });
   }
 
+  /* ---------- simple mode: only starts and materials are typed; everything else follows the example plan ---------- */
+  const SIMPLE_KEY = 'fabchain_simple';
+  const SIMPLE_FIELDS = ['gpuStartsTW', 'gpuStartsKR', 'gpuStartsUS', 'mcuStarts', 'mcuStartsJP', 'mcuStartsDE', 'mcuStartsIN', 'waferOrder', 'resistOrder', 'hbmOrder'];
+  function isSimple() {
+    const v = store.get(SIMPLE_KEY);
+    return v == null ? loadRecords().length === 0 : v === '1';
+  }
+  /** Fill every non-simple decision from the example plan, keeping the player's starts, materials and orders. */
+  function simpleAuto(d) {
+    if (!isSimple() || !state || state.gameOver || !window.FabGuide) return d;
+    const g = window.FabGuide.suggest(state, d, { cnt, money }).d;
+    Object.keys(g).forEach((k) => {
+      if (SIMPLE_FIELDS.indexOf(k) >= 0 || k === 'acceptOrders' || k === 'cowork') return;
+      d[k] = g[k];
+    });
+    d.legMode = Object.assign({}, g.legMode);
+    // masks must cover the starts the player typed, not only the example's
+    const P = C.products;
+    const gpuStarts = E.SITES.reduce((a, s) => a + (d['gpuStarts' + s] || 0), 0);
+    const mcuStarts = E.MATURE_SITES.reduce((a, s) => a + (d[s === 'TW' ? 'mcuStarts' : 'mcuStarts' + s] || 0), 0);
+    d.gpuBlueprints = Math.min(20, Math.max(d.gpuBlueprints, Math.ceil((gpuStarts * 2 - (state.fab.coverage.gpu[d.gpuNode] || 0)) / P.gpu.blueprintCoverage)));
+    d.mcuBlueprints = Math.min(20, Math.max(d.mcuBlueprints, Math.ceil((mcuStarts * 2 - state.fab.coverage.mcu) / P.mcu.blueprintCoverage)));
+    return d;
+  }
+  function renderSimple() {
+    const on = isSimple();
+    document.body.classList.toggle('simple-mode', on);
+    const b = $('#btn-simple');
+    b.textContent = on ? t('sm.on') : t('sm.off');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = t('sm.tip');
+    $$('.card[data-node]').forEach((c) => {
+      const fields = $$('[data-key]', c).map((el) => el.dataset.key);
+      const keep = c.dataset.node === 'projection' || fields.some((k) => SIMPLE_FIELDS.indexOf(k) >= 0);
+      c.classList.toggle('simple-hidden', on && !keep);
+      $$('.field', c).forEach((f) => {
+        const el = $('[data-key]', f);
+        f.classList.toggle('simple-hidden', on && keep && !!el && SIMPLE_FIELDS.indexOf(el.dataset.key) < 0);
+      });
+    });
+    const note = $('#simple-note');
+    note.classList.toggle('hidden', !on);
+    if (on) {
+      note.innerHTML = t('sm.note') + ' <button type="button" class="linkbtn" id="sm-see">' + esc(t('sm.see')) + '</button> · ' +
+        '<button type="button" class="linkbtn" id="sm-full">' + esc(t('sm.full')) + '</button>';
+      $('#sm-see').addEventListener('click', showExample);
+      $('#sm-full').addEventListener('click', () => setSimple(false));
+    }
+  }
+  function setSimple(on) {
+    store.set(SIMPLE_KEY, on ? '1' : '0');
+    decisions = readDecisions();
+    writeDecisions(decisions, true);
+    renderSimple();
+    refreshPreview();
+    FX.toast(on ? '🟢' : '🧭', on ? t('sm.toastOn') : t('sm.toastOff'));
+  }
+
   function readDecisions() {
     const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [], cowork: decisions ? decisions.cowork : null };
     $$('[data-key]').forEach((el) => {
@@ -420,7 +478,7 @@
       else if (el.type === 'number') d[k] = el.value === '' ? 0 : Number(el.value);
       else d[k] = el.value;
     });
-    return E.normalizeDecisions(d);
+    return simpleAuto(E.normalizeDecisions(d));
   }
 
   function writeDecisions(d, force) {
@@ -432,7 +490,9 @@
     });
   }
 
+  let planTouched = false;
   function onPlanChange() {
+    planTouched = true;
     decisions = readDecisions();
     refreshPreview();
   }
@@ -935,11 +995,40 @@
     $('#btn-lang').textContent = t('ui.langSwitch');
   }
 
+  /** Quarter 1 of the tutorial: a live checklist that ticks itself as the player does each step. */
+  function firstQuarterChecklist() {
+    const items = [
+      ['orders', decisions.acceptOrders.length > 0, () => $('#sec-orders')],
+      ['plan', planTouched, () => $('#btn-example')],
+      ['check', planTouched && decisions.acceptOrders.length > 0, () => (window.innerWidth <= 1180 ? $('#bottombar') : $('.projection'))],
+      ['end', false, () => (window.innerWidth <= 1180 ? $('#btn-end-mobile') : $('#btn-end'))]
+    ];
+    return '<span class="q1-title">' + esc(t('q1.title')) + '</span><ol class="q1-list">' + items.map((it, i) =>
+      '<li class="' + (it[1] ? 'done' : '') + '"><span class="q1-box" aria-hidden="true">' + (it[1] ? '✓' : i + 1) + '</span>' +
+      '<span>' + esc(t('q1.' + it[0])) + '</span> <button type="button" class="linkbtn q1-show" data-q1="' + i + '">' + esc(t('coach.show')) + '</button></li>').join('') + '</ol>';
+  }
+  const Q1_TARGETS = [() => $('#sec-orders'), () => $('#btn-example'), () => (window.innerWidth <= 1180 ? $('#bottombar') : $('.projection')),
+    () => (window.innerWidth <= 1180 ? $('#btn-end-mobile') : $('#btn-end'))];
+
   function renderCoach() {
     const box = $('#coach');
     const tip = E.SCENARIOS[state.scenarioId].coach ? t('coach.' + state.quarter) : null;
     const hidden = store.get(COACH_KEY) === '1';
     if (!tip || tip === 'coach.' + state.quarter || hidden || state.gameOver) { box.classList.add('hidden'); return; }
+    if (state.quarter === 1) {
+      $('#coach-text').innerHTML = firstQuarterChecklist();
+      $$('.q1-show', box).forEach((b) => b.addEventListener('click', () => {
+        const i = Number(b.dataset.q1);
+        const el = Q1_TARGETS[i]();
+        if (el) window.FabTour.spot(el, t('q1.title'), esc(t('q1.' + ['orders', 'plan', 'check', 'end'][i] + 'D')), tourLabels());
+      }));
+      const s0 = $('#coach-show');
+      if (s0) s0.classList.add('hidden');
+      box.classList.add('q1');
+      box.classList.remove('hidden');
+      return;
+    }
+    box.classList.remove('q1');
     $('#coach-text').textContent = tip;
     let show = $('#coach-show');
     if (!show) {
@@ -954,7 +1043,8 @@
       });
     }
     show.textContent = t('coach.show');
-    show.classList.toggle('hidden', !coachTarget(state.quarter));
+    const ct = coachTarget(state.quarter);
+    show.classList.toggle('hidden', !ct || !ct.offsetParent);
     box.classList.remove('hidden');
   }
 
@@ -1178,11 +1268,13 @@
     renderProjection();
     renderOrders();
     renderInspector();
+    if (state.quarter === 1 && $('#coach').classList.contains('q1')) renderCoach(); // live first-quarter checklist
   }
 
   function renderAll() {
     fillSelects();
     writeDecisions(decisions, true);
+    renderSimple();
     renderHud();
     renderCoach();
     renderLog();
@@ -1229,6 +1321,7 @@
     decisions.acceptOrders = [];
     decisions.cowork = emptyCowork();
     coworkDone = [];
+    decisions = simpleAuto(decisions);
     save();
     try {
       // replay the quarter on the (not yet refreshed) map, then show the new state
@@ -1309,7 +1402,8 @@
       '<p class="ex-proj">' + t('ex.projected', { rev: money(pr.revenue), net: (pr.profit >= 0 ? '+' : '') + money(pr.profit), cash: money(pr.cash) }) + (pr.capex > 0 ? ' ' + t('ex.capex', { v: money(pr.capex) }) : '') + '</p>';
     openModal(h, [
       { label: t('ex.apply'), primary: true, onClick: () => {
-        decisions = G.d;
+        decisions = simpleAuto(Object.assign(G.d, { acceptOrders: G.d.acceptOrders }));
+        planTouched = true;
         writeDecisions(decisions, true);
         refreshPreview();
         FX.toast('💡', t('ex.applied'));
@@ -1357,12 +1451,22 @@
       '<div class="note"><b>' + t('ui.industryNote') + '</b> ' + esc(t('ev.' + ev.id + '.ctx')) + '</div></div>';
   }
 
+  /** Plain-language reasons for the quarter's result and one thing to try next. */
+  function whyHtml(r) {
+    if (!window.FabExplain) return '';
+    const x = window.FabExplain.quarter(r, state, { money, cnt });
+    return '<div class="why"><h3>' + esc(t('xp.title')) + '</h3><ul>' +
+      x.lines.map((l) => '<li class="' + l.tone + '">' + t(l.key, l.params) + '</li>').join('') + '</ul>' +
+      (x.tip ? '<p class="why-tip"><b>' + esc(t('xp.next')) + '</b> ' + t(x.tip.key, x.tip.params) + '</p>' : '') + '</div>';
+  }
+
   function showQuarterReport(r) {
     let h = '<h2 id="modal-title">' + t('ui.qClosed', { q: r.quarter }) + '</h2>' +
       '<div class="summary-grid"><div><span>' + t('ui.revenue') + '</span><b class="good">' + money(r.revenue) + '</b></div>' +
       '<div><span>' + t('ui.costs') + '</span><b>' + money(r.totalCost) + '</b></div>' +
       '<div><span>' + t('ui.net') + '</span><b class="' + (r.profit >= 0 ? 'good' : 'bad') + '">' + (r.profit >= 0 ? '+' : '') + money(r.profit) + '</b></div>' +
       '<div><span>' + t('ui.cash') + '</span><b>' + money(state.cash) + '</b></div></div>' +
+      whyHtml(r) +
       '<details><summary>' + t('ui.costBreakdown') + '</summary>' + costTable(r) + '</details>';
     if (r.event) h += eventCard(r.event);
     const offers = state.orders.filter((o) => o.status === 'offer').length;
@@ -1529,7 +1633,8 @@
     const begin = (marketData) => {
       state = E.newGame({ scenario: scenarioId, seed, marketData });
       coworkDone = [];
-      decisions = E.suggestedDecisions();
+      planTouched = false;
+      decisions = simpleAuto(E.suggestedDecisions());
       selectedNode = 'fab';
       save();
       renderAll();
@@ -1586,6 +1691,7 @@
     if (saved) {
       state = saved.state;
       decisions = E.normalizeDecisions(saved.decisions);
+      decisions = simpleAuto(decisions);
       coworkDone = Array.isArray(saved.coworkDone) ? saved.coworkDone : [];
     } else {
       state = E.newGame({ scenario: 'standard' });
@@ -1600,6 +1706,7 @@
     $('#btn-new').addEventListener('click', showNewGame);
     $('#btn-more').addEventListener('click', showMore);
     $('#btn-example').addEventListener('click', showExample);
+    $('#btn-simple').addEventListener('click', () => setSimple(!isSimple()));
     $('#btn-lang').addEventListener('click', () => { I18N.setLang(I18N.getLang() === 'zh-TW' ? 'en' : 'zh-TW'); rebuildUi(); });
     $('#btn-end-mobile').addEventListener('click', endQuarter);
     $('#coach-hide').addEventListener('click', () => { store.set(COACH_KEY, '1'); renderCoach(); });

@@ -17,8 +17,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / 'dist-artifact'
-JS_FILES = ['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-learn.js', 'js/icons.js', 'js/art.js', 'js/engine.js',
-            'js/fx.js', 'js/meta.js', 'js/guide.js', 'js/terms.js', 'js/tour.js', 'js/learn.js', 'js/fab3d-inside.js', 'js/fab3d.js', 'js/ui.js']
+JS_FILES = ['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-learn.js', 'js/icons.js', 'js/art.js', 'js/engine.js',
+            'js/fx.js', 'js/meta.js', 'js/guide.js', 'js/terms.js', 'js/tour.js', 'js/learn.js', 'js/explain.js', 'js/fab3d-inside.js', 'js/fab3d.js', 'js/ui.js']
 
 
 def js_ascii(s):

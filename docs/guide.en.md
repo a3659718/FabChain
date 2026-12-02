@@ -67,6 +67,16 @@ The full rules and numbers. For screenshots and a quick start see the [README](.
 5. Press **End Quarter**. The quarter replays on the map, then a report shows the results and any new crisis.
 
 ### Learning aids
+- **Simple mode:** on for your first game (button next to 💡 Example plan). The plan shows only materials and wafer
+  starts; masks, equipment, packaging, testing, shipping and spot sales follow the example plan every quarter, with
+  mask sets topped up to cover the starts you typed. "See what it chose" opens the example; "Switch to full mode" gives
+  you every decision.
+- **First-quarter checklist:** in the Tutorial, the coach bar in Q1 lists four steps (tick an order, apply the example
+  or change a number, check the projection, end the quarter). Each ticks itself as you do it and has a **Show me**.
+- **Why this result:** every quarter report explains the result in plain words: where revenue came from, the two
+  biggest costs and what they pay for, how much was investment, whether the early-quarter pipeline lag explains a loss,
+  what held output back (CoWoS, HBM, test hours, masks, wafers, resist, capacity), missed orders and returns, plus one
+  thing to try next quarter.
 - **Guided tour:** the first game starts a 13-step spotlight tour of the scoreboard, map, orders (it asks you to tick
   one), forecast, plan cards, packaging route, example plan, projection and ⋯ menu. Replay it from **How to play** or
   **⋯ → Guided tour**. In the Tutorial, each coach tip has a **Show me** button that spotlights the control it means.

@@ -842,3 +842,31 @@ body.tour-open #toasts { display: none; }
 .field-group[open] > summary::before { content: '▾ '; }
 .field.site-hidden { display: none; }
 .sites-note { display: block; margin-top: 6px; }
+
+/* simple mode: hidden cards/fields and the note above the plan */
+body.simple-mode .simple-hidden { display: none !important; }
+.simple-btn[aria-pressed="true"] { border-color: var(--green, #34d399); color: var(--green, #34d399); }
+.simple-note { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; border: 1px dashed rgba(52, 211, 153, 0.5);
+  background: rgba(52, 211, 153, 0.08); font-size: 13px; line-height: 1.5; }
+/* tutorial quarter 1: live checklist inside the coach bar */
+.coach.q1 { align-items: flex-start; }
+.q1-title { display: block; font-weight: 700; margin-bottom: 4px; }
+.q1-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.q1-list li { display: flex; align-items: center; gap: 6px; }
+.q1-list li.done span:not(.q1-box) { text-decoration: line-through; opacity: 0.7; }
+.q1-box { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--cyan);
+  font: 700 11px var(--mono); color: var(--cyan); flex: none; }
+.q1-list li.done .q1-box { background: var(--green, #34d399); border-color: var(--green, #34d399); color: #052e1c; }
+.q1-show { font-size: 12px; }
+.coach .q1-list .q1-box, .coach .q1-title { flex: none; }
+.coach .q1-list li > span:nth-child(2) { flex: 0 1 auto; min-width: 0; }
+.q1-show { white-space: nowrap; flex: none; }
+@media (max-width: 719px) { .q1-list { flex-direction: column; } }
+@media (min-width: 720px) { .q1-list li > span:nth-child(2) { white-space: nowrap; } }
+/* quarter report: why this result */
+.why { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(34, 211, 238, 0.06); border: 1px solid rgba(34, 211, 238, 0.25); }
+.why h3 { margin: 0 0 6px; font-size: 14px; color: var(--cyan); }
+.why ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+.why li.bad::marker { color: var(--red, #f87171); }
+.why li.good::marker { color: var(--green, #34d399); }
+.why-tip { margin: 8px 0 0; }

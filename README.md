@@ -24,17 +24,23 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 - **Developers · 開發者：** [docs/development.md](docs/development.md) — run locally, tests, project structure
 
 ## Quick start · 快速上手
-1. Open the game and pick **Tutorial** in the New game dialog; the guided tour starts by itself. Switch language with
-   **中文 / EN**. 打開遊戲，在「新遊戲」選 **新手教學**，導覽會自動開始；右上角可切換中英文。
-2. Each quarter · 每一季：
+1. Open the game and pick **Tutorial** in the New game dialog; the guided tour starts by itself and a checklist walks you
+   through the first quarter. Switch language with **中文 / EN**. 打開遊戲，在「新遊戲」選 **新手教學**：導覽會自動開始，
+   教練列的清單會帶你一步步完成第一季；右上角可切換中英文。
+2. **Simple mode** is on for your first game: you only choose orders, wafer starts and materials, and everything else
+   follows the example plan. Turn it off with the button next to 💡 Example plan when you want every decision.
+   第一次玩會開啟 **簡易模式**：你只決定接單、投片和材料，其餘照範例計畫；想自己決定全部時，按「💡 範例計畫」旁的按鈕關閉。
+3. Each quarter · 每一季：
    1. Tick the customer orders you want. 勾選要接的訂單。
    2. Look for red (bottleneck) nodes on the map. 看地圖上哪個節點變紅（瓶頸）。
    3. Fill in the Quarter Plan, or press **💡 Example plan** to get one with every number explained.
       填寫本季計畫，或按 **💡 範例計畫** 取得附理由的建議。
    4. Check the projected P&L and press **End Quarter**. 確認損益預估後按「結束本季」。
-3. Score after 12 quarters = net cash ($M) + reputation × 8 (S ≥ 2,600 · A ≥ 2,000 · B ≥ 1,500 · C ≥ 1,000).
+   5. Read **Why this result** in the quarter report: where the money came from and went, what held output back, and
+      one thing to try next. 看季度結算的「為什麼是這個結果」：錢從哪來、花到哪、什麼卡住產出，以及下一季可以試什麼。
+4. Score after 12 quarters = net cash ($M) + reputation × 8 (S ≥ 2,600 · A ≥ 2,000 · B ≥ 1,500 · C ≥ 1,000).
    12 季後的分數 ＝ 淨現金（百萬美元）＋ 商譽 × 8。
-4. Press **Walk the fabs** on the Fab card to enter the 3D facilities; cowork tasks there give a bonus for the quarter.
+5. Press **Walk the fabs** on the Fab card to enter the 3D facilities; cowork tasks there give a bonus for the quarter.
    在晶圓代工卡片按「走進工廠」進入 3D 廠區，完成合作任務可拿本季加成。
 
 ## What's inside · 內容一覽
@@ -47,11 +53,21 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | **Scenarios** | Standard, Tutorial, 2023 AI Boom, Geopolitical Storm, Chips Act Race, 2021 Car-Chip Shortage, 2024 AI Server Rush, Market-linked, Daily challenge | 標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、2024 AI 伺服器搶貨潮、市場連動、每日挑戰 |
 | **Crises** | AI boom, CoWoS crunch, export block, earthquake, resist shock, auto correction, typhoon, EU energy shock, monsoon outage, BMC shortage | AI 爆發、CoWoS 緊縮、出口管制、地震、光阻斷鏈、車用修正、颱風、歐洲能源、季風停電、BMC 缺貨 |
 | **3D facilities** | Photomask shop, Taiwan fab, Korea/US modules, HBM fab, packaging house, test house; 14 cowork mini-games, follow-a-wafer tours, 17 tool cutaways | 光罩廠、台灣晶圓廠、韓國／美國模組、HBM 廠、封裝廠、測試廠；14 個合作小遊戲、跟著晶圓走、17 台機台剖面 |
-| **Learning** | Guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
+| **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
 | **Platform** | Desktop, tablet and phone layouts, PWA offline play, autosave, English and Traditional Chinese, no build step | 電腦／平板／手機版面、可離線、自動存檔、中英文、免編譯 |
 
 ## Screenshots · 截圖
 <a id="screenshots-截圖"></a>
+
+### First game · 第一次玩
+
+| First-quarter checklist · 第一季清單 | Why this result · 為什麼是這個結果 |
+|---|---|
+| ![Coach bar with a four-step checklist that ticks itself, and simple mode in the plan](docs/screenshots/q1-checklist.png) | ![Quarter report explaining revenue, the biggest costs, the CoWoS bottleneck and what to try next](docs/screenshots/report-why.png) |
+
+| Phone: checklist · 手機：清單 | Phone: simple mode · 手機：簡易模式 | Phone: why this result · 手機：結算說明 |
+|---|---|---|
+| <img src="docs/screenshots/phone-q1-zh.png" width="220" alt="First-quarter checklist on a phone"> | <img src="docs/screenshots/phone-simple-zh.png" width="220" alt="Simple mode shows only materials and wafer starts"> | <img src="docs/screenshots/phone-why-zh.png" width="220" alt="Why this result in the quarter report"> |
 
 ### Dashboard · 主畫面
 
