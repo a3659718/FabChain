@@ -179,12 +179,13 @@
           options: () => [['mono', t('arch.mono')], ['chiplet', t('arch.chiplet') + (!isUnlocked('chiplet') ? ' (' + t('ui.locked') + ')' : ''), !isUnlocked('chiplet')]],
           hint: () => t('h.arch') },
         { key: 'rdProject', type: 'select',
-          options: () => [['none', t('opt.none')]].concat(['n3', 'chiplet', 'cowosL', 'hybrid'].map((p) => {
+          options: () => [['none', t('opt.none')]].concat(['n3', 'chiplet', 'cowosL', 'hybrid', 'npo', 'cpo'].map((p) => {
             const st = rdStatus(p);
             return [p, t('rd.' + p) + (st ? ' — ' + st : ''), !!st];
           })),
           hint: () => t('h.rd', { n3: money(C.rd.n3.cost), ch: money(C.rd.chiplet.cost) }) + '<br>' +
-            t('h.rdPkg', { l: money(C.rd.cowosL.cost), hb: money(C.rd.hybrid.cost) }) },
+            t('h.rdPkg', { l: money(C.rd.cowosL.cost), hb: money(C.rd.hybrid.cost) }) + '<br>' +
+            t('h.rdOptics', { npo: money(C.rd.npo.cost), cpo: money(C.rd.cpo.cost) }) },
         { key: 'gpuBlueprints', min: 0, max: 20, step: 1,
           hint: () => t('h.blueprints', { cost: money(P.gpu.blueprintCost), cov: cnt(P.gpu.blueprintCoverage), have: cnt(state.fab.coverage.gpu[decisions.gpuNode]) }) },
         { key: 'mcuBlueprints', min: 0, max: 20, step: 1,
@@ -249,7 +250,18 @@
             const locked = u && !isUnlocked(u);
             return [k, t('hbms.' + k) + (locked ? ' (' + t('ui.locked') + ')' : ''), locked];
           }),
-          hint: () => stackHint(C.hbmStack[decisions.hbmStack], 'hbmsd.' + decisions.hbmStack) }
+          hint: () => stackHint(C.hbmStack[decisions.hbmStack], 'hbmsd.' + decisions.hbmStack) },
+        { key: 'optics', type: 'select',
+          options: () => Object.keys(C.optics).map((k) => {
+            const u = C.optics[k].unlock;
+            const locked = u && !isUnlocked(u);
+            return [k, t('optics.' + k) + (locked ? ' (' + t('ui.locked') + ')' : ''), locked];
+          }),
+          hint: () => {
+            const o = C.optics[decisions.optics || 'none'];
+            return t('h.optics', { cost: '+$' + o.cost, y: signed(o.yieldAdj * 100), v: signed(o.vmAdd * 100) + '%' }) +
+              '<br><span class="muted">' + t('opticsd.' + (decisions.optics || 'none')) + '</span>';
+          } }
       ]
     },
     {
@@ -681,7 +693,7 @@
         h += '<p>' + t('i.design') + '</p>' + row(t('i.currentNode'), t('node.' + s.gpuNode)) + row(t('i.arch'), t('arch.' + s.gpuArch));
         E.NODES.forEach((n) => { h += row(t('i.coverage', { node: t('node.' + n) }), cnt(s.fab.coverage.gpu[n])); });
         h += row(t('i.coverage', { node: 'MCU 28nm' }), cnt(s.fab.coverage.mcu));
-        ['n3', 'chiplet', 'cowosL', 'hybrid'].forEach((p) => { h += row(t('i.rd') + ' · ' + t('rd.' + p), rdStatus(p) || t('ui.locked')); });
+        ['n3', 'chiplet', 'cowosL', 'hybrid', 'npo', 'cpo'].forEach((p) => { h += row(t('i.rd') + ' · ' + t('rd.' + p), rdStatus(p) || t('ui.locked')); });
         break;
       case 'materials':
         h += '<p>' + t('i.materials') + '</p>' + materialsGallery() + row(t('i.rawWafers'), cnt(s.fab.rawWafers)) + row(t('i.resist'), cnt(s.fab.resist)) +
@@ -735,7 +747,8 @@
         });
         h += row(t('i.hbm'), cnt(st.packaging.hbmStock), st.packaging.gpu.hbmLimited ? 'bad' : '') +
           row(t('i.pkgTech'), t('pkgt.' + (st.packaging.tech || 'cowosS'))) +
-          row(t('i.hbmStack'), t('hbms.' + (st.packaging.stack || 'mrmuf')));
+          row(t('i.hbmStack'), t('hbms.' + (st.packaging.stack || 'mrmuf'))) +
+          row(t('i.optics'), t('optics.' + (st.packaging.optics || 'none')));
         break;
       case 'testing': {
         const x = st.testing;
@@ -1017,12 +1030,15 @@
       else if (o.status === 'active' && pr.status === 'done') { status = 'willShip'; cls = 'done'; }
       const dueSoon = (o.status === 'active' || o.status === 'offer') && o.dueQuarter <= state.quarter;
       const showBox = o.status === 'offer' && (!o.group || o.tranche === 1);
-      const tag = o.group ? '<span class="tag lta">' + t('ui.lta', { k: o.tranche, n: o.tranches }) + '</span>' : '';
+      const kindTag = o.kind === 'asic' ? '<span class="tag asic" title="' + esc(t('ord.asicTip')) + '">ASIC</span>' :
+        o.kind === 'bmc' ? '<span class="tag bmc" title="' + esc(t('ord.bmcTip')) + '">BMC</span>' : '';
+      const tag = kindTag + (o.group ? '<span class="tag lta">' + t(o.kind === 'asic' ? 'ord.contract' : 'ui.lta', { k: o.tranche, n: o.tranches }) + '</span>' : '');
+      const nre = o.nre && o.status === 'offer' ? ' · <b class="good">' + t('ord.nre', { v: money(o.nre) }) + '</b>' : '';
       h += '<label class="order ' + o.status + (o.group && o.tranche > 1 && o.status === 'offer' ? ' sub' : '') + '">' +
         '<span class="ochk">' + (showBox ? '<input type="checkbox" class="accept" data-order="' + o.id + '"' + (signed ? ' checked' : '') + '>' : '') + '</span>' +
         '<span class="obody"><span class="otop"><b>' + o.id + '</b><span class="prod ' + o.product + '">' + (o.product === 'gpu' ? 'GPU' : 'MCU') + '</span>' + tag +
         '<span class="pill ' + cls + '">' + t('ui.status.' + status) + '</span></span>' +
-        '<span class="cust">' + esc(o.customer) + ' · ' + cnt(o.qty) + ' × ' + money(o.price) + '</span>' +
+        '<span class="cust">' + esc(o.customer) + ' · ' + cnt(o.qty) + ' × ' + money(o.price) + (o.kind === 'asic' ? ' ' + t('ord.flat') : '') + nre + '</span>' +
         '<span class="obar"><span class="fill"><i data-w="' + fillPct.toFixed(1) + '"></i></span><span class="muted">' + cnt(pr.delivered) + ' ' + t('ui.projected') + '</span>' +
         '<span class="due ' + (dueSoon ? 'bad' : '') + '">' + t('ui.due') + ' Q' + o.dueQuarter + '</span></span></span></label>';
     });
@@ -1191,6 +1207,7 @@
     decisions.gpuArch = state.gpuArch;
     decisions.pkgTech = state.pkgTech || 'cowosS';
     decisions.hbmStack = state.hbmStack || 'mrmuf';
+    decisions.optics = state.optics || 'none';
     decisions.rdProject = 'none';
     decisions.acceptOrders = [];
     decisions.cowork = emptyCowork();

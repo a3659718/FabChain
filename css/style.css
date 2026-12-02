@@ -828,3 +828,7 @@ body.tour-open #toasts { display: none; }
 .mg-die-layer.bad { background: #ef4444; }
 .mg-grid4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 420px) { .mg-die { grid-template-columns: repeat(6, 18px); } .mg-px { width: 18px; height: 18px; } .mg-grid4 { grid-template-columns: repeat(2, 1fr); } }
+
+/* order kinds: custom ASIC contract and BMC server-chip orders */
+.tag.asic { background: rgba(168, 85, 247, 0.18); color: #b77cf7; margin-right: 3px; }
+.tag.bmc { background: rgba(20, 184, 166, 0.18); color: #14b8a6; margin-right: 3px; }

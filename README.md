@@ -84,6 +84,20 @@ packaging house and test house in first person.
 |---|---|---|
 | <img src="docs/screenshots/phone-mini-stack-zh.png" width="240" alt="Stack 8 sliding dies with good alignment"> | <img src="docs/screenshots/phone-mini-pellicle-zh.png" width="240" alt="Tap particles off the mask before mounting the pellicle"> | <img src="docs/screenshots/phone-mini-tsv-zh.png" width="240" alt="Flag HBM stacks out of TSV spec"> |
 
+### AI data-centre chips · AI 資料中心晶片
+
+| ASIC contracts and BMC orders · ASIC 合約與 BMC 訂單 | Optical I/O route · 光學 I/O 路線 |
+|---|---|
+| ![Orders panel with a custom ASIC contract (flat price, NRE on signing) and a BMC order during the BMC shortage](docs/screenshots/orders-asic-bmc.png) | ![Packaging card with the optical I/O select: copper, NPO or CPO](docs/screenshots/card-optics.png) |
+
+| Co-packaged optics bench · CPO 組裝台 | Inside a CPO module · CPO 模組內部 |
+|---|---|
+| ![CPO bench in the packaging house: optical engines around the GPU, fibre spool and a laser head](docs/screenshots/pkg3d-cpo.png) | ![Light pulses leave the GPU through optical engines and fibre ribbons](docs/screenshots/inside-cpo.png) |
+
+| Phone: ASIC and BMC orders · 手機：ASIC 與 BMC 訂單 | Phone: inside CPO · 手機：CPO 內部 |
+|---|---|
+| <img src="docs/screenshots/phone-orders-asic-zh.png" width="240" alt="ASIC contract and BMC order on a phone"> | <img src="docs/screenshots/phone-inside-cpo-zh.png" width="240" alt="CPO cutaway on a phone"> |
+
 ### Follow a wafer and look inside · 跟著晶圓走與看機台內部
 
 | Follow a wafer, stop 4/8 · 跟著晶圓走 第 4/8 站 | Inside an EUV scanner · EUV 曝光機內部 |
@@ -131,7 +145,8 @@ packaging house and test house in first person.
   projected P&L shows the quarter's outcome before you commit.
 - **Real industry trade-offs:** 7/5/3 nm process nodes, a defect-density yield model, chiplets, HBM3 vs HBM3E,
   CoWoS-S/R/L and SoIC packaging routes, air vs sea freight, strict testing vs fast sampling, backup fabs abroad
-  (Korea, Arizona) and subsidised mature-node fabs in Kumamoto, Dresden and India,
+  (Korea, Arizona) and subsidised mature-node fabs in Kumamoto, Dresden and India, custom ASIC contracts, NPO/CPO
+  optical I/O, BMC server chips,
   long-term contracts vs the spot market, a rival foundry, demand forecasts and loans.
 - **Learn while you play:** a guided spotlight tour, dotted-underline term tooltips, an explained example plan, a
   "?" on every field, industry notes for every crisis and stage, and a glossary.
@@ -140,13 +155,14 @@ packaging house and test house in first person.
   Electric rules at three levels. [More ↓](#learning-center)
 - **3D facility walk:** walk seven facilities in first person (photomask shop, Taiwan fab, Korea/Arizona modules, HBM
   memory fab, CoWoS packaging house, test house); cowork with operators for a bonus; watch the floor react to your plan;
-  follow a wafer through the process; open 16 tools into animated cutaways. [More ↓](#the-3d-facility-walk)
+  follow a wafer through the process; open 17 tools into animated cutaways. [More ↓](#the-3d-facility-walk)
 - **Detailed illustrations:** EUV and DUV scanners, the CoWoS package cross-section, ATE testers, fab modules,
   300 mm wafers with a CP bin map, photoresist and the spin coater, and the HBM stack.
 - **Animations, achievements, a daily challenge, history charts and a post-game analysis.**
 - **English and Traditional Chinese**, switchable at any time.
 - **Desktop, tablet and phone layouts**, installable as a PWA, works offline, autosaves.
-- **Seven scenarios** including a guided tutorial, a Chips Act subsidy race and the 2021 car-chip shortage, plus
+- **Eight scenarios** including a guided tutorial, a Chips Act subsidy race, the 2021 car-chip shortage and the 2024 AI
+  server rush, plus
   shareable challenge links so friends can play the same seed.
 - **No build step:** plain HTML, CSS and JavaScript with no tracking. The only external library is three.js, loaded from
   cdnjs only when you enter the 3D walk.
@@ -212,7 +228,7 @@ Open it from the **Fab card** or the **Fab node** on the map, then choose a faci
 | **Taiwan GigaFab** (5 zones) | Metrology and stocker → etch/deposition cluster tools (robot arms behind glass lids, an OHT hoist lowering a FOUP) → CMP (spinning platens) and wet bench (dipping carriers) → vertical furnaces (rising boats) and ion implanter (pulsing beam) → yellow-lit litho bay whose EUV and DUV count matches what you bought. OHT vehicles circle on the ceiling rail. |
 | **Korea / Arizona fab modules** | The same process flow with a smaller litho bay. Locked until you build advanced-node capacity there; the chooser shows when a module under construction will be ready. |
 | **HBM memory fab** (Korea partner) | DRAM front end (etch tools, EUV) → TSV deep etch and copper fill → wafer grinder (spinning wheel, coolant) and thermo-compression stackers building 8-high stacks → MR-MUF reflow conveyor → HBM test and the shipping dock to CoWoS. |
-| **Advanced packaging house** | HBM dry cabinets → dicing saws and laser grooving → chip-on-wafer bonders → reflow conveyor and underfill → molding press, plus a rotating CoWoS model. |
+| **Advanced packaging house** | HBM dry cabinets → dicing saws and laser grooving → chip-on-wafer bonders → reflow conveyor and underfill → molding press, plus a rotating CoWoS model and a co-packaged optics bench (optical engines, fibre spool, laser head). |
 | **Test house (OSAT)** | Stepping wafer probers → ATE + handlers sorting pass/fail → burn-in ovens, SLT racks and tape & reel. |
 
 Every site has glowing **ⓘ kiosks** that explain the process and its main vendors, and a **Zones** panel to jump to an
@@ -280,6 +296,7 @@ a two-finger pinch, the scroll wheel or − / +.
 | Mask inspection | twin optics scanning reference and test dies, a flagged defect |
 | HBM stacker | bond head stacking eight DRAM dies, copper TSVs lining up, base logic die |
 | Wafer grinder | diamond wheel thinning a spinning wafer, coolant |
+| Co-packaged optics | GPU and HBM, four optical engines, fibre ribbons carrying light pulses, external laser source |
 
 ### Controls
 | | Desktop | Phone / tablet |
@@ -379,10 +396,12 @@ Bot results over 40 seeds (standard scenario):
 
 | Route | Mean score | Spread (sd) | Worst | Best |
 |---|---|---|---|---|
-| Safe: CoWoS-S / CoWoS-R / TC-NCF | 1472–1502 | 109–158 | 891–1200 | 1831–1875 |
-| Medium: CoWoS-L | 1614 | 94 | 1384 | 1779 |
-| High risk: 3 nm | 1724 | 181 | 1318 | 1989 |
-| High risk: SoIC + hybrid HBM | 1703 | 193 | 1264 | 2063 |
+| Safe: CoWoS-S / CoWoS-R / TC-NCF | 1483–1515 | 97–156 | 837–1301 | 1799–1845 |
+| Medium: NPO optics | 1590 | 109 | 1354 | 1978 |
+| Medium: CoWoS-L | 1645 | 93 | 1437 | 1811 |
+| High risk: CPO optics | 1706 | 183 | 1387 | 2077 |
+| High risk: 3 nm | 1764 | 180 | 1352 | 2129 |
+| High risk: SoIC + hybrid HBM | 1744 | 191 | 1310 | 2161 |
 
 The bots never react to a slow ramp; a player who sees one and switches back to the proven option can keep the upside
 and cut the downside. The same ordering holds in the AI Boom and Geopolitical Storm scenarios
@@ -403,12 +422,25 @@ Bot results over 40 seeds (grow strategy, with and without one overseas fab, an 
 
 | Scenario | No overseas fab | + Kumamoto | + Dresden | + India |
 |---|---|---|---|---|
-| Standard | 1478 | 1429 | 1450 | 1471 |
-| Chips Act Race | 1637 | 1661 | 1682 | 1686 |
-| 2021 Car-Chip Shortage | 1673 | 1728 | 1748 | 1767 |
+| Standard | 1496 | 1461 | 1482 | 1500 |
+| Chips Act Race | 1667 | 1689 | 1712 | 1711 |
+| 2021 Car-Chip Shortage | 1712 | 1765 | 1781 | 1799 |
 
 With normal MCU demand an overseas fab is insurance that costs a little; when demand grows or subsidies rise it pays.
 Test capacity has to grow with it, or MCUs pile up in front of final test.
+
+### AI data-centre chips
+| Item | How it works | Trade-off |
+|---|---|---|
+| **Custom ASIC contract** | A cloud customer (35% chance a quarter from Q2; 75% in AI Server Rush) offers 3 quarterly tranches of its own AI accelerator. It is built on your GPU line, so it needs CoWoS capacity and HBM. | Price is 80% of the GPU base and **flat**: node, packaging and optics premiums do not raise it. The customer pays a design fee (**NRE**, 15% of the contract) on signing, and finishing every tranche gives +3 reputation. |
+| **NPO optics** (R&D $50M, 1 quarter) | Optical engines next to the package. | +$300 per package, −1 pt packaging yield, chip value +14%. |
+| **CPO optics** (R&D $120M, 2 quarters) | Optical engines inside the package. | +$800 per package, −4 pts yield, chip value +45%, and a **ramp risk** draw: fast +1 pt, normal −2 pts, slow −12 pts yield. |
+| **BMC orders** | Every AI server needs a board-management controller made on a mature node. After you deliver GPUs, server makers may order BMCs (about 40 per GPU delivered, 0.2–1M chips) at 1.8× the MCU price. | They come out of your MCU output, so they compete with car-chip orders for 28 nm capacity and test hours. |
+
+Bot results over 40 seeds (grow strategy): accepting ASIC contracts scores about the same as not taking them in the
+standard scenario (1494 vs 1496) and a little better in the AI Server Rush (1588 vs 1567), with the smallest spread of
+any strategy there (sd 68). Taking ASICs makes sense when CoWoS would otherwise sit idle; on 3 nm or SoIC, regular GPU
+orders earn more per package.
 
 ### Market dynamics
 - **Demand forecast:** the Orders panel shows the expected order volume for the next two quarters as a range (about
@@ -440,6 +472,7 @@ Test capacity has to grow with it, or MCUs pile up in front of final test.
 | **Geopolitical Storm** | Route blocks, a typhoon and an earthquake. Build backup fabs before the TW → MY lane closes. |
 | **Chips Act Race** | Japan, Germany, India and the US pay 10 more points of a new fab; MCU demand grows 6% a quarter; crises hit Taiwan, Europe and India in turn. |
 | **2021 Car-Chip Shortage** | MCU demand grows 12% a quarter at 20% higher prices, then the inventory correction arrives in the last quarters. |
+| **2024 AI Server Rush** | GPU demand grows 8% a quarter, custom ASIC contracts arrive almost every quarter, and the BMC shortage hits twice. |
 | **Market-linked** | Demand and spot prices follow `data/market.json`, which you can replace with your own series. |
 | **Daily challenge** | Everyone gets the same seed on the same day (YYYYMMDD), so you can compare scores with friends. |
 
@@ -457,6 +490,7 @@ A crisis can strike at the end of every second quarter.
 | **Typhoon Port Closure** | Cargo at sea is delayed a quarter; new sea shipments take an extra quarter |
 | **European Energy Price Shock** | Wafer cost in Dresden ×1.5 (Taiwan ×1.05) for 2 quarters (Chips Act Race) |
 | **Monsoon Grid Outage** | Indian fab capacity, test hours and packaging at 50% for 1 quarter (Chips Act Race) |
+| **BMC Shortage Stalls Servers** | GPU demand −15%; BMC orders ×2 at +50% prices for 2 quarters (AI Server Rush) |
 
 Yield crises can be cut short by dispatching field engineers for $40M.
 
@@ -475,6 +509,8 @@ Yield crises can be cut short by dispatching field engineers for $40M.
 | India OSAT plant | $35M after a 50% subsidy | +3,000 tester-hours at half cost, +6M MCU packages per quarter | 2 quarters |
 | 3 nm R&D | $150M | Unlocks the 3 nm node | 2 quarters |
 | Chiplet R&D | $60M | Unlocks the chiplet architecture | 1 quarter |
+| NPO R&D | $50M | Unlocks near-packaged optics | 1 quarter |
+| CPO R&D | $120M | Unlocks co-packaged optics (ramp risk) | 2 quarters |
 
 Materials: raw wafers $150 each, photoresist $500 per unit, HBM kits $1,200 each (HBM3E adds $600 at packaging and
 raises chip value by 20%).
@@ -533,6 +569,8 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
   complete in both languages.
 - `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
   task's bonus exists in the engine within its cap.
+- `tests/ai.test.js`: ASIC contracts (tranches, NRE on signing, flat price), NPO/CPO (locked fallback, value and yield,
+  CPO ramp draw), BMC orders following GPU deliveries, the BMC crunch, the AI Server Rush, text and the CPO cutaway.
 - `tests/regions.test.js`: the overseas mature fabs, India OSAT, regional crises and the two new scenarios: subsidies,
   regional effects, India's yield ramp, cheaper OSAT test hours, older saves still loading, text in both languages.
 
@@ -551,7 +589,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/tour.js             spotlight guided tour and the coach's "Show me"
 ├── js/fab3d.js            3D facility walk (three.js, loaded on demand): facilities, operators and cowork tasks,
 │                          kiosks, live floor state, follow-a-wafer tour, phone controls
-├── js/fab3d-inside.js     animated "look inside" cutaways of 16 tools with labelled parts
+├── js/fab3d-inside.js     animated "look inside" cutaways of 17 tools with labelled parts
 ├── js/learn.js            learning center: quizzes, certificate, career guide, SPC practice (Western Electric rules)
 ├── js/art.js              detailed SVG illustrations of machines and materials
 ├── js/icons.js            small line icons for the map and labels
@@ -563,6 +601,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/i18n-fab.js         text for facilities, zones, kiosks, cowork tasks, the tour and the cutaways
 ├── js/i18n-fab2.js        text for the photomask shop and the HBM memory fab
 ├── js/i18n-regions.js     text for the Japan / Germany / India sites, their crises and scenarios
+├── js/i18n-ai.js          text for ASIC contracts, NPO/CPO optics, BMC orders and the AI Server Rush
 ├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
@@ -612,7 +651,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **貼近真實產業的取捨**：7／5／3 nm 製程、以缺陷密度 D0 計算的良率與學習曲線、Chiplet、HBM3／HBM3E、CoWoS-S／R／L 與 SoIC 封裝路線、海外備援廠、長約與現貨、競爭對手、需求預測、貸款。
 - **邊玩邊學**：導覽教學、名詞小方框、範例計畫、每個欄位的「?」、危機與節點的產業背景、名詞解釋。
 - **學習中心**：廠區小測驗（附解說）、可下載的「半導體入門結業證明」、把遊戲任務對應到真實職缺的職務圖鑑（含面試題），以及三種難度的 SPC 管制圖練習（Western Electric 規則）。
-- **3D 廠區**：用第一人稱走進 7 個廠區（光罩廠、台灣晶圓廠、韓國／亞利桑那模組、HBM 記憶體廠、先進封裝廠、測試廠），和作業員合作拿加成，工廠會反映你的經營狀況，還能「跟著晶圓走」和「看機台內部」（16 台）。
+- **3D 廠區**：用第一人稱走進 7 個廠區（光罩廠、台灣晶圓廠、韓國／亞利桑那模組、HBM 記憶體廠、先進封裝廠、測試廠），和作業員合作拿加成，工廠會反映你的經營狀況，還能「跟著晶圓走」和「看機台內部」（17 台）。
 - **精細插圖、季末動畫、成就、每日挑戰、歷史圖表、賽後分析**。
 - **中英文介面**、**電腦／平板／手機三種版面**、可**安裝到手機主畫面離線玩**、**自動存檔**。
 - **不需要編譯**：純 HTML／CSS／JavaScript、沒有追蹤程式；唯一的外部函式庫是 three.js，只在進入 3D 廠區時才從 cdnjs 載入。
@@ -650,7 +689,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
 | 視窗 | 什麼時候出現 |
 |---|---|
-| **新遊戲** | 第一次開啟或按「新遊戲」：選情境（標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、市場連動），也可輸入種子。 |
+| **新遊戲** | 第一次開啟或按「新遊戲」：選情境（標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、2024 AI 伺服器搶貨潮、市場連動），也可輸入種子。 |
 | **季度結算** | 每按一次「結束本季」：營收、成本、淨利、現金與明細；有新危機時附上效果與產業背景。 |
 | **設備／材料展示間** | 點任何機台或材料插圖：大圖、說明、目前數量與價格。 |
 | **遊戲結束** | 第 12 季或破產時：評級、淨現金、商譽、營收、ROIC、賽後分析與「複製挑戰連結」。 |
@@ -685,7 +724,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | **台灣超大晶圓廠**（5 區） | 入口量測與倉儲 → 蝕刻／薄膜叢集機台（玻璃上蓋下的機械手臂在轉、天車把 FOUP 垂降到機台）→ CMP（研磨盤旋轉）與濕式清洗（晶舟依序浸入化學槽）→ 垂直爐管（晶舟升降）與離子植入（離子束閃爍）→ 黃光區。EUV、DUV 台數跟你買的一樣，空位標示「預留機位」。天花板上的天車一直載著 FOUP 跑。 |
 | **韓國／亞利桑那晶圓模組** | 相同的製程流程、較小的黃光區。要先在當地建置先進製程產能才會開放；興建中會顯示第幾季完工。 |
 | **HBM 記憶體廠**（韓國合作廠） | DRAM 前段（蝕刻機、EUV）→ TSV 深蝕刻與銅填充 → 晶圓研磨機（砂輪旋轉、冷卻水）與熱壓堆疊機（一層層疊出 8 層）→ MR-MUF 迴焊輸送帶 → HBM 測試與送往 CoWoS 的出貨區。 |
-| **先進封裝廠** | HBM 防潮櫃 → 切割機與雷射開槽 → CoW 晶片接合機 → 迴焊爐輸送帶與底部填膠 → 封膠壓機，以及旋轉的 CoWoS 模型。 |
+| **先進封裝廠** | HBM 防潮櫃 → 切割機與雷射開槽 → CoW 晶片接合機 → 迴焊爐輸送帶與底部填膠 → 封膠壓機，以及旋轉的 CoWoS 模型和共同封裝光學組裝台（光引擎、光纖捲盤、雷射頭）。 |
 | **測試廠（OSAT）** | 晶圓針測機 → ATE 與分類機（分到良品／不良品區）→ 預燒爐、系統級測試機架、捲帶包裝機。 |
 
 每個區域都有發光的 **ⓘ 資訊站**，說明機台在做什麼、主要廠商是誰；「區域」面板可以傳送到某個區域或換廠區。
@@ -723,7 +762,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 - **光罩廠**：OPC → 光罩基板 → 電子束寫入 → 光罩蝕刻 → 檢測 → 修補 → 護膜。
 - **HBM 記憶體廠**：DRAM → TSV → 薄化 → 堆疊 → MR-MUF → HBM 測試 → 出貨到 CoWoS。
 
-**看機台內部 🔍**：資訊站說明卡和導覽每一站都有。打開機台剖面動畫，零件有編號標籤，拖曳旋轉時標籤跟著零件移動；兩指捏合、滾輪或 − ／ ＋ 可縮放。共 16 台：
+**看機台內部 🔍**：資訊站說明卡和導覽每一站都有。打開機台剖面動畫，零件有編號標籤，拖曳旋轉時標籤跟著零件移動；兩指捏合、滾輪或 − ／ ＋ 可縮放。共 17 台：
 
 | 機台 | 動畫內容 |
 |---|---|
@@ -743,6 +782,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | 光罩檢測機 | 雙光學系統掃描參考與測試晶粒，標出缺陷 |
 | HBM 堆疊機 | 接合頭疊上 8 層 DRAM、銅 TSV 對齊、底層邏輯晶粒 |
 | 晶圓研磨機 | 鑽石砂輪把旋轉中的晶圓磨薄、冷卻水 |
+| 共同封裝光學 | GPU 與 HBM、四個光引擎、帶著光脈衝的光纖排線、外部雷射光源 |
 
 **操作方式**
 
@@ -795,10 +835,12 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
   | 路線 | 平均分數 | 波動（標準差） | 最差 | 最好 |
   |---|---|---|---|---|
-  | 穩健：CoWoS-S／CoWoS-R／TC-NCF | 1472–1502 | 109–158 | 891–1200 | 1831–1875 |
-  | 中等：CoWoS-L | 1614 | 94 | 1384 | 1779 |
-  | 高風險：3nm | 1724 | 181 | 1318 | 1989 |
-  | 高風險：SoIC + 混合鍵合 HBM | 1703 | 193 | 1264 | 2063 |
+  | 穩健：CoWoS-S／CoWoS-R／TC-NCF | 1483–1515 | 97–156 | 837–1301 | 1799–1845 |
+  | 中等：NPO 光學 | 1590 | 109 | 1354 | 1978 |
+  | 中等：CoWoS-L | 1645 | 93 | 1437 | 1811 |
+  | 高風險：CPO 光學 | 1706 | 183 | 1387 | 2077 |
+  | 高風險：3nm | 1764 | 180 | 1352 | 2129 |
+  | 高風險：SoIC + 混合鍵合 HBM | 1744 | 191 | 1310 | 2161 |
 
   電腦策略遇到爬坡慢也不會換回來；懂得在爬坡慢時改回成熟選項的玩家，可以保住好處、降低損失。
 - **海外成熟製程廠**：MCU（28nm）一開始只在台灣生產，可以到國外蓋三座有補助的成熟製程廠。它們和台灣共用光罩、晶圓與光阻，台灣地震不受影響，產出也能避開被封鎖的台→馬航線。
@@ -814,12 +856,23 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
   | 情境 | 不蓋海外廠 | ＋熊本 | ＋德勒斯登 | ＋印度 |
   |---|---|---|---|---|
-  | 標準 | 1478 | 1429 | 1450 | 1471 |
-  | 晶片法案競賽 | 1637 | 1661 | 1682 | 1686 |
-  | 2021 車用晶片荒 | 1673 | 1728 | 1748 | 1767 |
+  | 標準 | 1496 | 1461 | 1482 | 1500 |
+  | 晶片法案競賽 | 1667 | 1689 | 1712 | 1711 |
+  | 2021 車用晶片荒 | 1712 | 1765 | 1781 | 1799 |
 
   MCU 需求普通時，海外廠像是要付一點保費的保險；需求成長或補助提高時就會賺錢。測試產能要一起擴充，不然 MCU 會卡在成品測試前。
 - **新情境**：「晶片法案競賽」各國新廠補助多 10 個百分點、MCU 需求每季成長 6%，危機輪流打在台灣、歐洲（能源價格衝擊）和印度（季風電網中斷）；「2021 車用晶片荒」MCU 需求每季成長 12%、價格高 20%，最後兩季會遇到庫存修正。
+- **AI 資料中心晶片**：
+
+  | 項目 | 怎麼運作 | 取捨 |
+  |---|---|---|
+  | **客製 ASIC 合約** | 雲端客戶（第 2 季起每季 35% 機會；AI 伺服器搶貨潮 75%）提出 3 季分批交貨的自家 AI 加速器。用你的 GPU 產線生產，所以要用 CoWoS 產能和 HBM。 | 價格是 GPU 基本價的 80% 而且**固定**：製程、封裝、光學的溢價都不會加上去。簽約時客戶先付設計費（**NRE**，合約金額 15%），全部交完商譽 +3。 |
+  | **NPO 光學**（研發 $50M、1 季） | 光引擎放在封裝旁邊。 | 每顆封裝 +$300、封裝良率 −1 點、晶片價值 +14%。 |
+  | **CPO 光學**（研發 $120M、2 季） | 光引擎放進封裝裡。 | 每顆封裝 +$800、良率 −4 點、晶片價值 +45%，並有**爬坡風險**：快 +1 點、正常 −2 點、慢 −12 點良率。 |
+  | **BMC 訂單** | 每台 AI 伺服器都要一顆成熟製程的管理晶片。你交出 GPU 後，伺服器廠可能來訂 BMC（約每顆 GPU 40 顆、20 萬～100 萬顆），價格是 MCU 的 1.8 倍。 | 從 MCU 產出出貨，會和車用晶片訂單搶 28nm 產能與測試時數。 |
+
+  電腦策略（成長策略）各玩 40 局：接 ASIC 合約在標準情境和不接差不多（1494 對 1496），在 AI 伺服器搶貨潮稍好（1588 對 1567），而且波動是所有策略中最小（標準差 68）。CoWoS 產能會閒置時接 ASIC 划算；做 3nm 或 SoIC 時，一般 GPU 訂單每顆賺得更多。
+- **2024 AI 伺服器搶貨潮**：GPU 需求每季成長 8%，ASIC 合約幾乎每季都有，「BMC 缺貨卡住伺服器」危機會來兩次（GPU 需求 −15%、BMC 訂單 ×2、價格 +50%）。
 - 危機、設備價格、情境的完整數字見上方英文的 [Crisis events](#crisis-events)、[Equipment and materials](#equipment-and-materials)、[Scenarios](#scenarios) 表格。
 
 ### 新手提示
@@ -848,10 +901,10 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/terms.js` | 名詞虛線底線與小方框說明 |
 | `js/tour.js` | 導覽教學與教練的「指給我看」 |
 | `js/fab3d.js` | 3D 廠區：廠區、作業員與合作任務、資訊站、反映經營狀況、跟著晶圓走、手機操作（進入時才從 cdnjs 載入 three.js） |
-| `js/fab3d-inside.js` | 看機台內部：16 台機台的剖面動畫與零件標籤 |
+| `js/fab3d-inside.js` | 看機台內部：17 台機台的剖面動畫與零件標籤 |
 | `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
-| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-learn` 學習中心 |
+| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-ai` ASIC／光學 I/O／BMC、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |

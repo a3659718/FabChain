@@ -1033,6 +1033,35 @@
       show.add(box(1.8, 1.0, 1.8, MAT.clearGlass, 0, 1.4, 0));
       updaters.push((dt) => { model.rotation.y += dt * 0.5; });
       place(show, 5.8, -24.0, 'right', 'show');
+      // co-packaged optics: optical engines and fibre ribbons attached next to the GPU on a precision bench
+      const cpo = new THREE.Group();
+      cpo.add(box(2.4, 0.95, 1.6, MAT.white, 0, 0.47, 0));
+      cpo.add(box(1.2, 0.06, 1.2, MAT.green, 0, 0.98, 0));
+      cpo.add(box(0.44, 0.06, 0.44, MAT.die, 0, 1.04, 0));
+      const engines = [];
+      [[-0.42, 0], [0.42, 0], [0, -0.42], [0, 0.42]].forEach((p) => {
+        const e = box(0.22, 0.08, 0.22, M(0x1e293b, { emissive: 0x7c3aed, emissiveIntensity: 0.4 }), p[0], 1.05, p[1]);
+        cpo.add(e);
+        engines.push(e);
+      });
+      const fibreMat = M(0xfde047, { emissive: 0xfacc15, emissiveIntensity: 0.6 });
+      for (let i = 0; i < 6; i++) cpo.add(box(0.012, 0.012, 1.0, fibreMat, -0.5 + i * 0.2, 1.02, -0.95));
+      const spool = cyl(0.3, 0.16, M(0xf59e0b), 24, -0.7, 1.1, -0.65);
+      spool.rotation.x = Math.PI / 2;
+      cpo.add(spool);
+      [-1.0, 1.0].forEach((x) => cpo.add(box(0.08, 1.1, 0.08, MAT.metal, x, 1.5, 0.6)));
+      cpo.add(box(2.1, 0.08, 0.08, MAT.metal, 0, 2.05, 0.6));
+      const head = new THREE.Group();
+      head.add(box(0.2, 0.4, 0.2, MAT.metal, 0, 1.75, 0.6));
+      head.add(cyl(0.025, 0.5, M(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1.4 }), 8, 0, 1.4, 0.6));
+      cpo.add(head);
+      screen(cpo, 0.5, 0.3, 0.9, 0.6, 0.81);
+      anim(cpo, (dt, time) => {
+        head.position.x = Math.sin(time * 0.8) * 0.45;
+        spool.rotation.y += dt * 1.5;
+        engines.forEach((e, i) => { e.material.emissiveIntensity = 0.3 + 0.9 * Math.max(0, Math.sin(time * 4 + i * 1.6)); });
+      });
+      place(cpo, -5.9, -28.0, 'left', 'cpo');
       sign(t('fw.signReceive'), 0, 4.8, Math.PI, '#0e7490', '#ecfeff');
       sign(t('fw.signDicing'), 0, -1.6, 0);
       sign(t('fw.signBonding'), 0, -8.0, 0);
@@ -1045,6 +1074,7 @@
       kiosk('underfill', -3.4, -19.0, Math.PI / 2);
       kiosk('molding', -3.4, -25.8, Math.PI / 2);
       kiosk('cowos', 3.4, -22.2, -Math.PI / 2);
+      kiosk('cpo', -3.4, -28.4, Math.PI / 2);
       zones.push({ id: 'pkgIn', x: 0, z: 4.5, yaw: 0 }, { id: 'dicing', x: 0, z: -1.0, yaw: 0 }, { id: 'bonding', x: 0, z: -7.6, yaw: 0 },
         { id: 'reflow', x: 0, z: -14.2, yaw: 0 }, { id: 'molding', x: 0, z: -21.0, yaw: 0 });
       addNpc({ id: 'hana', task: 'bond', accent: 0xf97316, path: [[-2.4, -9.6], [-2.6, -12.8], [-2.2, -11.2]] });

@@ -8,12 +8,12 @@
   const C = E.CONFIG;
 
   /** Accept offers while the open backlog stays below `factor` quarters of expected output. */
-  function pickOrders(s, gpuPerQ, mcuPerQ, factor) {
+  function pickOrders(s, gpuPerQ, mcuPerQ, factor, takeAsic) {
     const open = { gpu: 0, mcu: 0 };
     s.orders.filter((o) => o.status === 'active').forEach((o) => { open[o.product] += o.qty - o.delivered; });
     const ids = [];
     const groups = new Set();
-    s.orders.filter((o) => o.status === 'offer').sort((a, b) => b.price - a.price).forEach((o) => {
+    s.orders.filter((o) => o.status === 'offer' && (takeAsic || o.kind !== 'asic')).sort((a, b) => b.price - a.price).forEach((o) => {
       if (o.group && groups.has(o.group)) { ids.push(o.id); return; }
       const cap = (o.product === 'gpu' ? gpuPerQ : mcuPerQ) * factor;
       const need = o.group ? o.qty : o.qty;
@@ -53,6 +53,7 @@
       if (pk === 'cowosR') d.pkgTech = 'cowosR';
       if (pk === 'tcncf') d.hbmStack = 'tcncf';
       if (pk === 'cowosL') { if (q === 1) d.rdProject = 'cowosL'; if (s.unlocked.cowosL) d.pkgTech = 'cowosL'; }
+      if (opts && opts.optics) { if (q === 1) d.rdProject = opts.optics; if (s.unlocked[opts.optics]) d.optics = opts.optics; }
       if (pk === 'soic') { if (q === 1) d.rdProject = 'hybrid'; if (s.unlocked.hybrid) { d.pkgTech = 'soic'; d.hbmStack = 'hybrid'; } }
       const techKey = d.pkgTech && (!E.CONFIG.pkgTech[d.pkgTech].unlock || s.unlocked[E.CONFIG.pkgTech[d.pkgTech].unlock]) ? d.pkgTech : 'cowosS';
       const node = d.gpuNode;
@@ -79,7 +80,7 @@
       let mLeft = mcuWafers - d.mcuStarts;
       E.MATURE_SITES.slice(1).forEach((k) => { const n = Math.min(mLeft, s.sites[k].mature); d['mcuStarts' + k] = n; mLeft -= n; });
       const gpuPerQ = cowos * 0.85;
-      d.acceptOrders = pickOrders(s, gpuPerQ, mcuWafers * 1000, 2.2);
+      d.acceptOrders = pickOrders(s, gpuPerQ, mcuWafers * 1000, 2.2, opts && opts.asic);
       if (s.fab.coverage.gpu[node] < gpuStarts * 1.5) d.gpuBlueprints = Math.ceil(gpuStarts * 2 / 400);
       if (s.fab.coverage.mcu < Math.max(5000, mcuWafers * 2)) d.mcuBlueprints = Math.max(2, Math.ceil((mcuWafers * 2 - s.fab.coverage.mcu) / 3000));
       d.waferOrder = gpuStarts + mcuWafers + 200;
@@ -105,7 +106,10 @@
     soic(s) { return STRATEGIES.grow(s, { pkg: 'soic' }); },
     jp(s) { return STRATEGIES.grow(s, { mature: ['JP'] }); },
     de(s) { return STRATEGIES.grow(s, { mature: ['DE'] }); },
-    india(s) { return STRATEGIES.grow(s, { mature: ['IN'] }); }
+    india(s) { return STRATEGIES.grow(s, { mature: ['IN'] }); },
+    asic(s) { return STRATEGIES.grow(s, { asic: true }); },
+    npo(s) { return STRATEGIES.grow(s, { optics: 'npo' }); },
+    cpo(s) { return STRATEGIES.grow(s, { optics: 'cpo' }); }
   };
 
   function play(scenario, seed, strat) {
@@ -116,7 +120,7 @@
 
   function runBalance(n) {
     const rows = [];
-    ['standard', 'tutorial', 'aiBoom', 'geoStorm', 'chipsAct', 'autoShortage'].forEach((scenario) => {
+    ['standard', 'tutorial', 'aiBoom', 'geoStorm', 'chipsAct', 'autoShortage', 'aiServer'].forEach((scenario) => {
       Object.keys(STRATEGIES).forEach((strat) => {
         const scores = [];
         const grades = {};

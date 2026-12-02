@@ -104,14 +104,28 @@
       osatIN: { cost: 70e6, subsidy: 0.5, lead: 2, viaLeg: true, testHours: 3000, stdPkg: 6e6, site: 'IN' }
     },
     equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS', 'fabJP', 'fabDE', 'fabIN', 'osatIN'],
-    rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 }, cowosL: { cost: 80e6, lead: 1 }, hybrid: { cost: 120e6, lead: 2 } },
-    rdUnlock: { n3: 'N3', chiplet: 'chiplet', cowosL: 'cowosL', hybrid: 'hybrid' },
+    rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 }, cowosL: { cost: 80e6, lead: 1 }, hybrid: { cost: 120e6, lead: 2 },
+      npo: { cost: 50e6, lead: 1 }, cpo: { cost: 120e6, lead: 2 } },
+    rdUnlock: { n3: 'N3', chiplet: 'chiplet', cowosL: 'cowosL', hybrid: 'hybrid', npo: 'npo', cpo: 'cpo' },
     // High-risk R&D: when it completes, the ramp is drawn as fast / normal / slow (weights).
     // 3nm: starting defect density and learning rate. Hybrid bonding: GPU packaging yield.
     rampRisk: {
       n3: { weights: [0.3, 0.4, 0.3], fast: { d0Mult: 0.8, d0Rate: 0.86 }, normal: { d0Mult: 1.0, d0Rate: 0.92 }, slow: { d0Mult: 1.7, d0Rate: 0.99 } },
-      hybrid: { weights: [0.3, 0.4, 0.3], fast: { yieldAdj: 0.02 }, normal: { yieldAdj: -0.02 }, slow: { yieldAdj: -0.15 } }
+      hybrid: { weights: [0.3, 0.4, 0.3], fast: { yieldAdj: 0.02 }, normal: { yieldAdj: -0.02 }, slow: { yieldAdj: -0.15 } },
+      // co-packaged optics: the GPU packaging yield once optical engines sit inside the package
+      cpo: { weights: [0.3, 0.4, 0.3], fast: { yieldAdj: 0.01 }, normal: { yieldAdj: -0.02 }, slow: { yieldAdj: -0.12 } }
     },
+    // Optical I/O for AI clusters: near-packaged (next to the package) or co-packaged (inside it).
+    // cost is added per GPU package; vmAdd raises chip value; ASIC contracts are priced flat and get no value uplift.
+    optics: {
+      none: { cost: 0, yieldAdj: 0, vmAdd: 0, unlock: null },
+      npo: { cost: 300, yieldAdj: -0.01, vmAdd: 0.14, unlock: 'npo' },
+      cpo: { cost: 800, yieldAdj: -0.04, vmAdd: 0.45, unlock: 'cpo' }
+    },
+    // Custom AI accelerators built for one cloud customer on your GPU line (shares CoWoS and HBM)
+    asic: { chance: 0.35, from: 2, priceFactor: 0.8, nre: 0.15, tranches: 3, qtyMin: 2500, qtyRange: 3500, penaltyRate: 0.25, completeBonus: 3 },
+    // Server board-management controllers on the mature line: demand follows your GPU deliveries
+    bmc: { chance: 0.5, perGpu: 40, qtyMin: 200000, qtyMax: 1000000, priceFactor: 1.8, penaltyRate: 0.3 },
     // GPU packaging technology: units per CoWoS line, yield/cost adjustments and chip value premium
     pkgTech: {
       cowosS: { capacity: 1.0, yieldAdj: 0, costMult: 1.0, vmAdd: 0, unlock: null },
@@ -159,6 +173,8 @@
     geoStorm: { seed: 8817, deck: ['exportBlock:l2', 'typhoon', 'earthquake', 'exportBlock:eq', 'exportBlock:l2'], startCash: 700e6 },
     // Subsidy race: Japan, Germany, India (and the US) pay more of a new fab; MCU demand grows
     chipsAct: { seed: 4401, deck: ['exportBlock:l2', 'euEnergy', 'earthquake', 'monsoonGrid', 'resistShortage'], subsidyBonus: 0.1, mcuDemandGrowth: 0.06 },
+    // 2024 AI server rush: custom ASIC contracts every quarter, and the BMC shortage stalls servers twice
+    aiServer: { seed: 2024, deck: ['aiBoom', 'bmcCrunch', 'cowosCrunch', 'bmcCrunch', 'exportBlock:l3'], gpuDemandGrowth: 0.08, asicChance: 0.75 },
     // 2021 car-chip shortage: MCU demand and prices soar, then the 2023 correction arrives
     autoShortage: { seed: 2021, deck: ['resistShortage', 'earthquake', 'typhoon', 'exportBlock:l2', 'autoCorrection'],
       mcuDemandGrowth: 0.12, mcuPriceMult: 1.2, gpuDemandGrowth: 0.03 },
@@ -172,6 +188,8 @@
   const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05, pkgYield: 0.02, hbm: 0.04, test: 0.08, yieldKR: 0.025, yieldUS: 0.025,
     maskYield: 0.01, maskLife: 0.1, hbmFab: 0.05, hbmPrice: 0.05 };
 
+  const ASIC_CUSTOMERS = ['Hyperscaler Alpha', 'Cloud Cirrus', 'Social Graph Labs', 'Search Nimbus'];
+  const BMC_CUSTOMERS = ['Server ODM Taipei', 'Rack Integrator Co.', 'Cloud Board Works'];
   const CUSTOMERS = {
     gpu: ['Hyperscaler Alpha', 'AI Lab Borealis', 'Cloud Cirrus', 'Sovereign AI Delta', 'Model Forge Inc.'],
     mcu: ['EU Tier-1 Supplier', 'JP Auto OEM', 'US EV Maker', 'KR Tier-1 Supplier', 'Industrial Drives Co.']
@@ -287,6 +305,10 @@
       duration: 2,
       apply: (m) => { m.mcuDemand *= 0.5; m.mcuPrice *= 0.85; m.spotMult.mcu *= 0.7; }
     },
+    bmcCrunch: {
+      duration: 2,
+      apply: (m) => { m.gpuDemand *= 0.85; m.bmcDemand *= 2; m.bmcPrice *= 1.5; }
+    },
     euEnergy: {
       duration: 2,
       apply: (m) => { m.siteCost.DE = (m.siteCost.DE || 1) * 1.5; m.siteCost.TW = (m.siteCost.TW || 1) * 1.05; }
@@ -312,6 +334,9 @@
     if (state.capacity.testHoursIN == null) state.capacity.testHoursIN = 0;
     if (state.capacity.stdPkgIN == null) state.capacity.stdPkgIN = 0;
     if (!state.siteRamp) state.siteRamp = { IN: CONFIG.sites.IN.rampD0 };
+    if (state.unlocked.npo == null) { state.unlocked.npo = false; state.unlocked.cpo = false; }
+    if (!state.optics) state.optics = 'none';
+    if (state.lastGpuDelivered == null) state.lastGpuDelivered = 0;
     return state;
   }
 
@@ -332,7 +357,7 @@
       resistPriceMult: 1, resistMaxOrder: 1e12, blockedLegs: [], seaExtraDelay: 0,
       gpuDemand: 1 + growth * (q - 1), gpuPrice: 1,
       mcuDemand: 1 + (scn.mcuDemandGrowth || 0) * (q - 1), mcuPrice: scn.mcuPriceMult || 1,
-      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}
+      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}, bmcDemand: 1, bmcPrice: 1
     };
     const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
     if (md) {
@@ -465,7 +490,8 @@
     const out = {
       gpuNode: NODES.indexOf(d.gpuNode) >= 0 ? d.gpuNode : 'N5',
       gpuArch: d.gpuArch === 'chiplet' ? 'chiplet' : 'mono',
-      rdProject: ['n3', 'chiplet', 'cowosL', 'hybrid'].indexOf(d.rdProject) >= 0 ? d.rdProject : 'none',
+      rdProject: ['n3', 'chiplet', 'cowosL', 'hybrid', 'npo', 'cpo'].indexOf(d.rdProject) >= 0 ? d.rdProject : 'none',
+      optics: ['npo', 'cpo'].indexOf(d.optics) >= 0 ? d.optics : 'none',
       pkgTech: ['cowosS', 'cowosR', 'cowosL', 'soic'].indexOf(d.pkgTech) >= 0 ? d.pkgTech : 'cowosS',
       hbmStack: ['mrmuf', 'tcncf', 'hybrid'].indexOf(d.hbmStack) >= 0 ? d.hbmStack : 'mrmuf',
       gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
@@ -587,11 +613,13 @@
   function wipYield(state, m, w) {
     return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m, w.site);
   }
-  function gpuPkgYield(state, arch, hbmGen, pkgTech, hbmStack) {
+  function gpuPkgYield(state, arch, hbmGen, pkgTech, hbmStack, optics) {
     const tech = CONFIG.pkgTech[pkgTech || 'cowosS'];
     const stack = CONFIG.hbmStack[hbmStack || 'mrmuf'];
+    const opt = CONFIG.optics[optics || 'none'];
     const hyb = state.ramp && state.ramp.hybrid && (pkgTech === 'soic' || hbmStack === 'hybrid') ? CONFIG.rampRisk.hybrid[state.ramp.hybrid].yieldAdj : 0;
-    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj + tech.yieldAdj + stack.yieldAdj + hyb, 0.3, 0.99);
+    const cpo = state.ramp && state.ramp.cpo && optics === 'cpo' ? CONFIG.rampRisk.cpo[state.ramp.cpo].yieldAdj : 0;
+    return clamp(state.pkgYield.gpu + CONFIG.arch[arch].pkgYieldAdj + CONFIG.hbm[hbmGen].pkgYieldAdj + tech.yieldAdj + stack.yieldAdj + opt.yieldAdj + hyb + cpo, 0.3, 0.99);
   }
   function loanRate(state) {
     return CONFIG.loan.baseRate + (100 - state.reputation) / 100 * CONFIG.loan.repSpread;
@@ -642,6 +670,7 @@
         });
       }
     });
+    generateAiOffers(state, m, priceF, repF);
     // Long-term agreement: several tranches at a fixed price
     const L = CONFIG.lta;
     if (q <= T - 2 && nextRandom(state) < L.chance) {
@@ -657,6 +686,41 @@
           penaltyRate: CONFIG.products[p].penaltyRate, group, tranche: k, tranches: count
         });
       }
+    }
+  }
+
+  /** Custom-ASIC contracts and BMC orders (separate random stream per quarter). */
+  function generateAiOffers(state, m, priceF, repF) {
+    const q = state.quarter;
+    const T = CONFIG.totalQuarters;
+    const r = sideRng((state.seed ^ (q * 0x2545F491)) >>> 0);
+    const scn = SCENARIOS[state.scenarioId] || SCENARIOS.standard;
+    const A = CONFIG.asic;
+    const chance = scn.asicChance != null ? scn.asicChance : A.chance;
+    if (q >= A.from && q <= T - 2 && r() < chance) {
+      const customer = ASIC_CUSTOMERS[Math.floor(r() * ASIC_CUSTOMERS.length)];
+      const price = Math.round(CONFIG.products.gpu.basePrice * A.priceFactor * (0.95 + r() * 0.1) * priceF / 10) * 10;
+      const qty = Math.round((A.qtyMin + r() * A.qtyRange) * repF / 500) * 500;
+      const count = Math.min(A.tranches, T - q);
+      const group = 'ASIC-' + q;
+      for (let k = 1; k <= count; k++) {
+        const o = pushOrder(state, {
+          product: 'gpu', kind: 'asic', customer, qty, price, dueQuarter: q + k, offeredQuarter: q,
+          penaltyRate: A.penaltyRate, group, tranche: k, tranches: count
+        });
+        // the design fee is paid once, on signing, for the whole contract
+        if (k === 1) o.nre = Math.round(qty * count * price * A.nre);
+      }
+    }
+    const B = CONFIG.bmc;
+    if (state.lastGpuDelivered > 0 && q < T && r() < Math.min(1, B.chance * m.bmcDemand)) {
+      const raw = state.lastGpuDelivered * B.perGpu * m.bmcDemand * (0.8 + r() * 0.4);
+      const qty = Math.round(clamp(raw, B.qtyMin, B.qtyMax * m.bmcDemand) / 10000) * 10000;
+      const price = Math.round(CONFIG.products.mcu.basePrice * B.priceFactor * m.bmcPrice * (0.9 + r() * 0.25) * priceF * 100) / 100;
+      pushOrder(state, {
+        product: 'mcu', kind: 'bmc', customer: BMC_CUSTOMERS[Math.floor(r() * BMC_CUSTOMERS.length)], qty, price,
+        dueQuarter: Math.min(T, q + 1 + Math.floor(r() * 2)), offeredQuarter: q, penaltyRate: B.penaltyRate, group: null, tranche: 0, tranches: 0
+      });
     }
   }
 
@@ -693,8 +757,8 @@
       siteRamp: { IN: CONFIG.sites.IN.rampD0 },
       d0: { N7: CONFIG.nodes.N7.d0, N5: CONFIG.nodes.N5.d0, N3: CONFIG.nodes.N3.d0, mcu: CONFIG.products.mcu.d0 },
       pkgYield: { gpu: CONFIG.products.gpu.pkgYield, mcu: CONFIG.products.mcu.pkgYield },
-      unlocked: { N3: false, chiplet: false, cowosL: false, hybrid: false },
-      gpuNode: 'N5', gpuArch: 'mono', pkgTech: 'cowosS', hbmStack: 'mrmuf',
+      unlocked: { N3: false, chiplet: false, cowosL: false, hybrid: false, npo: false, cpo: false },
+      gpuNode: 'N5', gpuArch: 'mono', pkgTech: 'cowosS', hbmStack: 'mrmuf', optics: 'none', lastGpuDelivered: 0,
       fab: {
         rawWafers: I.rawWafers, resist: I.resist,
         coverage: { gpu: Object.assign({}, I.coverage.gpu), mcu: I.coverage.mcu },
@@ -807,6 +871,11 @@
       if (o.status !== 'offer') return;
       if (accepted.has(o.id)) {
         o.status = 'active';
+        if (o.nre) {
+          state.cash += o.nre;
+          report.revenue += o.nre;
+          log('good', 'log.nre', { id: o.id, customer: o.customer, nre: fmtMoney(o.nre) });
+        }
         log('info', 'log.signed', {
           id: o.id, qty: fmtCount(o.qty), product: tr('prod.' + o.product), customer: o.customer,
           price: fmtMoney(o.price), due: o.dueQuarter
@@ -908,6 +977,10 @@
     }
     state.pkgTech = techKey;
     state.hbmStack = stackKey;
+    const opticsKey = C.optics[d.optics].unlock && !state.unlocked[C.optics[d.optics].unlock] ? 'none' : d.optics;
+    if (opticsKey !== state.optics) log('info', 'log.opticsSwitch', { optics: tr('optics.' + opticsKey) });
+    state.optics = opticsKey;
+    const optics = C.optics[opticsKey];
     const tech = C.pkgTech[techKey];
     const stack = C.hbmStack[stackKey];
 
@@ -1087,15 +1160,15 @@
       if (p === 'gpu' && state.packaging.hbm < Math.min(load, cap)) { cap = state.packaging.hbm; hbmLimited = true; }
       const lot = takeFromLot(qd, cap);
       const n = lot.good + lot.bad;
-      const yieldEff = p === 'gpu' ? Math.min(0.995, gpuPkgYield(state, arch, d.hbmGen, techKey, stackKey) + d.cowork.pkgYield) : state.pkgYield.mcu;
+      const yieldEff = p === 'gpu' ? Math.min(0.995, gpuPkgYield(state, arch, d.hbmGen, techKey, stackKey, opticsKey) + d.cowork.pkgYield) : state.pkgYield.mcu;
       const newlyBad = Math.round(lot.good * (1 - yieldEff));
       let cost = n * P.pkgCostPerUnit;
       let vm = lot.vm;
       if (p === 'gpu') {
         cost *= C.arch[arch].pkgCostMult * tech.costMult;
-        cost += n * (hbmDef.upcharge + stack.priceDelta);
+        cost += n * (hbmDef.upcharge + stack.priceDelta + optics.cost);
         state.packaging.hbm -= n;
-        vm += hbmDef.vmAdd + tech.vmAdd + stack.vmAdd;
+        vm += hbmDef.vmAdd + tech.vmAdd + stack.vmAdd + optics.vmAdd;
         if (n > 0) state.pkgYield.gpu = Math.min(P.maxPkgYield, state.pkgYield.gpu + C.learning.pkgYieldGain);
       } else if (n > 0) {
         state.pkgYield.mcu = Math.min(P.maxPkgYield, state.pkgYield.mcu + C.learning.pkgYieldGain / 10);
@@ -1111,6 +1184,7 @@
     pkgStats.hbmStock = state.packaging.hbm;
     pkgStats.tech = techKey;
     pkgStats.stack = stackKey;
+    pkgStats.optics = opticsKey;
     report.stats.packaging = pkgStats;
 
     // 14. Final test (FT + burn-in) → ship to customers
@@ -1166,7 +1240,7 @@
         const n = lot.good + lot.bad;
         if (n <= 0) return;
         o.delivered += n;
-        const unit = o.price * lot.vm;
+        const unit = o.kind === 'asic' ? o.price : o.price * lot.vm; // ASIC contracts are priced flat
         const rev = n * unit;
         o.revenue += rev;
         state.cash += rev;
@@ -1182,12 +1256,15 @@
           if (o.group && o.tranche === o.tranches) {
             const all = state.orders.filter((x) => x.group === o.group);
             if (all.every((x) => x.status === 'done')) {
-              state.reputation += C.lta.completeBonus;
-              log('good', 'log.ltaDone', { group: o.group, bonus: C.lta.completeBonus });
+              const bonus = o.kind === 'asic' ? C.asic.completeBonus : C.lta.completeBonus;
+              state.reputation += bonus;
+              log('good', 'log.ltaDone', { group: o.group, bonus });
             }
           }
         }
       });
+
+    state.lastGpuDelivered = delivered.gpu;
 
     // 16. Spot market sales
     const spot = { gpu: 0, mcu: 0, revenue: 0 };
@@ -1296,7 +1373,7 @@
   }
 
   return {
-    CONFIG, SCENARIOS, COWORK_MAX, PRODUCTS, SITES, MATURE_SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
+    CONFIG, SCENARIOS, COWORK_MAX, ASIC_CUSTOMERS, BMC_CUSTOMERS, PRODUCTS, SITES, MATURE_SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,

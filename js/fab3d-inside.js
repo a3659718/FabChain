@@ -479,6 +479,56 @@
 
   /* ---------- mask shop and HBM fab ---------- */
   Object.assign(BUILDERS, {
+    /* Co-packaged optics: light pulses leave the GPU through optical engines and fibres instead of copper */
+    cpo(THREE, K, s) {
+      const { M, glow, box, cyl, ball, V, rod } = K;
+      s.add(box(3.4, 0.12, 3.4, M(0x166534), 0, 0.2, 0));
+      s.add(box(2.2, 0.06, 2.2, M(0x94a3b8, { metalness: 0.6, roughness: 0.3 }), 0, 0.3, 0));
+      s.add(box(1.0, 0.16, 1.0, M(0x1e293b, { metalness: 0.4 }), 0, 0.41, 0));
+      [[-0.66, -0.3], [-0.66, 0.3], [0.66, -0.3], [0.66, 0.3]].forEach((p) => {
+        for (let k = 0; k < 4; k++) s.add(box(0.26, 0.05, 0.36, k % 2 ? M(0x3b5fd0) : M(0x1d4ed8), p[0], 0.36 + k * 0.05, p[1]));
+      });
+      const engines = [];
+      const pulses = [];
+      const pulseMat = glow(0xfde047);
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      dirs.forEach((d, i) => {
+        const ex = d[0] * 1.35;
+        const ez = d[1] * 1.35;
+        const eng = box(0.42, 0.18, 0.42, M(0x312e81, { emissive: 0x7c3aed, emissiveIntensity: 0.5 }), ex, 0.42, ez);
+        s.add(eng);
+        engines.push(eng);
+        // copper-free hop from the GPU edge to the optical engine
+        s.add(rod(V(d[0] * 0.5, 0.42, d[1] * 0.5), V(ex - d[0] * 0.21, 0.42, ez - d[1] * 0.21), 0.03, M(0xd97706, { metalness: 0.8 })));
+        // fibre ribbon out of the package
+        const a = V(ex + d[0] * 0.21, 0.45, ez + d[1] * 0.21);
+        const b = V(ex + d[0] * 1.6, 0.6, ez + d[1] * 1.6);
+        s.add(rod(a, b, 0.035, M(0xfacc15, { transparent: true, opacity: 0.55 })));
+        for (let k = 0; k < 3; k++) {
+          const p = ball(0.06, pulseMat, a.x, a.y, a.z);
+          p.userData = { a, b, off: k / 3 + i * 0.07 };
+          s.add(p);
+          pulses.push(p);
+        }
+      });
+      // external laser source feeding the engines
+      s.add(box(0.5, 0.35, 0.35, M(0x475569), -1.9, 0.38, 1.9));
+      s.add(cyl(0.05, 0.06, glow(0xef4444), -1.64, 0.42, 1.9, 12));
+      return {
+        update(dt, time) {
+          pulses.forEach((p) => {
+            const u = (time * 0.5 + p.userData.off) % 1;
+            p.position.lerpVectors(p.userData.a, p.userData.b, u);
+            p.scale.setScalar(0.6 + 0.6 * Math.sin(u * Math.PI));
+          });
+          engines.forEach((e, i) => { e.material.emissiveIntensity = 0.4 + 0.8 * Math.max(0, Math.sin(time * 5 + i)); });
+        },
+        labels: [{ key: 'gpu', pos: V(0, 0.65, 0) }, { key: 'hbm', pos: V(-0.66, 0.7, -0.3) }, { key: 'engine', pos: V(1.35, 0.7, 0) },
+          { key: 'fibre', pos: V(0, 0.8, 2.6) }, { key: 'laser', pos: V(-1.9, 0.75, 1.9) }, { key: 'substrate', pos: V(1.6, 0.3, -1.6) }],
+        target: V(0, 0.45, 0), radius: 5.8
+      };
+    },
+
     /* E-beam writer: the electron column draws the pattern line by line into resist on the mask blank */
     ebeam(THREE, K, s) {
       const { M, glow, glass, box, cyl, V, rod, metal } = K;
