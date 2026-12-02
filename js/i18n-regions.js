@@ -8,6 +8,7 @@
 
   Object.assign(S.en, {
     'site.JP': 'Japan', 'site.DE': 'Germany', 'site.IN': 'India',
+    'ui.moreSites': 'New fabs and sites abroad ({n})', 'ui.sitesNote': 'Wafer starts for Korea, the USA, Japan, Germany and India appear here once you order that site.',
     'f.fabJP': 'New mature fab — Kumamoto, Japan', 'f.fabDE': 'New mature fab — Dresden, Germany', 'f.fabIN': 'New mature fab — Dholera, India',
     'f.osatIN': 'Assembly & test plant (OSAT) — India',
     'f.mcuStartsJP': 'MCU wafer starts — Japan', 'f.mcuStartsDE': 'MCU wafer starts — Germany', 'f.mcuStartsIN': 'MCU wafer starts — India',
@@ -47,6 +48,7 @@
 
   Object.assign(S['zh-TW'], {
     'site.JP': '日本', 'site.DE': '德國', 'site.IN': '印度',
+    'ui.moreSites': '海外新廠與據點（{n}）', 'ui.sitesNote': '韓國、美國、日本、德國、印度的投片欄位，會在你下單蓋那個廠後出現在這裡。',
     'f.fabJP': '新建成熟製程廠 — 日本熊本', 'f.fabDE': '新建成熟製程廠 — 德國德勒斯登', 'f.fabIN': '新建成熟製程廠 — 印度多雷拉',
     'f.osatIN': '封裝測試廠（OSAT）— 印度',
     'f.mcuStartsJP': 'MCU 投片 — 日本', 'f.mcuStartsDE': 'MCU 投片 — 德國', 'f.mcuStartsIN': 'MCU 投片 — 印度',

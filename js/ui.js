@@ -213,21 +213,23 @@
         { key: 'duv', min: 0, max: 5, step: 1, hint: () => t('h.duv', { cost: eqCost('duv'), when: whenText('duv') }) },
         { key: 'cowos', min: 0, max: 5, step: 1, hint: () => t('h.cowos', { cost: eqCost('cowos'), when: whenText('cowos') }) },
         { key: 'tester', min: 0, max: 5, step: 1, hint: () => t('h.tester', { cost: eqCost('tester'), when: whenText('tester') }) },
-        { key: 'fabKR', min: 0, max: 5, step: 1, hint: () => t('h.fabKR', { cost: eqCost('fabKR'), when: whenText('fabKR') }) },
-        { key: 'fabUS', min: 0, max: 5, step: 1, hint: () => t('h.fabUS', { cost: eqCost('fabUS'), sub: subsidyPct('fabUS'), when: whenText('fabUS') }) }
+        { key: 'fabKR', min: 0, max: 5, step: 1, group: 'sites', hint: () => t('h.fabKR', { cost: eqCost('fabKR'), when: whenText('fabKR') }) },
+        { key: 'fabUS', min: 0, max: 5, step: 1, group: 'sites', hint: () => t('h.fabUS', { cost: eqCost('fabUS'), sub: subsidyPct('fabUS'), when: whenText('fabUS') }) }
       ].concat(['fabJP', 'fabDE', 'fabIN', 'osatIN'].map((k) => ({
-        key: k, min: 0, max: 5, step: 1, hint: () => t('h.' + k, { cost: eqCost(k), sub: subsidyPct(k), when: whenText(k) })
+        key: k, min: 0, max: 5, step: 1, group: 'sites', hint: () => t('h.' + k, { cost: eqCost(k), sub: subsidyPct(k), when: whenText(k) })
       })))
     },
     {
       node: 'fab', fields: E.SITES.map((s) => ({
         key: 'gpuStarts' + s, min: 0, max: 100000, step: 10,
+        site: s === 'TW' ? null : () => state.sites[s].adv > 0 || state.pendingInstalls.some((i) => C.equipment[i.type].site === s && C.equipment[i.type].adv),
         disabled: () => state.sites[s].adv <= 0,
         hint: () => (state.sites[s].adv <= 0 ? t('h.siteLocked') : startsHint(preview && preview.report.stats.fab.gpu[s]))
       })).concat([
         { key: 'mcuStarts', min: 0, max: 100000, step: 100, hint: () => startsHint(preview && preview.report.stats.fab.mcu) }
       ]).concat(['JP', 'DE', 'IN'].map((s) => ({
         key: 'mcuStarts' + s, min: 0, max: 100000, step: 100,
+        site: () => state.sites[s].mature > 0 || state.pendingInstalls.some((i) => C.equipment[i.type].site === s && C.equipment[i.type].mature),
         disabled: () => state.sites[s].mature <= 0,
         hint: () => (state.sites[s].mature <= 0 ? t('h.siteLockedM') : startsHint(preview && preview.report.stats.fab.mcuSites && preview.report.stats.fab.mcuSites[s]))
       }))).concat([
@@ -294,6 +296,7 @@
 
   function invTotal(p) { const l = state.market.inventory[p]; return l.good + l.bad; }
 
+  let sitesOpen = false;
   function buildControls() {
     const host = $('#control-cards');
     let html = '';
@@ -303,8 +306,12 @@
       if (card.node === 'equipment') html += '<button type="button" class="linkbtn" data-showroom="euv">' + esc(t('ui.viewMachines')) + ' →</button>';
       if (card.node === 'materials') html += '<button type="button" class="linkbtn mat" data-showroom="wafer">' + esc(t('ui.viewMaterials')) + ' →</button>';
       if (card.node === 'fab') html += '<button type="button" class="linkbtn walk" data-walk="1">' + esc(t('ui.walkFab')) + ' →</button><small class="hint cowork-hint" id="cowork-hint"></small>';
+      const grouped = card.fields.filter((f) => f.group === 'sites');
       card.fields.forEach((f) => {
         const id = 'in-' + f.key;
+        if (f.group === 'sites' && f === grouped[0]) {
+          html += '<details class="field-group" data-group="sites"' + (sitesOpen ? ' open' : '') + '><summary>' + esc(t('ui.moreSites', { n: grouped.length })) + '</summary>';
+        }
         const artKey = FIELD_ART[f.key];
         const hasArt = !!artKey && ART.has(artKey);
         html += '<div class="field' + (hasArt ? ' with-art' : '') + '">' +
@@ -321,7 +328,9 @@
             '<button type="button" class="step" data-step="1" data-for="' + f.key + '" aria-label="+">+</button></div>';
         }
         html += '<small class="hint" id="hint-' + f.key + '"></small></div>';
+        if (f.group === 'sites' && f === grouped[grouped.length - 1]) html += '</details>';
       });
+      if (card.node === 'fab') html += '<small class="hint muted sites-note" id="sites-note">' + esc(t('ui.sitesNote')) + '</small>';
       html += '</div>';
     });
     html += '<div class="card projection" data-node="projection"><h3>' + esc(t('ui.projTitle')) + '<small id="proj-q"></small></h3>' +
@@ -1145,7 +1154,15 @@
         $('#in-' + f.key).disabled = off;
         $$('.step[data-for="' + f.key + '"]').forEach((b) => { b.disabled = off; });
       }
+      if (f.site) {
+        const box = $('#in-' + f.key).closest('.field');
+        box.classList.toggle('site-hidden', !f.site() && !(Number(decisions[f.key]) > 0));
+      }
     });
+    const note = $('#sites-note');
+    if (note) note.classList.toggle('hidden', ALL_FIELDS.every((f) => !f.site || !$('#in-' + f.key).closest('.field').classList.contains('site-hidden')));
+    const grp = $('.field-group[data-group=sites]');
+    if (grp && !grp.dataset.bound) { grp.dataset.bound = '1'; grp.addEventListener('toggle', () => { sitesOpen = grp.open; }); }
   }
 
   function applyStaticI18n() {

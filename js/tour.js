@@ -62,21 +62,30 @@
   function placeCard(rect) {
     const c = ui.card;
     const narrow = innerWidth < 720;
-    c.classList.toggle('sheet', narrow || !rect);
+    // phones: bottom sheet; desktop without a target: centred dialog (never both)
+    c.classList.toggle('sheet', narrow);
+    // a phone sheet moves to the top when the spotlight sits in the lower half (e.g. the bottom bar)
+    c.classList.toggle('top', narrow && !!rect && rect.top > innerHeight * 0.5);
     c.classList.toggle('centered', !rect && !narrow);
     if (narrow || !rect) { c.style.left = ''; c.style.top = ''; return; }
     const cw = c.offsetWidth;
     const ch = c.offsetHeight;
-    let top = rect.bottom + 12;
-    if (top + ch > innerHeight - 12) top = rect.top - ch - 12;
-    if (top < 12) top = Math.max(12, Math.min(innerHeight - ch - 12, rect.top));
-    let left = Math.min(Math.max(12, rect.left), innerWidth - cw - 12);
-    if (top === rect.top || (top > rect.top && top < rect.bottom)) {
-      // no room above or below: put the card beside the target
-      left = rect.right + 12 + cw < innerWidth ? rect.right + 12 : Math.max(12, rect.left - cw - 12);
+    const M = 12;
+    let left;
+    let top;
+    if (rect.bottom + M + ch <= innerHeight - M) top = rect.bottom + M;            // below
+    else if (rect.top - M - ch >= M) top = rect.top - ch - M;                     // above
+    if (top != null) {
+      left = Math.min(Math.max(M, rect.left), innerWidth - cw - M);
+    } else {
+      // no room above or below (tall target): beside it, else over its top-right corner
+      top = Math.min(Math.max(M, rect.top), innerHeight - ch - M);
+      if (rect.right + M + cw <= innerWidth - M) left = rect.right + M;
+      else if (rect.left - M - cw >= M) left = rect.left - cw - M;
+      else left = innerWidth - cw - M;
     }
-    c.style.left = left + 'px';
-    c.style.top = top + 'px';
+    c.style.left = Math.max(M, left) + 'px';
+    c.style.top = Math.max(M, top) + 'px';
   }
 
   function show(i) {
@@ -87,7 +96,8 @@
     if (target && target.scrollIntoView) {
       const r = target.getBoundingClientRect();
       const reserve = innerWidth < 720 ? 0.45 : 0.15;
-      if (r.top < 70 || r.bottom > innerHeight * (1 - reserve)) target.scrollIntoView({ block: innerWidth < 720 ? 'start' : 'center' });
+      const tall = r.height > innerHeight * (1 - reserve) - 70;
+      if (r.top < 70 || r.bottom > innerHeight * (1 - reserve)) target.scrollIntoView({ block: innerWidth < 720 || tall ? 'start' : 'center' });
     }
     ui.step.textContent = state.labels.step.replace('{n}', i + 1).replace('{total}', state.steps.length);
     ui.title.textContent = s.title;

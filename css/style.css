@@ -317,7 +317,7 @@ input[type="checkbox"].accept { width: 20px; height: 20px; accent-color: var(--c
 #event-log li.event { border-left-color: var(--red); background: var(--red-soft); color: #ffe4e6; font-weight: 600; }
 
 /* ---------- controls ---------- */
-.cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; }
 .card { background: #0b1321; border: 1px solid var(--line); border-radius: 10px; padding: 10px; transition: border-color 0.2s, box-shadow 0.2s; }
 .card.focus { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25); }
 .card h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 7px; }
@@ -641,6 +641,7 @@ body.fw-open { overflow: hidden; }
   background: linear-gradient(180deg, #13233a, #0d1828); border: 1px solid rgba(34, 211, 238, 0.55); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
 .tour-card.centered { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 32px)); }
 .tour-card.sheet { left: 16px !important; right: 16px; top: auto !important; bottom: calc(16px + var(--safe-b)); width: auto; }
+.tour-card.sheet.top { top: calc(12px + env(safe-area-inset-top, 0px)) !important; bottom: auto; }
 .tour-step { font: 600 11px var(--mono); color: var(--muted); letter-spacing: 0.5px; }
 .tour-card h3 { margin: 4px 0 6px; color: var(--cyan); font-size: 16px; }
 .tour-text { margin: 0 0 8px; line-height: 1.55; }
@@ -832,3 +833,12 @@ body.tour-open #toasts { display: none; }
 /* order kinds: custom ASIC contract and BMC server-chip orders */
 .tag.asic { background: rgba(168, 85, 247, 0.18); color: #b77cf7; margin-right: 3px; }
 .tag.bmc { background: rgba(20, 184, 166, 0.18); color: #14b8a6; margin-right: 3px; }
+
+/* folded group of fields inside a plan card (new fabs and sites) */
+.field-group { margin-top: 8px; border-top: 1px dashed var(--line, rgba(148, 163, 184, 0.25)); padding-top: 6px; }
+.field-group > summary { cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--cyan); padding: 4px 0; list-style: none; }
+.field-group > summary::-webkit-details-marker { display: none; }
+.field-group > summary::before { content: '▸ '; }
+.field-group[open] > summary::before { content: '▾ '; }
+.field.site-hidden { display: none; }
+.sites-note { display: block; margin-top: 6px; }
