@@ -21,7 +21,7 @@ function load(files) {
 }
 
 const game = () => load(['js/engine.js', 'js/guide.js', 'js/balance.js']);
-const i18n = () => load(['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-crisis.js', 'js/i18n-learn.js']);
+const i18n = () => load(['js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js', 'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-crisis.js', 'js/i18n-viz.js', 'js/i18n-learn.js']);
 
 const fmt = { cnt: (n) => String(Math.round(n)), money: (n) => '$' + Math.round(n / 1e6) + 'M' };
 

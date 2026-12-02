@@ -54,6 +54,7 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | **Crises** | AI boom, CoWoS crunch, export block, earthquake, resist shock, auto correction, typhoon, EU energy shock, monsoon outage, BMC shortage — each one a decision card with 2–3 responses | AI 爆發、CoWoS 緊縮、出口管制、地震、光阻斷鏈、車用修正、颱風、歐洲能源、季風停電、BMC 缺貨——每個危機都是附 2～3 種應對的抉擇卡 |
 | **Difficulty** | Easy, Normal, Hard: starting cash, demand swings and crisis strength | 簡單／一般／困難：起始資金、需求波動與危機強度 |
 | **3D facilities** | Photomask shop, Taiwan fab, Korea/US modules, HBM fab, packaging house, test house; 14 cowork mini-games, follow-a-wafer tours, 17 tool cutaways | 光罩廠、台灣晶圓廠、韓國／美國模組、HBM 廠、封裝廠、測試廠；14 個合作小遊戲、跟著晶圓走、17 台機台剖面 |
+| **Charts** | Money waterfall and chip-flow chart in every quarter report, stock gauges and ships / planes on the map | 每季結算的資金瀑布圖與晶片流向圖、地圖上的庫存量表與船／飛機 |
 | **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, ⚖ sign-or-decline comparison for every offer, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、每張訂單的「接或不接」比較、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
 | **Platform** | Desktop, tablet and phone layouts, PWA offline play, autosave, English and Traditional Chinese, no build step | 電腦／平板／手機版面、可離線、自動存檔、中英文、免編譯 |
 
@@ -69,6 +70,20 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | Phone: checklist · 手機：清單 | Phone: simple mode · 手機：簡易模式 | Phone: why this result · 手機：結算說明 |
 |---|---|---|
 | <img src="docs/screenshots/phone-q1-zh.png" width="220" alt="First-quarter checklist on a phone"> | <img src="docs/screenshots/phone-simple-zh.png" width="220" alt="Simple mode shows only materials and wafer starts"> | <img src="docs/screenshots/phone-why-zh.png" width="220" alt="Why this result in the quarter report"> |
+
+### Charts and mid-quarter surprises · 圖表與季中突發
+
+| Money this quarter (waterfall) · 本季的錢（瀑布圖） | Where the chips went (flow) · 晶片流向 |
+|---|---|
+| ![Waterfall from revenue through wafer, packaging, freight, investment and overhead costs to net profit](docs/screenshots/report-waterfall.png) | ![Stage bars from fab dies to packaging, packaged and final test, with losses and waiting chips](docs/screenshots/report-flow.png) |
+
+| Mid-quarter surprise · 季中突發 | Map: stock gauges and ships / planes · 地圖：庫存與在途 |
+|---|---|
+| ![A voltage dip needs an answer within 10 seconds](docs/screenshots/surprise.png) | ![Stock gauges on the nodes and ship and plane icons on the shipping lanes](docs/screenshots/map-gauges.png) |
+
+| Phone: chip flow · 手機：晶片流向 |
+|---|
+| <img src="docs/screenshots/phone-flow-zh.png" width="240" alt="Chip flow chart on a phone"> |
 
 ### Crisis decisions and difficulty · 危機抉擇與難度
 

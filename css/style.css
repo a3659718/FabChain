@@ -976,3 +976,33 @@ body.map-small #map { max-height: 40vh; }
   #control-cards.show-prod .card[data-group=ops], #control-cards.show-ops .card[data-group=prod] { display: none; }
 }
 @media (min-width: 1560px) { .cards { columns: 200px; } }
+
+/* ================= charts in the quarter report ================= */
+.viz { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #0a1322; }
+.viz h3 { margin: 0 0 6px; font-size: 13px; color: var(--cyan); }
+.viz-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.viz svg { width: 100%; height: auto; display: block; }
+.fc-stage { fill: #cbd5e1; font: 600 11.5px var(--sans); }
+.fc-num { fill: #7b8aa3; font: 11px var(--mono); }
+.fc-lbl { font: 10.5px var(--sans); }
+.fc-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.fc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.fc-note { margin: 6px 0 0; font-size: 12.5px; }
+.wf-val { fill: #e2e8f0; font: 600 10.5px var(--mono); }
+.wf-lbl { fill: #9fb0c8; font: 10.5px var(--sans); }
+.modal-card { width: min(640px, 100%); }
+/* ================= mid-quarter surprise ================= */
+.surprise .sp-tag { font: 700 11px var(--mono); color: #fde68a; letter-spacing: 0.5px; }
+.surprise h2 { margin-top: 4px; }
+.sp-opt { margin: 4px 0; font-size: 13px; }
+.sp-timer { height: 6px; border-radius: 3px; background: #1e293b; overflow: hidden; margin-top: 10px; }
+.sp-timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #f43f5e, #fbbf24); transition: width 0.1s linear; }
+/* ================= map: stock gauges and transit icons ================= */
+.gauge-bg { fill: #1a2740; }
+.gauge-fill { fill: #22d3ee; transition: y 0.3s, height 0.3s; }
+.gauge-fill.low { fill: #fbbf24; }
+.gauge-fill.high { fill: #a78bfa; }
+.tr-icon circle { fill: rgba(7, 11, 20, 0.92); stroke: #3b82f6; stroke-width: 1.2; }
+.tr-icon.air circle { stroke: #22d3ee; }
+.tr-icon text { font-size: 12px; fill: #e2e8f0; }
+.tr-icon .tr-n { font: 700 10px var(--mono); fill: #9fb3cf; text-anchor: start; paint-order: stroke; stroke: rgba(7, 11, 20, 0.9); stroke-width: 3px; }

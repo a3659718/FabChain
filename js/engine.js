@@ -442,6 +442,55 @@
   };
   const choiceOf = (ev) => ev.choice || 'accept';
 
+  /**
+   * Mid-quarter surprises: while the quarter plays out, something happens that needs an answer within seconds.
+   * The first option is the active one, the last is the default when time runs out. Drawn from a separate seeded
+   * stream, so they never change the main game's random numbers. apply(m, state, log, pay) runs inside the quarter.
+   */
+  const SURPRISES = {
+    toolDown: {
+      options: {
+        dispatch: { cost: 6e6 },
+        wait: { apply: (m) => { m.siteCap.TW = (m.siteCap.TW || 1) * 0.85; m.gpuCapTW = 0.85; } }
+      }
+    },
+    hbmTruck: {
+      options: {
+        expedite: { cost: 4e6 },
+        wait: { apply: (m) => { m.hbmDelay = 0.2; } }
+      }
+    },
+    cpExcursion: {
+      options: {
+        hold: { cost: 3e6 },
+        ship: { apply: (m) => { m.globalYieldPenalty += 0.03; } }
+      }
+    },
+    pullIn: {
+      options: {
+        accept: { cost: 3e6, apply: (m, state, log) => { state.reputation += 2; log('good', 'log.sp.pullIn', {}); } },
+        decline: { apply: (m, state) => { state.reputation -= 1; } }
+      }
+    },
+    powerDip: {
+      options: {
+        ups: { cost: 5e6 },
+        ride: { apply: (m) => { m.twYieldPenalty += 0.04; } }
+      }
+    }
+  };
+  const SURPRISE_IDS = Object.keys(SURPRISES);
+  /** The surprise (if any) that will interrupt this quarter: { id, options, def } or null. */
+  function pendingSurprise(state) {
+    const q = state.quarter;
+    if (q < 2 || q >= CONFIG.totalQuarters) return null;
+    const r = sideRng((state.seed ^ (q * 0x51ED27)) >>> 0);
+    if (r() >= 0.35) return null;
+    const id = SURPRISE_IDS[Math.floor(r() * SURPRISE_IDS.length)];
+    const options = Object.keys(SURPRISES[id].options);
+    return { id, options, def: options[options.length - 1] };
+  }
+
   /** Options for a crisis that is waiting for the player's response this quarter (null if none). */
   function pendingCrisis(state) {
     const ev = state.activeEvents.find((e) => e.startQuarter === state.quarter && e.choice == null && CRISIS_CHOICES[e.id]);
@@ -486,7 +535,7 @@
       resistPriceMult: 1, resistMaxOrder: 1e12, blockedLegs: [], seaExtraDelay: 0,
       gpuDemand: 1 + growth * (q - 1), gpuPrice: 1,
       mcuDemand: 1 + (scn.mcuDemandGrowth || 0) * (q - 1), mcuPrice: scn.mcuPriceMult || 1,
-      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}, bmcDemand: 1, bmcPrice: 1, gpuPkgExtra: 0
+      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}, bmcDemand: 1, bmcPrice: 1, gpuPkgExtra: 0, gpuCapTW: 1, hbmDelay: 0
     };
     const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
     if (md) {
@@ -632,6 +681,7 @@
       rdProject: ['n3', 'chiplet', 'cowosL', 'hybrid', 'npo', 'cpo'].indexOf(d.rdProject) >= 0 ? d.rdProject : 'none',
       optics: ['npo', 'cpo'].indexOf(d.optics) >= 0 ? d.optics : 'none',
       crisisChoice: typeof d.crisisChoice === 'string' ? d.crisisChoice : '',
+      surpriseChoice: typeof d.surpriseChoice === 'string' ? d.surpriseChoice : '',
       pkgTech: ['cowosS', 'cowosR', 'cowosL', 'soic'].indexOf(d.pkgTech) >= 0 ? d.pkgTech : 'cowosS',
       hbmStack: ['mrmuf', 'tcncf', 'hybrid'].indexOf(d.hbmStack) >= 0 ? d.hbmStack : 'mrmuf',
       gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
@@ -1066,6 +1116,17 @@
       if (opt.onChoose) opt.onChoose(state, ev, log, (v) => pay('crisis', v), !!(opts.preview || opts.expected));
     }
     const m = getModifiers(state, q);
+    // 3c. Mid-quarter surprise (default option when the player did not answer)
+    // surprises are unforeseen: projections and outlooks never include them
+    const sp = opts.preview || opts.expected ? null : pendingSurprise(state);
+    if (sp) {
+      const key = sp.options.indexOf(d.surpriseChoice) >= 0 ? d.surpriseChoice : sp.def;
+      const opt = SURPRISES[sp.id].options[key];
+      if (opt.cost) pay('crisis', opt.cost);
+      if (opt.apply) opt.apply(m, state, log);
+      log(key === sp.def ? 'warn' : 'info', 'log.sp', { what: tr('sp.' + sp.id + '.t'), choice: tr('sp.' + sp.id + '.' + key) });
+      report.surprise = { id: sp.id, choice: key };
+    }
     m.coworkYield = d.cowork.yield + d.cowork.maskYield;
     m.coworkSiteYield = { KR: d.cowork.yieldKR, US: d.cowork.yieldUS };
     m.cowosFactor *= 1 + d.cowork.cowos;
@@ -1283,7 +1344,7 @@
     };
     const gpuCov = { get: () => state.fab.coverage.gpu[node], set: (v) => { state.fab.coverage.gpu[node] = v; } };
     SITES.forEach((s) => {
-      const advCap = Math.floor(state.sites[s].adv * (s === 'TW' ? 1 + d.cowork.capacity : 1));
+      const advCap = Math.floor(state.sites[s].adv * (s === 'TW' ? (1 + d.cowork.capacity) * (m.gpuCapTW || 1) : 1));
       fabStats.gpu[s] = startLot('gpu', s, d['gpuStarts' + s], advCap, gpuCov);
       fabStats.yields[s] = gpuYield(state, m, s, node, arch);
     });
@@ -1302,6 +1363,8 @@
     const pkgStats = {};
     const hbmDef = C.hbm[d.hbmGen];
     if (d.cowork.hbm + d.cowork.hbmFab > 0) state.packaging.hbm += Math.round(state.packaging.hbm * (d.cowork.hbm + d.cowork.hbmFab));
+    const hbmHeld = m.hbmDelay ? Math.round(state.packaging.hbm * m.hbmDelay) : 0;
+    state.packaging.hbm -= hbmHeld;
     PRODUCTS.forEach((p) => {
       const P = C.products[p];
       const qd = state.packaging.queue[p];
@@ -1333,6 +1396,7 @@
       if (hbmLimited && load > n) log('warn', 'log.hbmShort', { n: fmtCount(load - n) });
       else if (load > n) log('warn', 'log.pkgBottleneck', { pkg: tr('pkg.' + p), n: fmtCount(load - n), product: tr('prod.' + p) });
     });
+    state.packaging.hbm += hbmHeld; // the late truck arrives after the shift
     pkgStats.hbmStock = state.packaging.hbm;
     pkgStats.tech = techKey;
     pkgStats.stack = stackKey;
@@ -1529,6 +1593,6 @@
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
-    previewQuarter, resolveQuarter, equipCost, ensureState, CRISIS_CHOICES, pendingCrisis, crisisOutlook
+    previewQuarter, resolveQuarter, equipCost, ensureState, CRISIS_CHOICES, pendingCrisis, crisisOutlook, SURPRISES, pendingSurprise
   };
 });

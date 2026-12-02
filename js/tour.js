@@ -46,6 +46,7 @@
 
   /** Dim everything except the spotlight hole; the hole stays clickable for "try it" steps. */
   function paint(rect) {
+    if (!ui) return; // the tour ended before a delayed repaint ran
     if (!rect) {
       ui.spot.classList.add('hidden');
       ui.block.style.clipPath = 'none';

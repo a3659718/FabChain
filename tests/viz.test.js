@@ -1,0 +1,68 @@
+/* Quarter-report charts and mid-quarter surprises. */
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load, fmt } = require('./harness');
+
+const ctx = load(['js/engine.js', 'js/guide.js', 'js/balance.js', 'js/charts.js', 'js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js',
+  'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-crisis.js', 'js/i18n-viz.js', 'js/i18n-learn.js']);
+const E = ctx.FabEngine;
+const Ch = ctx.FabCharts;
+const I = ctx.FabI18n;
+const cfmt = { t: I.t, cnt: fmt.cnt, money: fmt.money };
+
+test('flow stages add up: each stage splits exactly into its parts', () => {
+  const s = E.newGame({ scenario: 'standard', seed: 7 });
+  for (let q = 0; q < 4; q++) {
+    const r = E.resolveQuarter(s, E.suggestedDecisions());
+    ['gpu', 'mcu'].forEach((p) => {
+      Ch.flowStages(r, p).forEach((st) => {
+        const sum = st.segs.reduce((a, x) => a + x[2], 0);
+        assert.ok(st.segs.every((x) => x[2] >= 0), p + ' ' + st.key + ' negative segment');
+        assert.equal(sum, st.total, p + ' ' + st.key + ' parts ' + sum + ' vs total ' + st.total);
+      });
+    });
+  }
+});
+
+test('charts render SVG with no missing text in both languages', () => {
+  const s = E.newGame({ scenario: 'standard', seed: 3 });
+  E.resolveQuarter(s, E.suggestedDecisions());
+  const r = E.resolveQuarter(s, E.suggestedDecisions());
+  ['en', 'zh-TW'].forEach((lang) => {
+    I.setLang(lang);
+    const html = Ch.flow(r, 'gpu', cfmt) + Ch.waterfall(r, cfmt);
+    assert.ok(html.indexOf('<svg') >= 0);
+    assert.ok(!/\b(fc|wf)\.[a-zA-Z.]+/.test(html.replace(/class="[^"]*"/g, '')), 'untranslated key in ' + lang);
+    assert.ok(!/NaN|undefined/.test(html));
+  });
+  I.setLang('en');
+});
+
+test('surprises: seeded, never in projections, the chosen option is paid and logged', () => {
+  let s = null;
+  let sp = null;
+  for (let seed = 1; seed < 100 && !sp; seed++) {
+    s = E.newGame({ scenario: 'standard', seed });
+    E.resolveQuarter(s, E.suggestedDecisions());
+    sp = E.pendingSurprise(s);
+  }
+  assert.ok(sp, 'some seed has a surprise in Q2');
+  assert.deepEqual(E.pendingSurprise(s), sp, 'deterministic');
+  const rng = s.rng;
+  const pv = E.previewQuarter(s, E.suggestedDecisions()).report;
+  assert.equal(pv.surprise, undefined, 'projection hides it');
+  assert.equal(s.rng, rng);
+  const active = sp.options[0];
+  const a = E.cloneState(s);
+  const ra = E.resolveQuarter(a, Object.assign(E.suggestedDecisions(), { surpriseChoice: active }));
+  assert.equal(ra.surprise.choice, active);
+  const cost = E.SURPRISES[sp.id].options[active].cost || 0;
+  assert.ok(ra.costs.crisis >= cost);
+  const b = E.cloneState(s);
+  const rb = E.resolveQuarter(b, E.suggestedDecisions());
+  assert.equal(rb.surprise.choice, sp.def, 'no answer = default');
+  Object.keys(E.SURPRISES).forEach((id) => {
+    ['t', 'd'].concat(Object.keys(E.SURPRISES[id].options)).forEach((k) => ['en', 'zh-TW'].forEach((lang) => assert.ok(I.STRINGS[lang]['sp.' + id + '.' + k], lang + ' sp.' + id + '.' + k)));
+  });
+});

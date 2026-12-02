@@ -523,7 +523,7 @@
     });
     h += '</g><g class="links">';
     LINK_DEFS.forEach((l) => { h += '<path id="link-' + l.id + '" class="link ' + l.kind + '" d="' + L.links[l.id].d + '" marker-end="url(#arrow)"/>'; });
-    h += '</g><g id="particles"></g><g class="link-labels">';
+    h += '</g><g id="particles"></g><g id="transit-icons"></g><g class="link-labels">';
     LINK_DEFS.forEach((l) => { h += '<g id="lbl-' + l.id + '" class="link-label"><rect rx="6" height="20"/><text y="14"></text></g>'; });
     h += '</g><g class="nodes">';
     NODE_IDS.forEach((id) => {
@@ -543,6 +543,8 @@
         '<rect class="ubar" x="16" y="74" width="0" height="8" rx="4"/>' +
         '<text class="node-util" x="' + (NODE_W - 10) + '" y="83" text-anchor="end"></text>' +
         '<text class="node-flag" x="' + (NODE_W / 2) + '" y="' + (NODE_H + 15) + '" text-anchor="middle"></text>' +
+        (GAUGE_NODES.indexOf(id) >= 0 ? '<g class="gauge"><rect class="gauge-bg" x="' + (NODE_W - 12) + '" y="30" width="6" height="40" rx="3"/>' +
+          '<rect class="gauge-fill" x="' + (NODE_W - 12) + '" y="70" width="6" height="0" rx="3"/><title></title></g>' : '') +
         '</g>';
     });
     h += '</g>';
@@ -638,7 +640,62 @@
     }
   }
 
+  const GAUGE_NODES = ['materials', 'packaging', 'testing', 'market'];
+  /** Stock beside a node as a share of one quarter's use (full gauge = two quarters). */
+  function gaugeView(id) {
+    const s = state;
+    const st = preview.report.stats;
+    const lotN = (l) => l.good + l.bad;
+    if (id === 'materials') {
+      const need = E.SITES.reduce((a, k) => a + st.fab.gpu[k].requested, 0) + st.fab.mcu.requested + Object.keys(st.fab.mcuSites || {}).reduce((a, k) => a + st.fab.mcuSites[k].requested, 0);
+      return { v: s.fab.rawWafers, per: Math.max(1, need), label: t('gg.wafers') };
+    }
+    if (id === 'packaging') return { v: lotN(s.packaging.queue.gpu), per: Math.max(1, st.packaging.gpu.capacity), label: t('gg.pkg') };
+    if (id === 'testing') return { v: lotN(s.testing.queue.gpu) + lotN(s.testing.queue.mcu) / 100, per: Math.max(1, st.testing.gpu.tested + st.testing.mcu.tested / 100), label: t('gg.test') };
+    const owed = s.orders.filter((o) => o.status === 'active').reduce((a, o) => a + (o.product === 'gpu' ? o.qty - o.delivered : (o.qty - o.delivered) / 100), 0);
+    return { v: lotN(s.market.inventory.gpu) + lotN(s.market.inventory.mcu) / 100, per: Math.max(1, owed), label: t('gg.market') };
+  }
+  function renderGauges() {
+    GAUGE_NODES.forEach((id) => {
+      const g = $('#node-' + id + ' .gauge');
+      if (!g) return;
+      const gv = gaugeView(id);
+      const q = gv.v / gv.per;
+      const hgt = Math.min(1, q / 2) * 40;
+      const f = $('.gauge-fill', g);
+      f.setAttribute('y', 70 - hgt);
+      f.setAttribute('height', hgt);
+      f.setAttribute('class', 'gauge-fill ' + (q < 0.5 ? 'low' : q > 1.6 ? 'high' : 'ok'));
+      $('title', g).textContent = gv.label + ': ' + t('gg.q', { q: q.toFixed(1) });
+    });
+  }
+  /** A ship for cargo at sea and a plane for this quarter's air freight, on each lane, with the unit count. */
+  function renderTransit() {
+    const host = $('#transit-icons');
+    if (!host) return;
+    let h = '';
+    ['l1', 'l2', 'l3', 'l4'].forEach((leg) => {
+      const geo = linkGeo[leg];
+      if (!geo) return;
+      const route = preview.report.routes[leg];
+      const atSea = E.transitUnits(state, leg);
+      const flow = preview.report.flows[leg] || 0;
+      const icons = [];
+      if (atSea > 0) icons.push(['⛴', atSea, 0.28, 'sea']);
+      if (flow > 0 && route && route.mode === 'air') icons.push(['✈', flow, 0.72, 'air']);
+      else if (flow > 0 && route && route.mode === 'sea') icons.push(['⛴', flow, 0.72, 'sea']);
+      icons.forEach(([glyph, n, at, cls]) => {
+        const pt = geo.path.getPointAtLength(geo.len * at);
+        h += '<g class="tr-icon ' + cls + '" transform="translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')"><circle r="11"/><text y="4.5" text-anchor="middle">' + glyph + '</text>' +
+          '<title>' + esc(t(cls === 'sea' ? 'gg.sea' : 'gg.air', { n: cnt(n), leg: t('leg.' + leg) })) + '</title></g>';
+      });
+    });
+    host.innerHTML = h;
+  }
+
   function renderMap() {
+    renderGauges();
+    renderTransit();
     const compact = LAYOUTS[layoutMode].compact;
     NODE_IDS.forEach((id) => {
       const g = $('#node-' + id);
@@ -1475,13 +1532,50 @@
     (list || []).forEach((a) => FX.toast(t('ui.achUnlocked'), a.icon + ' ' + t('ach.' + a.id + '.name'), 'ach'));
   }
 
+  /** 10-second decision card; resolves with the chosen option (the default when time runs out or it is closed). */
+  function askSurprise(sp) {
+    return new Promise((resolve) => {
+      let done = false;
+      let left = 10;
+      const finish = (k) => { if (done) return; done = true; clearInterval(timer); closeModal(); resolve(k); };
+      const opts = sp.options.map((k) => {
+        const o = E.SURPRISES[sp.id].options[k];
+        return { label: t('sp.' + sp.id + '.' + k) + (o.cost ? ' (' + money(o.cost) + ')' : ''), primary: k !== sp.def, keepOpen: true, onClick: () => finish(k) };
+      });
+      openModal('<div class="surprise"><div class="sp-tag">⏱ ' + esc(t('sp.tag')) + '</div><h2 id="modal-title">' + esc(t('sp.' + sp.id + '.t')) + '</h2>' +
+        '<p>' + esc(t('sp.' + sp.id + '.d')) + '</p>' +
+        sp.options.map((k) => '<p class="sp-opt"><b>' + esc(t('sp.' + sp.id + '.' + k)) + '</b> — ' + esc(t('spd.' + sp.id + '.' + k)) + '</p>').join('') +
+        '<div class="sp-timer"><i id="sp-bar"></i></div><p class="muted small" id="sp-left">' + esc(t('sp.left', { n: left, def: t('sp.' + sp.id + '.' + sp.def) })) + '</p></div>', opts);
+      const timer = setInterval(() => {
+        if (done) return;
+        if ($('#modal').classList.contains('hidden')) { finish(sp.def); return; }
+        left -= 0.1;
+        const bar = $('#sp-bar');
+        if (bar) bar.style.width = Math.max(0, left / 10 * 100) + '%';
+        const l = $('#sp-left');
+        if (l) l.textContent = t('sp.left', { n: Math.max(0, Math.ceil(left)), def: t('sp.' + sp.id + '.' + sp.def) });
+        if (left <= 0) finish(sp.def);
+      }, 100);
+    });
+  }
+
   async function endQuarter() {
     if (state.gameOver || busy) return;
     busy = true;
     $('#btn-end').disabled = true;
     $('#btn-end-mobile').disabled = true;
     decisions = readDecisions();
+    // a surprise interrupts the replay halfway: the first half uses the projection, the answer feeds the real quarter
+    const sp = E.pendingSurprise(state);
+    let firstHalf = 0;
+    if (sp) {
+      const pre = playbackSteps(preview.report);
+      firstHalf = 2;
+      try { await FX.playQuarter(pre.slice(0, firstHalf), t('ui.skip')); } catch (e) { /* animation optional */ }
+      decisions.surpriseChoice = await askSurprise(sp);
+    }
     const report = E.resolveQuarter(state, decisions);
+    decisions.surpriseChoice = '';
     E.ONE_SHOT_KEYS.forEach((k) => { decisions[k] = 0; });
     decisions.gpuNode = state.gpuNode;
     decisions.gpuArch = state.gpuArch;
@@ -1497,7 +1591,7 @@
     save();
     try {
       // replay the quarter on the (not yet refreshed) map, then show the new state
-      await FX.playQuarter(playbackSteps(report), t('ui.skip'));
+      await FX.playQuarter(playbackSteps(report).slice(firstHalf), t('ui.skip'));
       renderAll();
       if (report.event && !state.gameOver) await FX.crisis(report.event, t('ev.' + report.event.id + '.name'));
     } finally {
@@ -1632,18 +1726,35 @@
       (x.tip ? '<p class="why-tip"><b>' + esc(t('xp.next')) + '</b> ' + t(x.tip.key, x.tip.params) + '</p>' : '') + '</div>';
   }
 
+  /** Waterfall of the quarter's money and the GPU / MCU flow chart, with a product switch. */
+  function chartsHtml(r) {
+    if (!window.FabCharts) return '';
+    const ctx = { t, cnt, money, w: window.innerWidth < 720 ? 400 : 560 };
+    return '<div class="viz"><h3>' + esc(t('wf.title')) + '</h3>' + window.FabCharts.waterfall(r, ctx) + '</div>' +
+      '<div class="viz"><div class="viz-head"><h3>' + esc(t('fc.title')) + '</h3><div class="plan-tabs fc-tabs">' +
+      ['gpu', 'mcu'].map((p, i) => '<button type="button" class="ptab' + (i === 0 ? ' on' : '') + '" data-fc="' + p + '">' + (p === 'gpu' ? 'GPU' : 'MCU') + '</button>').join('') +
+      '</div></div><div class="fc-body" data-r="1">' + window.FabCharts.flow(r, 'gpu', ctx) + '</div></div>';
+  }
+  function bindCharts(r) {
+    $$('[data-fc]').forEach((b) => b.addEventListener('click', () => {
+      $$('[data-fc]').forEach((x) => x.classList.toggle('on', x === b));
+      $('.fc-body').innerHTML = window.FabCharts.flow(r, b.dataset.fc, { t, cnt, money, w: window.innerWidth < 720 ? 400 : 560 });
+    }));
+  }
+
   function showQuarterReport(r) {
     let h = '<h2 id="modal-title">' + t('ui.qClosed', { q: r.quarter }) + '</h2>' +
       '<div class="summary-grid"><div><span>' + t('ui.revenue') + '</span><b class="good">' + money(r.revenue) + '</b></div>' +
       '<div><span>' + t('ui.costs') + '</span><b>' + money(r.totalCost) + '</b></div>' +
       '<div><span>' + t('ui.net') + '</span><b class="' + (r.profit >= 0 ? 'good' : 'bad') + '">' + (r.profit >= 0 ? '+' : '') + money(r.profit) + '</b></div>' +
       '<div><span>' + t('ui.cash') + '</span><b>' + money(state.cash) + '</b></div></div>' +
-      whyHtml(r) +
+      whyHtml(r) + chartsHtml(r) +
       '<details><summary>' + t('ui.costBreakdown') + '</summary>' + costTable(r) + '</details>';
     if (r.event) h += eventCard(r.event) + (E.CRISIS_CHOICES[r.event.id] ? '<p class="crisis-hint">⚠ ' + esc(t('ch.hint')) + '</p>' : '');
     const offers = state.orders.filter((o) => o.status === 'offer').length;
     h += '<p class="muted">' + t('ui.offersWaiting', { n: offers }) + '</p>';
     openModal(h, [{ label: t('ui.planNext', { q: state.quarter }), primary: true }]);
+    bindCharts(r);
   }
 
   function challengeLink(scenarioId, seed) {

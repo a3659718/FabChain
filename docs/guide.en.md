@@ -422,6 +422,24 @@ A crisis can strike at the end of every second quarter.
 
 Yield crises can be cut short by dispatching field engineers for $40M.
 
+### Quarter-report charts
+- **Money this quarter:** a waterfall from revenue down through wafers, packaging and test, freight, investment,
+  overhead and losses to the net profit. Hover a bar for the exact amount.
+- **Where the chips went (GPU / MCU):** four stage bars — fab output, packaging queue, packaged, final test — each split
+  into what continues, what waits (a bottleneck) and what is lost, with defects that reach customers dashed. The line
+  under it names the biggest leak.
+
+### Map gauges and transit
+Materials, packaging, test and customers have a small gauge on the right edge: stock as a share of one quarter's use
+(full = two quarters; amber = less than half a quarter, violet = piling up). Ships mark cargo at sea and planes mark this
+quarter's air freight on each lane; hover for the unit count.
+
+### Mid-quarter surprises
+From Q2 to Q11, about one quarter in three is interrupted halfway through the replay: a litho tool goes down, the HBM
+truck is stuck at customs, wafer sort shows a yield dip, a customer asks for a pull-in, or the grid dips. You have 10
+seconds to pick one of two answers; if time runs out the cheaper, riskier one is taken. Surprises never show up in the
+projection, so you can only plan for them by keeping a little slack.
+
 ### Crisis decisions
 When a crisis starts, a red card at the top of the Quarter Plan asks how you respond. Pick one before ending the
 quarter (doing nothing is the default). Each option is played out on a copy of your game until the crisis ends, with

@@ -36,6 +36,8 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
   complete in both languages.
 - `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
   task's bonus exists in the engine within its cap.
+- `tests/viz.test.js`: every chip-flow stage splits exactly into its parts, charts render in both languages with no
+  missing text, surprises are seeded, hidden from projections, paid and logged, with the default taken when unanswered.
 - `tests/crisis.test.js`: every crisis has responses with text, the chosen response is paid once and does what its
   card says, projections never reveal dice rolls, the outlook leaves the game untouched, difficulty levels scale as
   described and Normal equals the classic game.
@@ -64,6 +66,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 │                          kiosks, live floor state, follow-a-wafer tour, phone controls
 ├── js/fab3d-inside.js     animated "look inside" cutaways of 17 tools with labelled parts
 ├── js/learn.js            learning center: quizzes, certificate, career guide, SPC practice (Western Electric rules)
+├── js/charts.js           quarter-report charts: money waterfall and chip-flow stages (SVG)
 ├── js/explain.js          "why this result" for each quarter report and the sign-or-decline comparison
 ├── js/art.js              detailed SVG illustrations of machines and materials
 ├── js/icons.js            small line icons for the map and labels
@@ -79,6 +82,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/i18n-simple.js      text for simple mode, the first-quarter checklist and "why this result"
 ├── js/i18n-crisis.js      text for crisis decision cards and difficulty levels
+├── js/i18n-viz.js         text for the report charts, map gauges and mid-quarter surprises
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
 ├── data/market.json       sample series for the Market-linked scenario (illustrative, not real data)
