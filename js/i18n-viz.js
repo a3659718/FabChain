@@ -6,7 +6,7 @@
   const S = root.FabI18n.STRINGS;
 
   Object.assign(S.en, {
-    'fc.title': 'Where the chips went this quarter', 'fc.aria': 'Flow of chips from fab to shipment',
+    'fcx.title': 'Where the chips went this quarter', 'fc.aria': 'Flow of chips from fab to shipment',
     'fc.st.fab': 'Fab output (dies)', 'fc.st.pkg': 'Packaging queue', 'fc.st.pkgOut': 'Packaged', 'fc.st.test': 'Final test',
     'fc.seg.sent': 'sent to packaging', 'fc.seg.cp': 'removed at wafer sort', 'fc.seg.packaged': 'packaged', 'fc.seg.pkgWait': 'waiting for packaging',
     'fc.seg.good': 'good', 'fc.seg.pkgBad': 'damaged in packaging', 'fc.seg.knownBad': 'bad dies that slipped past sort',
@@ -19,6 +19,14 @@
     'gg.wafers': 'Raw wafers in stock', 'gg.pkg': 'GPUs waiting for packaging', 'gg.test': 'Chips waiting for test', 'gg.market': 'Finished chips vs open orders',
     'gg.q': '{q} × one quarter', 'gg.sea': '{n} units at sea on {leg}', 'gg.air': '{n} units flown on {leg} this quarter',
     'sp.tag': 'DURING THE QUARTER · DECIDE NOW', 'sp.left': '{n} s left — then: {def}',
+    'fw.buildFail': 'The 3D scene failed to build. Please report this; the rest of the game still works.',
+    'sp.chip': '⚠ Something is off in the {fac} — fix it early for half price', 'sp.chipDone': '✓ Floor issue handled',
+    'sp.badge': '⚠ Issue on the floor', 'sp.badgeDone': '✓ Issue handled',
+    'sp.floorLabel': 'Investigate: {what}', 'sp.floorDone': 'Handled — the tool is back to normal',
+    'sp.floorIntro': 'You caught it before it hit the quarter: any fix costs half now.', 'sp.half': 'half price {v}',
+    'sp.floorOk': 'Done: {choice}. It applies when the quarter ends.', 'sp.floorHandled': 'Already handled: {choice}.',
+    'sp.floorArrive': '⚠ Alarm on the floor: {what}. Follow the red beacon.',
+    'sp.handledEarly': '{what}: handled on the floor earlier', 'log.spEarly': '{what}: {choice} (handled early on the floor, half cost).',
     'log.sp': '{what}: {choice}.', 'log.sp.pullIn': 'The customer thanks you for the pull-in: reputation +2.',
     'sp.toolDown.t': 'A litho tool just went down', 'sp.toolDown.d': 'An EUV stage fault stopped a scanner in the Taiwan fab.',
     'sp.toolDown.dispatch': 'Send the vendor engineer', 'sp.toolDown.wait': 'Let it wait for the next shift',
@@ -38,7 +46,7 @@
   });
 
   Object.assign(S['zh-TW'], {
-    'fc.title': '本季晶片流向', 'fc.aria': '從晶圓廠到出貨的晶片流向',
+    'fcx.title': '本季晶片流向', 'fc.aria': '從晶圓廠到出貨的晶片流向',
     'fc.st.fab': '晶圓廠產出（晶粒）', 'fc.st.pkg': '封裝排隊', 'fc.st.pkgOut': '完成封裝', 'fc.st.test': '成品測試',
     'fc.seg.sent': '送往封裝', 'fc.seg.cp': '針測剔除', 'fc.seg.packaged': '已封裝', 'fc.seg.pkgWait': '等待封裝',
     'fc.seg.good': '良品', 'fc.seg.pkgBad': '封裝損壞', 'fc.seg.knownBad': '漏過針測的不良晶粒',
@@ -51,6 +59,14 @@
     'gg.wafers': '空白晶圓庫存', 'gg.pkg': '等待封裝的 GPU', 'gg.test': '等待測試的晶片', 'gg.market': '成品庫存對照未交訂單',
     'gg.q': '約 {q} 季用量', 'gg.sea': '{leg}：{n} 件在海上', 'gg.air': '{leg}：本季空運 {n} 件',
     'sp.tag': '季中突發・立即決定', 'sp.left': '剩 {n} 秒——逾時：{def}',
+    'fw.buildFail': '3D 場景建立失敗，請回報這個問題；遊戲其他部分仍可正常使用。',
+    'sp.chip': '⚠ {fac}有異常——提早進廠處理只要半價', 'sp.chipDone': '✓ 廠內異常已處理',
+    'sp.badge': '⚠ 廠內有異常', 'sp.badgeDone': '✓ 異常已處理',
+    'sp.floorLabel': '查看：{what}', 'sp.floorDone': '已處理——機台恢復正常',
+    'sp.floorIntro': '在影響本季之前就發現了：現在處理，費用只要一半。', 'sp.half': '半價 {v}',
+    'sp.floorOk': '已處理：{choice}。結束本季時生效。', 'sp.floorHandled': '已經處理過：{choice}。',
+    'sp.floorArrive': '⚠ 廠內警報：{what}。跟著紅色警示燈走。',
+    'sp.handledEarly': '{what}：已在廠內提前處理', 'log.spEarly': '{what}：{choice}（在廠內提前處理，費用減半）。',
     'log.sp': '{what}：{choice}。', 'log.sp.pullIn': '客戶感謝你提前交貨：商譽 +2。',
     'sp.toolDown.t': '黃光區機台當機', 'sp.toolDown.d': '台灣廠一台 EUV 載台故障停機。',
     'sp.toolDown.dispatch': '派原廠工程師', 'sp.toolDown.wait': '等下一班處理',

@@ -157,6 +157,7 @@
       ]
     },
     demandNoise: { gpu: 0.5, mcu: 0.4 },
+    surpriseEarlyCost: 0.5, // a surprise handled on the factory floor before the quarter ends costs half
     // Difficulty: starting cash, demand swings and how hard crises hit (normal = the classic game)
     difficulty: {
       easy: { cash: 1.25, noise: 0.6, crisis: 0.6 },
@@ -480,6 +481,10 @@
     }
   };
   const SURPRISE_IDS = Object.keys(SURPRISES);
+  const SURPRISE_FLOOR = {
+    toolDown: { fac: 'fabTW', kind: 'euv' }, powerDip: { fac: 'fabTW', kind: 'furnace' }, cpExcursion: { fac: 'test', kind: 'probe' },
+    hbmTruck: { fac: 'pkg', kind: 'dry' }, pullIn: { fac: 'test', kind: 'ft' }
+  };
   /** The surprise (if any) that will interrupt this quarter: { id, options, def } or null. */
   function pendingSurprise(state) {
     const q = state.quarter;
@@ -682,6 +687,7 @@
       optics: ['npo', 'cpo'].indexOf(d.optics) >= 0 ? d.optics : 'none',
       crisisChoice: typeof d.crisisChoice === 'string' ? d.crisisChoice : '',
       surpriseChoice: typeof d.surpriseChoice === 'string' ? d.surpriseChoice : '',
+      surpriseEarly: !!d.surpriseEarly,
       pkgTech: ['cowosS', 'cowosR', 'cowosL', 'soic'].indexOf(d.pkgTech) >= 0 ? d.pkgTech : 'cowosS',
       hbmStack: ['mrmuf', 'tcncf', 'hybrid'].indexOf(d.hbmStack) >= 0 ? d.hbmStack : 'mrmuf',
       gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
@@ -1122,10 +1128,11 @@
     if (sp) {
       const key = sp.options.indexOf(d.surpriseChoice) >= 0 ? d.surpriseChoice : sp.def;
       const opt = SURPRISES[sp.id].options[key];
-      if (opt.cost) pay('crisis', opt.cost);
+      const early = d.surpriseEarly && sp.options.indexOf(d.surpriseChoice) >= 0;
+      if (opt.cost) pay('crisis', opt.cost * (early ? CONFIG.surpriseEarlyCost : 1));
       if (opt.apply) opt.apply(m, state, log);
-      log(key === sp.def ? 'warn' : 'info', 'log.sp', { what: tr('sp.' + sp.id + '.t'), choice: tr('sp.' + sp.id + '.' + key) });
-      report.surprise = { id: sp.id, choice: key };
+      log(key === sp.def ? 'warn' : 'info', early ? 'log.spEarly' : 'log.sp', { what: tr('sp.' + sp.id + '.t'), choice: tr('sp.' + sp.id + '.' + key) });
+      report.surprise = { id: sp.id, choice: key, early };
     }
     m.coworkYield = d.cowork.yield + d.cowork.maskYield;
     m.coworkSiteYield = { KR: d.cowork.yieldKR, US: d.cowork.yieldUS };
@@ -1593,6 +1600,6 @@
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
-    previewQuarter, resolveQuarter, equipCost, ensureState, CRISIS_CHOICES, pendingCrisis, crisisOutlook, SURPRISES, pendingSurprise
+    previewQuarter, resolveQuarter, equipCost, ensureState, CRISIS_CHOICES, pendingCrisis, crisisOutlook, SURPRISES, SURPRISE_FLOOR, pendingSurprise
   };
 });

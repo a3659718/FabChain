@@ -96,11 +96,14 @@
         const nDone = list.filter((k) => doneList.indexOf(k) >= 0).length;
         const build = installs.find((i) => i.type === f);
         const lockText = build ? t('fw.building', { q: build.ready }) : t('fw.lockedSite');
+        const sp = opts.context.surprise;
+        const alarm = sp && sp.fac === f && !locked ? '<span class="fw-fac-alarm' + (sp.handled ? ' done' : '') + '">' +
+          escapeHtml(sp.handled ? t('sp.badgeDone') : t('sp.badge')) + '</span>' : '';
         return '<button type="button" class="fw-fac' + (locked ? ' locked' : '') + '" data-fac="' + f + '"' + (locked ? ' disabled' : '') + '>' +
           '<span class="fw-fac-top"><b>' + escapeHtml(t('fac.' + f + '.name')) + '</b><small>' + escapeHtml(t('fac.' + f + '.loc')) + '</small></span>' +
           '<span class="fw-fac-desc">' + escapeHtml(t('fac.' + f + '.desc')) + '</span>' +
           '<span class="fw-fac-zones">' + escapeHtml(locked ? lockText : t('fac.' + f + '.zones')) + '</span>' +
-          (locked ? '' : '<span class="fw-fac-tasks' + (nDone === list.length ? ' all' : '') + '">' + escapeHtml(t('fw.facTasks', { n: nDone, total: list.length })) + '</span>') +
+          alarm + (locked ? '' : '<span class="fw-fac-tasks' + (nDone === list.length ? ' all' : '') + '">' + escapeHtml(t('fw.facTasks', { n: nDone, total: list.length })) + '</span>') +
           '</button>';
       }).join('') + '</div>';
     Array.prototype.forEach.call(ui.chooser.querySelectorAll('.fw-fac'), (b) => {
@@ -116,8 +119,11 @@
     ui.chooser.classList.add('hidden');
     ui.loading.classList.remove('hidden');
     ui.loading.textContent = opts.t('fw.loading');
-    loadThree().then((THREE) => start(THREE, ui, opts, fac)).catch(() => {
-      ui.loading.textContent = opts.t('fw.loadFail');
+    let loaded = false;
+    loadThree().then((THREE) => { loaded = true; start(THREE, ui, opts, fac); }).catch((err) => {
+      // a failure after three.js loaded is a bug in building the scene, not the connection
+      if (loaded && root.console) root.console.error(err);
+      ui.loading.textContent = opts.t(loaded ? 'fw.buildFail' : 'fw.loadFail');
       ui.loading.classList.add('bad');
     });
   }
@@ -2419,6 +2425,90 @@
       addNpc({ id: null, accent: 0x34d399, path: [[1.4, L + 4.6], [0.5, L + 3.0], [0.3, L + 1.0], [0.4, L - 3.5], [0.3, L + 1.0], [0.6, L + 3.0]] });
     }
 
+    /* ================= the quarter's surprise, early, on the floor ================= */
+    let spBeacon = null;
+    const badgeTex = (sym, bg) => canvasTex(THREE, 128, 128, (g, w, h) => {
+      g.fillStyle = bg; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.font = 'bold 84px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sym, 64, 70);
+    });
+    function floorSurprise() {
+      const sp = ctx.surprise;
+      if (!sp || sp.fac !== fac) return;
+      const tool = tools.find((x) => x.kind === sp.kind);
+      if (!tool) return;
+      const g = tool.g;
+      const bb = new THREE.Box3().setFromObject(g);
+      const cx = (bb.min.x + bb.max.x) / 2;
+      const cz = (bb.min.z + bb.max.z) / 2;
+      // a floating warning beacon over the tool, and the stack light in alarm
+      const beacon = new THREE.Group();
+      const ringMat = M(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1.4, transparent: true, opacity: 0.85 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 10, 28), ringMat);
+      beacon.add(ring);
+      const bang = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: badgeTex('!', '#ef4444'), transparent: true, side: THREE.DoubleSide }));
+      beacon.add(bang);
+      // larger, lower and leaning toward the aisle so it is visible from a distance
+      beacon.scale.setScalar(1.7);
+      beacon.position.set(Math.abs(cx) > 3 ? cx - Math.sign(cx) * 1.1 : cx, Math.min(ROOM.h - 0.8, bb.max.y + 0.35), cz);
+      scene.add(beacon);
+      const floorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.25, 40), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+      floorRing.rotation.x = -Math.PI / 2;
+      floorRing.position.set(cx, 0.015, cz);
+      scene.add(floorRing);
+      spBeacon = { beacon, ring, ringMat, floorRing, tool, done: !!sp.handled };
+      const setDone = () => {
+        spBeacon.done = true;
+        ringMat.color.setHex(0x22c55e); ringMat.emissive.setHex(0x22c55e);
+        floorRing.material.color.setHex(0x22c55e);
+        bang.material.map = badgeTex('✓', '#16a34a');
+        bang.material.needsUpdate = true;
+        if (g.userData.sl) g.userData.sl.setState('run');
+        g.userData.idle = false;
+      };
+      if (spBeacon.done) setDone();
+      else { if (g.userData.sl) g.userData.sl.setState('alarm'); g.userData.idle = true; }
+      updaters.push((dt, time) => {
+        beacon.rotation.y = Math.atan2(camera.position.x - beacon.position.x, camera.position.z - beacon.position.z);
+        beacon.position.y += Math.sin(time * 3) * 0.002;
+        ring.rotation.z += dt * (spBeacon.done ? 0.5 : 2.5);
+        if (!spBeacon.done) {
+          const k = 0.5 + 0.5 * Math.sin(time * 6);
+          ringMat.emissiveIntensity = 0.6 + k * 1.2;
+          floorRing.material.opacity = 0.3 + k * 0.5;
+          if (g.userData.sl) g.userData.sl.red.material.emissiveIntensity = 0.2 + k * 1.4;
+        }
+      });
+      // walk up to it: the interactable sits in the aisle in front of the tool
+      // the trigger sits on the tool's aisle-facing side; an open alarm wins over kiosks nearby
+      const ax = Math.abs(cx) > 3 ? Math.sign(cx) * Math.max(3.4, Math.abs(cx) - 1.3) : cx;
+      interactables.push({
+        x: ax, z: cz, r: 2.8, priority: () => !spBeacon.done,
+        label: () => (spBeacon.done ? t('sp.floorDone') : t('sp.floorLabel', { what: t('sp.' + sp.id + '.t') })),
+        act: () => {
+          openCard('<b>⚠ ' + escapeHtml(t('sp.' + sp.id + '.t')) + '</b>');
+          if (spBeacon.done) {
+            ui.line.textContent = t('sp.floorHandled', { choice: t('sp.' + sp.id + '.' + (sp.handled || '')) });
+            actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+            return;
+          }
+          ui.line.textContent = t('sp.' + sp.id + '.d') + ' ' + t('sp.floorIntro');
+          actions(sp.options.map((o, i) => ({
+            label: t('sp.' + sp.id + '.' + o.key) + (o.cost ? ' (' + t('sp.half', { v: '$' + (o.cost / 1e6).toFixed(1) + 'M' }) + ')' : ''),
+            primary: i === 0,
+            onClick: () => {
+              sp.handled = o.key;
+              sp.onChoose(o.key);
+              setDone();
+              closeDialog();
+              flash(t('sp.floorOk', { choice: t('sp.' + sp.id + '.' + o.key) }));
+            }
+          })).concat([{ label: t('fw.close'), onClick: closeDialog }]));
+        }
+      });
+      // after the scene finishes building (the toast helper is defined later)
+      setTimeout(() => flash(t('sp.floorArrive', { what: t('sp.' + sp.id + '.t') })), 900);
+    }
+
     /* ================= wall equipment in the free strips along both walls ================= */
     function fits(cx, cz, hw, hd) {
       if (cx - hw < ROOM.x0 + 0.2 || cx + hw > ROOM.x1 - 0.2 || cz - hd < ROOM.z0 + 0.3 || cz + hd > LOBBY_Z - 0.4) return false;
@@ -2557,6 +2647,7 @@
     buildLobby();
     furnishWalls();
     applyState();
+    floorSurprise();
     statusBoard(1.9, LOBBY_Z - 3.0, -0.35);
 
     /* ---------- High quality: real-time shadows from the key light, and laminar air-flow motes ---------- */
@@ -2846,7 +2937,7 @@
         const d = Math.hypot(dx, dz);
         if (d > it.r || (dx * fx + dz * fz) / Math.max(d, 0.001) <= 0.35) return;
         // the FOUP task targets win over people standing nearby
-        const score = d - (it.when ? 5 : 0);
+        const score = d - (it.when ? 5 : 0) - (it.priority && it.priority() ? 4 : 0);
         if (!best || score < best.score) best = { it, score };
       });
       return best ? best.it : null;
@@ -3734,6 +3825,7 @@
       followState: () => (follow ? { i: follow.i, moving: follow.moving } : null),
       inside: (id) => { if (id) openInside(id, null); return inside ? inside.id : null; },
       level: () => level,
+      surprise: () => (spBeacon ? { done: spBeacon.done, kind: spBeacon.tool.kind, x: spBeacon.beacon.position.x, z: spBeacon.beacon.position.z } : null),
       gfx: () => ({ quality, shadows: renderer.shadowMap.enabled, sunShadow: sun.castShadow, env: !!envTex }),
       idle: () => tools.filter((x) => x.g.userData.idle).map((x) => x.kind),
       stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })

@@ -473,7 +473,8 @@
 
   function readDecisions() {
     const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [], cowork: decisions ? decisions.cowork : null,
-      crisisChoice: decisions ? decisions.crisisChoice : '' };
+      crisisChoice: decisions ? decisions.crisisChoice : '',
+      surpriseChoice: decisions ? decisions.surpriseChoice : '', surpriseEarly: decisions ? decisions.surpriseEarly : false };
     $$('[data-key]').forEach((el) => {
       const k = el.dataset.key;
       if (k.indexOf('leg_') === 0) d.legMode[k.slice(4)] = el.value;
@@ -1050,8 +1051,15 @@
       if (rv.priceWar) chips.push('<span class="chip">' + esc(t('rv.priceWar')) + '</span>');
       if (state.quarter === rv.n3Quarter - 1) chips.push('<span class="chip soon">' + esc(t('rv.soon')) + '</span>');
     }
+    const fsp = !state.gameOver ? E.pendingSurprise(state) : null;
+    if (fsp) {
+      const done = decisions && decisions.surpriseEarly;
+      chips.push('<button type="button" class="chip ' + (done ? 'good' : 'soon') + ' sp-chip" data-walk="1">' +
+        esc(done ? t('sp.chipDone') : t('sp.chip', { fac: t('fac.' + E.SURPRISE_FLOOR[fsp.id].fac + '.name') })) + '</button>');
+    }
     if (state.difficulty && state.difficulty !== 'normal') chips.unshift('<span class="chip diff-' + state.difficulty + '">' + esc(t('df.' + state.difficulty)) + '</span>');
     $('#hud-events').innerHTML = chips.join('');
+    $$('#hud-events [data-walk]').forEach((b) => b.addEventListener('click', openFabWalk));
     $('#btn-lang').textContent = t('ui.langSwitch');
   }
 
@@ -1165,7 +1173,7 @@
     const parts = [1, 2].map((k) => E.forecast(state, state.quarter + k)).filter(Boolean).map((f) =>
       '<span class="fc"><i>Q' + f.quarter + '</i>GPU ' + cnt(f.gpu.lo) + '–' + cnt(f.gpu.hi) + ' · MCU ' + cnt(f.mcu.lo) + '–' + cnt(f.mcu.hi) + '</span>');
     if (!parts.length) return '';
-    return '<div class="forecast" title="' + esc(t('fc.note')) + '"><b>' + esc(t('fc.title')) + '</b>' + parts.join('') + '</div>';
+    return '<div class="forecast" title="' + esc(t('fc.note')) + '"><b>' + esc(t('fcx.title')) + '</b>' + parts.join('') + '</div>';
   }
 
   const openGroups = new Set();
@@ -1568,7 +1576,10 @@
     // a surprise interrupts the replay halfway: the first half uses the projection, the answer feeds the real quarter
     const sp = E.pendingSurprise(state);
     let firstHalf = 0;
-    if (sp) {
+    if (sp && decisions.surpriseEarly && sp.options.indexOf(decisions.surpriseChoice) >= 0) {
+      FX.toast('✅', t('sp.handledEarly', { what: t('sp.' + sp.id + '.t') }));
+    } else if (sp) {
+      decisions.surpriseEarly = false;
       const pre = playbackSteps(preview.report);
       firstHalf = 2;
       try { await FX.playQuarter(pre.slice(0, firstHalf), t('ui.skip')); } catch (e) { /* animation optional */ }
@@ -1576,6 +1587,7 @@
     }
     const report = E.resolveQuarter(state, decisions);
     decisions.surpriseChoice = '';
+    decisions.surpriseEarly = false;
     E.ONE_SHOT_KEYS.forEach((k) => { decisions[k] = 0; });
     decisions.gpuNode = state.gpuNode;
     decisions.gpuArch = state.gpuArch;
@@ -1600,6 +1612,23 @@
     }
     if (state.gameOver) { addRecord(state.outcome); showGameOver(); } else showQuarterReport(report);
     announce(META.evaluate({ state, report, over: state.gameOver }));
+  }
+
+  function floorSurprise() {
+    const sp = E.pendingSurprise(state);
+    if (!sp) return null;
+    const where = E.SURPRISE_FLOOR[sp.id];
+    return {
+      id: sp.id, fac: where.fac, kind: where.kind, def: sp.def,
+      handled: decisions.surpriseEarly ? decisions.surpriseChoice : null,
+      options: sp.options.map((k) => ({ key: k, cost: (E.SURPRISES[sp.id].options[k].cost || 0) * C.surpriseEarlyCost })),
+      onChoose: (k) => {
+        decisions.surpriseChoice = k;
+        decisions.surpriseEarly = true;
+        save();
+        renderHud();
+      }
+    };
   }
 
   /** Context for the first-person fab: machine counts, the plan's bottleneck and the active crisis. */
@@ -1640,7 +1669,9 @@
         eventNames: live.map((e) => t('ev.' + e.id + '.name')),
         hbmFill: gpuPkgLoad > 0 ? Math.min(1, state.packaging.hbm / gpuPkgLoad) : 1,
         hbmShort: !!st.packaging.gpu.hbmLimited,
-        installs: state.pendingInstalls.map((i) => ({ type: i.type, qty: i.qty, ready: i.readyQuarter }))
+        installs: state.pendingInstalls.map((i) => ({ type: i.type, qty: i.qty, ready: i.readyQuarter })),
+        // the quarter's pending surprise, so the floor can show it early
+        surprise: floorSurprise()
       },
       done: coworkDone,
       onBonus: (key, amount, task) => {
@@ -1731,7 +1762,7 @@
     if (!window.FabCharts) return '';
     const ctx = { t, cnt, money, w: window.innerWidth < 720 ? 400 : 560 };
     return '<div class="viz"><h3>' + esc(t('wf.title')) + '</h3>' + window.FabCharts.waterfall(r, ctx) + '</div>' +
-      '<div class="viz"><div class="viz-head"><h3>' + esc(t('fc.title')) + '</h3><div class="plan-tabs fc-tabs">' +
+      '<div class="viz"><div class="viz-head"><h3>' + esc(t('fcx.title')) + '</h3><div class="plan-tabs fc-tabs">' +
       ['gpu', 'mcu'].map((p, i) => '<button type="button" class="ptab' + (i === 0 ? ' on' : '') + '" data-fc="' + p + '">' + (p === 'gpu' ? 'GPU' : 'MCU') + '</button>').join('') +
       '</div></div><div class="fc-body" data-r="1">' + window.FabCharts.flow(r, 'gpu', ctx) + '</div></div>';
   }

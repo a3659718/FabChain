@@ -440,6 +440,12 @@ truck is stuck at customs, wafer sort shows a yield dip, a customer asks for a p
 seconds to pick one of two answers; if time runs out the cheaper, riskier one is taken. Surprises never show up in the
 projection, so you can only plan for them by keeping a little slack.
 
+**Catch it on the floor.** A surprise that is coming this quarter already shows in the 3D facilities: the top bar says
+which facility has an issue, the facility card in the chooser has a red *Issue on the floor* badge, and inside the
+facility the affected tool has a red beacon, a pulsing ring on the floor and its stack light in alarm (litho tool or grid
+dip → Taiwan fab; HBM truck → packaging house; yield dip or customer pull-in → test house). Walk up to it and choose an
+answer there: any fix costs half, the beacon turns green, and the quarter ends without the 10-second pop-up.
+
 ### Crisis decisions
 When a crisis starts, a red card at the top of the Quarter Plan asks how you respond. Pick one before ending the
 quarter (doing nothing is the default). Each option is played out on a copy of your game until the crisis ends, with

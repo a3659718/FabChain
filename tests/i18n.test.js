@@ -20,3 +20,19 @@ test('placeholders match between languages', () => {
   const bad = Object.keys(en).filter((k) => k in zh && holes(en[k]) !== holes(zh[k]));
   assert.deepEqual(bad, []);
 });
+
+test('no key is defined in two different string files (a later file would silently overwrite it)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const dir = path.join(__dirname, '..', 'js');
+  // intentional revisions: a later file updates an earlier text on purpose
+  const ALLOW = new Set(['fw.help', 'fw.helpTouch', 'mini.spc.why.beyond', 'mini.spc.why.run', 'mini.spc.why.trend', 'mini.spc.why.ok', 'fw.guide1', 'fw.guide5', 'coach.1']);
+  const seen = {};
+  const dup = [];
+  fs.readdirSync(dir).filter((f) => /^i18n.*\.js$/.test(f)).forEach((f) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const keys = new Set((src.match(/^\s*'([a-zA-Z0-9_.]+)':/gm) || []).map((m) => m.trim().slice(1, m.trim().indexOf("'", 1))));
+    keys.forEach((k) => { if (seen[k] && seen[k] !== f && !ALLOW.has(k)) dup.push(k + ' (' + seen[k] + ', ' + f + ')'); else seen[k] = f; });
+  });
+  assert.deepEqual(dup, []);
+});

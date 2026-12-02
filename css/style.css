@@ -1006,3 +1006,9 @@ body.map-small #map { max-height: 40vh; }
 .tr-icon.air circle { stroke: #22d3ee; }
 .tr-icon text { font-size: 12px; fill: #e2e8f0; }
 .tr-icon .tr-n { font: 700 10px var(--mono); fill: #9fb3cf; text-anchor: start; paint-order: stroke; stroke: rgba(7, 11, 20, 0.9); stroke-width: 3px; }
+
+/* surprise on the factory floor */
+.fw-fac-alarm { font: 700 11px var(--mono); color: #fecdd3; background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.6);
+  border-radius: 999px; padding: 1px 8px; align-self: flex-start; animation: pulse 1.4s ease-in-out infinite; }
+.fw-fac-alarm.done { color: #bbf7d0; background: rgba(34, 197, 94, 0.15); border-color: rgba(34, 197, 94, 0.5); animation: none; }
+button.chip.sp-chip { cursor: pointer; font: inherit; }

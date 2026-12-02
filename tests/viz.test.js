@@ -66,3 +66,22 @@ test('surprises: seeded, never in projections, the chosen option is paid and log
     ['t', 'd'].concat(Object.keys(E.SURPRISES[id].options)).forEach((k) => ['en', 'zh-TW'].forEach((lang) => assert.ok(I.STRINGS[lang]['sp.' + id + '.' + k], lang + ' sp.' + id + '.' + k)));
   });
 });
+
+test('a surprise handled early on the floor costs half and skips nothing else', () => {
+  let s = null;
+  let sp = null;
+  for (let seed = 1; seed < 200; seed++) {
+    s = E.newGame({ scenario: 'standard', seed });
+    E.resolveQuarter(s, E.suggestedDecisions());
+    sp = E.pendingSurprise(s);
+    if (sp && E.SURPRISES[sp.id].options[sp.options[0]].cost) break;
+  }
+  const k = sp.options[0];
+  const full = E.resolveQuarter(E.cloneState(s), Object.assign(E.suggestedDecisions(), { surpriseChoice: k }));
+  const early = E.resolveQuarter(E.cloneState(s), Object.assign(E.suggestedDecisions(), { surpriseChoice: k, surpriseEarly: true }));
+  const cost = E.SURPRISES[sp.id].options[k].cost;
+  assert.equal(full.costs.crisis - early.costs.crisis, cost * E.CONFIG.surpriseEarlyCost);
+  assert.ok(early.surprise.early && !full.surprise.early);
+  assert.ok(E.SURPRISE_FLOOR[sp.id] && E.SURPRISE_FLOOR[sp.id].fac);
+  Object.keys(E.SURPRISES).forEach((id) => assert.ok(E.SURPRISE_FLOOR[id], 'floor place for ' + id));
+});

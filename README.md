@@ -81,6 +81,10 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![A voltage dip needs an answer within 10 seconds](docs/screenshots/surprise.png) | ![Stock gauges on the nodes and ship and plane icons on the shipping lanes](docs/screenshots/map-gauges.png) |
 
+| Alarm on the factory floor · 廠內警報 | Handle it early for half price · 提前處理半價 |
+|---|---|
+| ![A red beacon over a furnace with its stack light in alarm](docs/screenshots/floor-alarm.png) | ![Handling the voltage dip at the tool: backup power at half price](docs/screenshots/floor-alarm-dialog.png) |
+
 | Phone: chip flow · 手機：晶片流向 |
 |---|
 | <img src="docs/screenshots/phone-flow-zh.png" width="240" alt="Chip flow chart on a phone"> |
