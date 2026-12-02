@@ -302,7 +302,7 @@
     const host = $('#control-cards');
     let html = '';
     CARDS.forEach((card) => {
-      html += '<div class="card" data-node="' + card.node + '"><h3>' + ICO.icon(ICO.NODE_ICON[card.node], 'card-ico ' + card.node) +
+      html += '<div class="card" data-node="' + card.node + '" data-group="' + (['equipment', 'logistics', 'finance'].indexOf(card.node) >= 0 ? 'ops' : 'prod') + '"><h3>' + ICO.icon(ICO.NODE_ICON[card.node], 'card-ico ' + card.node) +
         esc(t(CARD_TITLE[card.node])) + '<small>' + esc(CARD_SUB[card.node]) + '</small></h3>';
       if (card.node === 'equipment') html += '<button type="button" class="linkbtn" data-showroom="euv">' + esc(t('ui.viewMachines')) + ' →</button>';
       if (card.node === 'materials') html += '<button type="button" class="linkbtn mat" data-showroom="wafer">' + esc(t('ui.viewMaterials')) + ' →</button>';
@@ -1060,7 +1060,7 @@
       7: () => $('.card[data-node=finance]'), 8: () => $('.card[data-node=packaging]'), 9: () => $('.forecast'),
       10: () => $('.card[data-node=fab] [data-walk]'), 11: () => $('#btn-more')
     };
-    return map[q] ? map[q]() : null;
+    return map[q] ? revealCard(map[q]()) : null;
   }
 
   function tourLabels() {
@@ -1080,9 +1080,9 @@
         tryText: t('tour.orders.try')
       }),
       step('forecast', () => $('.forecast') || $('#sec-orders')),
-      step('cards', () => $('.card[data-node=design]')),
-      step('fab', () => $('.card[data-node=fab]')),
-      step('packaging', () => $('.card[data-node=packaging]')),
+      step('cards', () => revealCard($('.card[data-node=design]'))),
+      step('fab', () => revealCard($('.card[data-node=fab]'))),
+      step('packaging', () => revealCard($('.card[data-node=packaging]'))),
       step('example', () => $('#btn-example')),
       step('end', () => (window.innerWidth <= 1180 ? $('#bottombar') : $('.projection'))),
       step('more', () => $('#btn-more')),
@@ -1222,6 +1222,7 @@
     }));
     const offers = state.orders.filter((o) => o.status === 'offer').length;
     $('#orders-hint').textContent = offers ? t('ui.offersHint', { n: offers }) : '';
+    $$('.stab[data-stab=orders]').forEach((b) => { b.textContent = t('lay.orders') + (offers ? ' · ' + offers : ''); });
   }
 
   /** Side-by-side "sign vs decline" over the offer's whole delivery window. */
@@ -1411,10 +1412,40 @@
     }));
   }
 
+  /* ---------- layout controls: plan tabs, Orders/Log switch, map size ---------- */
+  const LAYOUT_KEY = 'fabchain_layout';
+  const layoutPrefs = (() => { try { return Object.assign({ ptab: 'all', stab: 'orders', map: 'small' }, JSON.parse(store.get(LAYOUT_KEY) || '{}')); } catch (e) { return { ptab: 'all', stab: 'orders', map: 'small' }; } })();
+  function saveLayout() { store.set(LAYOUT_KEY, JSON.stringify(layoutPrefs)); }
+  function renderLayoutControls() {
+    const cards = $('#control-cards');
+    ['all', 'prod', 'ops'].forEach((k) => cards.classList.toggle('show-' + k, layoutPrefs.ptab === k));
+    $$('.ptab').forEach((b) => {
+      b.textContent = t('lay.ptab.' + b.dataset.ptab);
+      b.classList.toggle('on', b.dataset.ptab === layoutPrefs.ptab);
+      b.setAttribute('aria-selected', b.dataset.ptab === layoutPrefs.ptab ? 'true' : 'false');
+    });
+    document.body.classList.toggle('stab-log', layoutPrefs.stab === 'log');
+    const offers = state ? state.orders.filter((o) => o.status === 'offer').length : 0;
+    $$('.stab').forEach((b) => {
+      b.textContent = b.dataset.stab === 'orders' ? t('lay.orders') + (offers ? ' · ' + offers : '') : t('lay.log');
+      b.classList.toggle('on', b.dataset.stab === layoutPrefs.stab);
+    });
+    document.body.classList.toggle('map-small', layoutPrefs.map === 'small');
+    $('#btn-mapsize').textContent = layoutPrefs.map === 'small' ? t('lay.mapBig') : t('lay.mapSmall');
+  }
+  /** Bring a control into view: switch to the plan tab that holds it. */
+  function revealCard(el) {
+    const card = el && el.closest ? el.closest('.card[data-group]') : null;
+    if (card && layoutPrefs.ptab !== 'all' && card.dataset.group !== layoutPrefs.ptab) { layoutPrefs.ptab = 'all'; saveLayout(); renderLayoutControls(); }
+    if (el && el.closest && el.closest('.log') && layoutPrefs.stab !== 'log') { layoutPrefs.stab = 'log'; renderLayoutControls(); }
+    return el;
+  }
+
   function renderAll() {
     fillSelects();
     writeDecisions(decisions, true);
     renderSimple();
+    renderLayoutControls();
     renderHud();
     renderCoach();
     renderLog();
@@ -1854,6 +1885,9 @@
     $('#btn-more').addEventListener('click', showMore);
     $('#btn-example').addEventListener('click', showExample);
     $('#btn-simple').addEventListener('click', () => setSimple(!isSimple()));
+    $$('.ptab').forEach((b) => b.addEventListener('click', () => { layoutPrefs.ptab = b.dataset.ptab; saveLayout(); renderLayoutControls(); }));
+    $$('.stab').forEach((b) => b.addEventListener('click', () => { layoutPrefs.stab = b.dataset.stab; saveLayout(); renderLayoutControls(); }));
+    $('#btn-mapsize').addEventListener('click', () => { layoutPrefs.map = layoutPrefs.map === 'small' ? 'big' : 'small'; saveLayout(); renderLayoutControls(); });
     $('#btn-lang').addEventListener('click', () => { I18N.setLang(I18N.getLang() === 'zh-TW' ? 'en' : 'zh-TW'); rebuildUi(); });
     $('#btn-end-mobile').addEventListener('click', endQuarter);
     $('#coach-hide').addEventListener('click', () => { store.set(COACH_KEY, '1'); renderCoach(); });

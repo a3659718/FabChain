@@ -88,6 +88,15 @@ The full rules and numbers. For screenshots and a quick start see the [README](.
   games it averages about 1,725 points (mostly B, some A); research, 3 nm and better packaging routes can beat it.
 - **? on every field:** what it does, how to decide and typical values.
 
+### Screen layout
+- **Action bar:** projected net profit, the warning count and **End Quarter** float at the bottom on every screen size.
+- **Plan tabs:** All · Production (design, materials, fab, packaging, test) · Equipment, logistics and finance. Cards flow
+  in columns so short cards leave no gaps.
+- **Orders / Log:** on desktop the two share the right column; switch with the tabs in its header (the Orders tab shows
+  how many offers are waiting).
+- **Map size:** *Smaller map* / *Larger map* in the map header (1181–1559 px wide). From 1560 px the map and the node
+  inspector sit beside the plan and orders get the whole right column.
+
 ### Other controls
 - **⋯ menu:** guided tour, charts, achievements, records, glossary, copy a challenge link, export or import a save.
 - **Walk the fabs:** the link on the Fab card or Fab node opens the [3D facility walk](#the-3d-facility-walk).

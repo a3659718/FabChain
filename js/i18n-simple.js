@@ -8,6 +8,8 @@
 
   Object.assign(S.en, {
     'sm.on': 'Simple mode: on', 'sm.off': 'Simple mode: off',
+    'lay.ptab.all': 'All', 'lay.ptab.prod': 'Production', 'lay.ptab.ops': 'Equipment · logistics · finance',
+    'lay.orders': 'Orders', 'lay.log': 'Log', 'lay.mapBig': 'Larger map', 'lay.mapSmall': 'Smaller map',
     'sm.tip': 'Simple mode shows only wafer starts and materials; masks, equipment, packaging, testing, shipping and spot sales follow the example plan.',
     'sm.note': '<b>Simple mode.</b> You choose the orders, wafer starts and materials. Masks, equipment, packaging, testing, shipping and spot sales follow the example plan every quarter.',
     'sm.see': 'See what it chose', 'sm.full': 'Switch to full mode',
@@ -74,6 +76,8 @@
 
   Object.assign(S['zh-TW'], {
     'sm.on': '簡易模式：開', 'sm.off': '簡易模式：關',
+    'lay.ptab.all': '全部', 'lay.ptab.prod': '生產', 'lay.ptab.ops': '設備・物流・財務',
+    'lay.orders': '訂單', 'lay.log': '紀錄', 'lay.mapBig': '放大地圖', 'lay.mapSmall': '縮小地圖',
     'sm.tip': '簡易模式只顯示投片與材料；光罩、設備、封裝、測試、運輸與現貨銷售都照範例計畫。',
     'sm.note': '<b>簡易模式。</b>你只要決定接單、投片和材料；光罩、設備、封裝、測試、運輸與現貨銷售每季都照範例計畫。',
     'sm.see': '看範例選了什麼', 'sm.full': '切換到完整模式',

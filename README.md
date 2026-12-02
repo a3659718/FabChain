@@ -108,13 +108,9 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 
 ### 3D facility walk · 3D 廠區
 
-| New lighting (High quality) · 新光影（高畫質） | Before · 改版前 |
+| New lighting (High quality) · 新光影（高畫質） | Detailed EUV scanner · 精緻版 EUV |
 |---|---|
-| ![Fab aisle with shadows, a T-bar ceiling, panelled walls and falling air-flow motes](docs/screenshots/fab3d-lighting.png) | ![The same aisle before: flat light, no ceiling, tools floating](docs/screenshots/fab3d-lighting-before.png) |
-
-| Detailed EUV scanner · 精緻版 EUV | The old block model · 舊版方塊模型 |
-|---|---|
-| ![EUV with rounded shells, accent band, plinth, source module, pipes to the ceiling and a tilted operator panel](docs/screenshots/tool-euv.png) | ![The previous EUV: two plain blocks](docs/screenshots/tool-euv-before.png) |
+| ![Fab aisle with shadows, a T-bar ceiling, panelled walls and falling air-flow motes](docs/screenshots/fab3d-lighting.png) | ![EUV with rounded shells, accent band, plinth, source module, pipes to the ceiling and a tilted operator panel](docs/screenshots/tool-euv.png) |
 
 | Detailed etch cluster tool · 精緻版蝕刻機 | Detailed CoWoS bonder · 精緻版 CoWoS 接合機 |
 |---|---|
@@ -136,9 +132,9 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![E-beam writers with segmented columns, HV cables and framed glass](docs/screenshots/tool-ebeam.png) | ![TC stackers in framed enclosures with a fan-filter unit and a die magazine](docs/screenshots/tool-stack.png) |
 
-| Detailed people · 精緻人物 | Before · 改版前 |
-|---|---|
-| ![Operator with a reflective face shield, shaped hood, zip seam, nitrile gloves and knee boots](docs/screenshots/tool-person.png) | ![The previous operator: capsule body and a flat visor](docs/screenshots/tool-person-before.png) |
+| Detailed people · 精緻人物 |
+|---|
+| <img src="docs/screenshots/tool-person.png" width="480" alt="Operator with a reflective face shield, shaped hood, zip seam, nitrile gloves and knee boots"> |
 
 | Gowning room and air shower · 更衣室與風淋室 | Wall equipment and back aisle · 牆邊設備與後方走道 |
 |---|---|

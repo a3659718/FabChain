@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=48">
+  <link rel="stylesheet" href="css/style.css?v=51">
 </head>
 <body>
   <header class="hud">
@@ -72,6 +72,7 @@
     <section class="panel map-panel" id="sec-map">
       <div class="panel-head">
         <h2 data-i18n="ui.mapTitle"></h2>
+        <button type="button" id="btn-mapsize" class="btn ghost small map-size"></button>
         <div class="legend">
           <span><i class="lg air"></i><span data-i18n="ui.legendAir"></span></span>
           <span><i class="lg sea"></i><span data-i18n="ui.legendSea"></span></span>
@@ -88,12 +89,13 @@
       <section class="panel orders" id="sec-orders">
         <div class="panel-head">
           <h2 data-i18n="ui.ordersTitle"></h2>
+          <div class="side-tabs" role="tablist"><button type="button" class="stab on" data-stab="orders" role="tab"></button><button type="button" class="stab" data-stab="log" role="tab"></button></div>
           <span id="orders-hint" class="muted"></span>
         </div>
         <div id="orders-list" class="orders-list"></div>
       </section>
       <section class="panel log" id="sec-log">
-        <div class="panel-head"><h2 data-i18n="ui.logTitle"></h2></div>
+        <div class="panel-head"><h2 data-i18n="ui.logTitle"></h2><div class="side-tabs" role="tablist"><button type="button" class="stab" data-stab="orders" role="tab"></button><button type="button" class="stab on" data-stab="log" role="tab"></button></div></div>
         <ol id="event-log"></ol>
       </section>
     </aside>
@@ -103,6 +105,7 @@
         <h2 data-i18n="ui.planTitle"></h2>
         <button type="button" id="btn-example" class="btn small example-btn" data-i18n="ex.button"></button>
         <button type="button" id="btn-simple" class="btn small ghost simple-btn" aria-pressed="false"></button>
+        <div class="plan-tabs" role="tablist"><button type="button" class="ptab" data-ptab="all"></button><button type="button" class="ptab" data-ptab="prod"></button><button type="button" class="ptab" data-ptab="ops"></button></div>
         <span class="muted plan-hint" data-i18n="ui.planHint"></span>
       </div>
       <div class="crisis-card hidden" id="crisis-card" role="group" aria-labelledby="crisis-title"></div>
@@ -127,30 +130,30 @@
   </div>
   <input type="file" id="import-file" accept="application/json,.json" class="hidden">
 
-  <script src="js/i18n.js?v=48"></script>
-  <script src="js/i18n-extra.js?v=48"></script>
-  <script src="js/i18n-round3.js?v=48"></script>
-  <script src="js/i18n-guide.js?v=48"></script>
-  <script src="js/i18n-tour.js?v=48"></script>
-  <script src="js/i18n-fab.js?v=48"></script>
-  <script src="js/i18n-fab2.js?v=48"></script>
-  <script src="js/i18n-regions.js?v=48"></script>
-  <script src="js/i18n-ai.js?v=48"></script>
-  <script src="js/i18n-simple.js?v=48"></script>
-  <script src="js/i18n-crisis.js?v=48"></script>
-  <script src="js/i18n-learn.js?v=48"></script>
-  <script src="js/icons.js?v=48"></script>
-  <script src="js/art.js?v=48"></script>
-  <script src="js/engine.js?v=48"></script>
-  <script src="js/fx.js?v=48"></script>
-  <script src="js/meta.js?v=48"></script>
-  <script src="js/guide.js?v=48"></script>
-  <script src="js/terms.js?v=48"></script>
-  <script src="js/tour.js?v=48"></script>
-  <script src="js/learn.js?v=48"></script>
-  <script src="js/explain.js?v=48"></script>
-  <script src="js/fab3d-inside.js?v=48"></script>
-  <script src="js/fab3d.js?v=48"></script>
-  <script src="js/ui.js?v=48"></script>
+  <script src="js/i18n.js?v=51"></script>
+  <script src="js/i18n-extra.js?v=51"></script>
+  <script src="js/i18n-round3.js?v=51"></script>
+  <script src="js/i18n-guide.js?v=51"></script>
+  <script src="js/i18n-tour.js?v=51"></script>
+  <script src="js/i18n-fab.js?v=51"></script>
+  <script src="js/i18n-fab2.js?v=51"></script>
+  <script src="js/i18n-regions.js?v=51"></script>
+  <script src="js/i18n-ai.js?v=51"></script>
+  <script src="js/i18n-simple.js?v=51"></script>
+  <script src="js/i18n-crisis.js?v=51"></script>
+  <script src="js/i18n-learn.js?v=51"></script>
+  <script src="js/icons.js?v=51"></script>
+  <script src="js/art.js?v=51"></script>
+  <script src="js/engine.js?v=51"></script>
+  <script src="js/fx.js?v=51"></script>
+  <script src="js/meta.js?v=51"></script>
+  <script src="js/guide.js?v=51"></script>
+  <script src="js/terms.js?v=51"></script>
+  <script src="js/tour.js?v=51"></script>
+  <script src="js/learn.js?v=51"></script>
+  <script src="js/explain.js?v=51"></script>
+  <script src="js/fab3d-inside.js?v=51"></script>
+  <script src="js/fab3d.js?v=51"></script>
+  <script src="js/ui.js?v=51"></script>
 </body>
 </html>
