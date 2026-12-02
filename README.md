@@ -128,6 +128,14 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![Prober with a head plate, finned test head on a manipulator and a cassette loader](docs/screenshots/tool-prober.png) | ![Final-test cell with a finned test head, cable bundle, handler trays and glass sides](docs/screenshots/tool-ft.png) |
 
+| Molding press · 封膠壓機 | Wet bench · 濕式清洗台 |
+|---|---|
+| ![Molding press with a hydraulic cylinder, light-curtain posts and utility pipes](docs/screenshots/tool-press.png) | ![Wet bench with a glass sash, exhaust ducts and chemical lines](docs/screenshots/tool-wet.png) |
+
+| E-beam mask writer · 電子束寫入機 | HBM stacker · HBM 堆疊機 |
+|---|---|
+| ![E-beam writers with segmented columns, HV cables and framed glass](docs/screenshots/tool-ebeam.png) | ![TC stackers in framed enclosures with a fan-filter unit and a die magazine](docs/screenshots/tool-stack.png) |
+
 | Detailed people · 精緻人物 | Before · 改版前 |
 |---|---|
 | ![Operator with a reflective face shield, shaped hood, zip seam, nitrile gloves and knee boots](docs/screenshots/tool-person.png) | ![The previous operator: capsule body and a flat visor](docs/screenshots/tool-person-before.png) |

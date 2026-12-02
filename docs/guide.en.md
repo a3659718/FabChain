@@ -187,7 +187,11 @@ high-voltage cage, curved analyser magnet, insulator-ring acceleration column, e
 plate, probe card, finned test head on a manipulator, cassette loader) and the ATE (mainframe with blinking channel LEDs;
 final-test cell with a docked test head, cable bundle, handler trays and glass sides) are detailed too. People wear shaped
 hoods with a reflective face shield and mask, a coverall with a zip seam, nitrile gloves and knee boots, and swing their
-arms and legs from the shoulder and hip; people carrying something keep their arms forward. Repeated small objects
+arms and legs from the shoulder and hip; people carrying something keep their arms forward. Every other tool is detailed as well: the DUV scanner (excimer laser
+duct and illuminator), wet bench (glass sash, exhaust ducts, chemical lines), metrology tools, stocker (crane, OHT port),
+dicing saws and the laser groover, reflow oven (exhaust stacks, zone displays, conveyor rails), underfill dispenser,
+molding press (hydraulic cylinder, light curtains, resin feeder), MR-MUF line, e-beam mask writers (segmented column, HV
+cable, pumps), mask inspectors (enclosure with a fan-filter unit), wafer grinder and HBM stackers. Repeated small objects
 (ceiling filter units, lobby lights, lockers, suits on racks, air-shower nozzles) are drawn as instanced meshes, so the
 detailed fab still renders fewer objects than before. Add `?detail=0` to the address to see the simple block models.
 

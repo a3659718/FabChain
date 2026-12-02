@@ -671,6 +671,61 @@
       seam: M(0xb6c0cc), panelFrame: M(0x334155, { roughness: 0.4 })
     };
 
+    /**
+     * Detail a block-built tool in place: large white/grey boxes become rounded shells, big glass boxes get a steel
+     * frame, and the main body gets a plinth, an accent band, a front grille, door seams with handles, utility pipes
+     * at the back up to the ceiling and a warning label. o.pipes = number of pipes (default 3).
+     */
+    function refine(g, o) {
+      if (!DETAIL) return g;
+      o = o || {};
+      let base = null;
+      g.children.slice().forEach((m) => {
+        if (!m.isMesh || !m.geometry || m.geometry.type !== 'BoxGeometry') return;
+        const P = m.geometry.parameters;
+        const x = m.position.x;
+        const y = m.position.y;
+        const z = m.position.z;
+        if ((m.material === MAT.white || m.material === MAT.white2 || m.material === MAT.grey) && P.width >= 0.9 && P.depth >= 0.9 && P.height >= 0.5) {
+          const r = rbox(P.width, P.height, P.depth, Math.min(0.14, P.width * 0.07, P.depth * 0.07), m.material === MAT.white ? DM.shell : DM.shell2, x, y, z);
+          g.remove(m);
+          g.add(r);
+          if (!base || P.width * P.depth > base.w * base.d) base = { w: P.width, d: P.depth, h: P.height, x, y, z };
+        } else if (m.material === MAT.clearGlass && P.width >= 0.8 && P.height >= 0.4 && P.depth >= 0.8) {
+          const hw = P.width / 2;
+          const hd = P.depth / 2;
+          const hh = P.height / 2;
+          [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(([a, b]) => g.add(box(0.05, P.height, 0.05, DM.steel, x + a, y, z + b)));
+          [-hh, hh].forEach((c) => {
+            g.add(box(P.width, 0.04, 0.05, DM.steel, x, y + c, z - hd));
+            g.add(box(P.width, 0.04, 0.05, DM.steel, x, y + c, z + hd));
+            g.add(box(0.05, 0.04, P.depth, DM.steel, x - hw, y + c, z));
+            g.add(box(0.05, 0.04, P.depth, DM.steel, x + hw, y + c, z));
+          });
+        }
+      });
+      if (!base) return g;
+      const bottom = base.y - base.h / 2;
+      const top = base.y + base.h / 2;
+      const front = base.z + base.d / 2 + 0.012;
+      if (bottom < 0.05) g.add(box(base.w + 0.12, 0.08, base.d + 0.12, MAT.dark, base.x, 0.04, base.z));
+      g.add(box(base.w + 0.02, 0.07, base.d + 0.02, DM.accent, base.x, Math.min(top - 0.06, 1.0), base.z));
+      g.add(box(base.w * 0.5, Math.min(0.28, base.h * 0.3), 0.02, DM.grille, base.x - base.w * 0.15, bottom + 0.22, front));
+      g.add(box(Math.min(0.32, base.w * 0.2), 0.16, 0.01, DM.warn, base.x - base.w / 2 + 0.3, Math.min(top - 0.25, 1.6), front));
+      const sideX = base.x + base.w / 2 + 0.011;
+      [-0.25, 0.25].forEach((k) => {
+        g.add(box(0.015, Math.min(0.8, base.h * 0.7), 0.015, DM.seam, sideX, bottom + Math.min(0.8, base.h * 0.7) / 2 + 0.1, base.z + k * base.d));
+        g.add(box(0.03, 0.16, 0.04, DM.handle, sideX + 0.01, bottom + 0.55, base.z + k * base.d + 0.18));
+      });
+      const n = o.pipes == null ? 3 : o.pipes;
+      const mats = [DM.pipeB, DM.steel, DM.pipeY, DM.pipeG];
+      for (let i = 0; i < n; i++) {
+        const px = base.x - base.w / 2 + 0.2 + i * 0.14;
+        g.add(pipe(new THREE.Vector3(px, top, base.z - base.d / 2 + 0.15), new THREE.Vector3(px, ROOM.h, base.z - base.d / 2 + 0.15), 0.035, mats[i % mats.length]));
+      }
+      return g;
+    }
+
     /* EUV scanner, detailed: main body on a plinth, source module behind, beam duct, pipes and pumps, wafer handler in front */
     function euvToolDetailed() {
       const g = new THREE.Group();
@@ -770,6 +825,14 @@
       screen(g, 0.5, 0.3, 0.75, 1.65, 1.512);
       loadPorts(g, 2, 1.2, 1.85, [false, true]);
       stackLight(g, 1.05, 2.2, 1.2, 'run');
+      if (DETAIL) {
+        g.add(cyl(0.46, 0.12, DM.steel, 24, -0.2, 2.25, -0.3));
+        g.add(cyl(0.3, 0.3, DM.shell2, 20, -0.2, 3.3, -0.3));
+        g.add(rbox(0.9, 0.5, 0.7, 0.06, DM.shell2, 0.55, 2.47, -0.5));
+        for (let i = 0; i < 5; i++) { const b = cyl(0.16, 0.05, DM.bellows, 16, 0.7, 1.5, -1.55 - i * 0.07); b.rotation.x = Math.PI / 2; g.add(b); }
+        g.add(box(0.02, 0.5, 0.6, DM.grille, 1.16, 0.5, -2.0));
+        refine(g, { pipes: 3 });
+      }
       return g;
     }
     /* Etch / deposition cluster tool, detailed: EFEM with FFU in front, load locks, hexagonal vacuum transfer chamber,
@@ -877,6 +940,12 @@
       screen(g, 0.9, 0.55, 0, 1.25, 0.911);
       loadPorts(g, 1, 0.6, 1.15, [true]);
       stackLight(g, 0.75, 1.6, 0.6, 'run');
+      if (DETAIL) {
+        g.add(rbox(0.6, 0.55, 0.6, 0.06, DM.shell2, -0.35, 1.88, -0.3));
+        g.add(cyl(0.09, 0.4, MAT.dark, 14, -0.35, 1.45, -0.05));
+        g.add(box(1.6, 0.06, 1.6, DM.grille, 0, 1.62, 0));
+        refine(g, { pipes: 2 });
+      }
       return g;
     }
     const padTex = canvasTex(THREE, 128, 128, (g, w, h) => {
@@ -987,6 +1056,14 @@
       carrier.add(box(0.5, 0.32, 0.45, MAT.foup, 0, -0.05, 0));
       g.add(carrier);
       screen(g, 0.6, 0.3, 2.3, 0.6, 0.661);
+      if (DETAIL) {
+        g.add(box(6, 0.9, 0.03, MAT.clearGlass, 0, 1.6, 0.66));
+        [-3, -1.5, 0, 1.5, 3].forEach((x) => g.add(box(0.04, 0.95, 0.05, DM.steel, x, 1.6, 0.66)));
+        [-2, 0, 2].forEach((x) => g.add(pipe(new THREE.Vector3(x, 2.65, -0.3), new THREE.Vector3(x, ROOM.h, -0.3), 0.12, DM.steel)));
+        [DM.pipeB, DM.pipeY, DM.pipeG, M(0xf97316)].forEach((mt, i) => g.add(pipe(new THREE.Vector3(-2.7 + i * 0.12, 0.9, -0.62), new THREE.Vector3(-2.7 + i * 0.12, ROOM.h, -0.62), 0.03, mt)));
+        g.add(box(6.02, 0.06, 1.32, DM.accent, 0, 2.36, 0));
+        refine(g, { pipes: 0 });
+      }
       anim(g, (dt, time) => {
         const cycle = (time * 0.18) % 1;
         const slot = Math.min(4, Math.floor(cycle * 5));
@@ -1260,6 +1337,14 @@
       stocker.add(box(1.4, 2.2, 0.02, MAT.glass, 0, 1.8, 1.31));
       for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) stocker.add(box(0.32, 0.28, 0.05, MAT.foup, -0.42 + c * 0.42, 1.0 + r * 0.5, 1.29));
       stocker.add(box(0.6, 0.9, 0.5, MAT.white2, 0, 0.45, 1.6));
+      if (DETAIL) {
+        [-0.72, 0.72].forEach((x) => stocker.add(box(0.05, 2.25, 0.05, DM.steel, x, 1.8, 1.32)));
+        stocker.add(box(0.1, 3.0, 0.1, DM.steel, 0.9, 1.6, 1.0));
+        stocker.add(box(0.5, 0.1, 0.4, MAT.orange, 0.65, 2.4, 1.0));
+        stocker.add(rbox(0.9, 0.18, 0.9, 0.06, DM.shell2, 0, 3.49, 0.4));
+        stocker.add(box(0.6, 0.3, 0.02, MAT.dark, 0, 0.9, 1.851));
+        refine(stocker, { pipes: 2 });
+      }
       place(stocker, 6.2, 1.4, 'right', 'stocker');
       // etch / deposition cluster tools
       const etch = [];
@@ -1430,6 +1515,12 @@
         g.add(spray);
         screen(g, 0.5, 0.3, 0.55, 0.65, 0.961);
         stackLight(g, 0.8, 1.6, 0.7, 'run');
+        if (DETAIL) {
+          g.add(cyl(0.12, 0.25, DM.steel, 16, 0, 1.75, 0));
+          g.add(pipe(new THREE.Vector3(0.12, 1.62, 0), new THREE.Vector3(0.35, 1.62, -0.6), 0.02, DM.pipeB));
+          g.add(rbox(0.5, 0.8, 0.4, 0.05, DM.shell2, -0.7, 0.4, 1.15));
+          refine(g, { pipes: 2 });
+        }
         anim(g, (dt, time) => { blade.rotation.x += dt * 30; chuck.position.x = Math.sin(time * 0.9) * 0.3; chuck.position.z = Math.floor((time * 0.9) / Math.PI) % 6 * 0.08 - 0.2; });
         return g;
       };
@@ -1442,6 +1533,11 @@
       laser.add(beam);
       screen(laser, 0.5, 0.3, 0.6, 0.55, 1.111);
       anim(laser, (dt, time) => { beam.visible = Math.sin(time * 14) > -0.3; beam.position.x = Math.sin(time * 1.5) * 0.4; });
+      if (DETAIL) {
+        laser.add(rbox(0.7, 0.5, 0.6, 0.05, DM.panelFrame, -0.5, 1.85, -0.6));
+        laser.add(cyl(0.06, 0.3, DM.steel, 12, 0, 1.75, 0.6));
+        refine(laser, { pipes: 2 });
+      }
       place(laser, 5.8, -4.6, 'right', 'laser');
       // chip-on-wafer bonders: gantry + bond head picking dies from a tray onto the interposer wafer
       /* chip-on-wafer bonder, detailed: machine base with doors, glass hood with FFU, linear-rail gantry with a cable chain,
@@ -1566,6 +1662,13 @@
       }
       screen(oven, 0.6, 0.35, 2.4, 0.55, 0.661);
       anim(oven, (dt) => { pkgs.forEach((p) => { p.position.x += dt * 0.6; if (p.position.x > 3.8) p.position.x -= 7.6; }); });
+      if (DETAIL) {
+        [-1.8, 1.8].forEach((x) => { oven.add(cyl(0.14, 0.3, DM.steel, 16, x, 1.6, -0.2)); oven.add(pipe(new THREE.Vector3(x, 1.75, -0.2), new THREE.Vector3(x, ROOM.h, -0.2), 0.12, DM.steel)); });
+        [-0.32, 0.32].forEach((z) => oven.add(box(7.6, 0.04, 0.04, DM.steel, 0, 0.56, z)));
+        for (let i = 0; i < 5; i++) oven.add(box(0.3, 0.14, 0.02, M(0x0f172a, { emissive: 0xff7a1a, emissiveIntensity: 0.25 }), -2.4 + i * 1.2, 1.32, 0.66));
+        oven.add(pipe(new THREE.Vector3(2.8, 1.45, -0.5), new THREE.Vector3(2.8, ROOM.h, -0.5), 0.04, DM.pipeG));
+        refine(oven, { pipes: 0 });
+      }
       place(oven, 6.3, -18, 'right', 'reflow');
       // underfill dispenser
       const uf = new THREE.Group();
@@ -1587,6 +1690,11 @@
         const j = (i + 1) % 4;
         needle.position.set(p[i][0] + (p[j][0] - p[i][0]) * s, 1.18, p[i][1] + (p[j][1] - p[i][1]) * s);
       });
+      if (DETAIL) {
+        uf.add(cyl(0.05, 0.3, M(0xe2e8f0, { transparent: true, opacity: 0.7 }), 12, 0.7, 1.75, -0.6));
+        uf.add(rbox(1.9, 0.12, 1.9, 0.06, DM.shell2, 0, 2.0, -0.1));
+        refine(uf, { pipes: 2 });
+      }
       place(uf, -5.9, -17.4, 'left', 'uf');
       // molding press
       const press = new THREE.Group();
@@ -1599,6 +1707,15 @@
       screen(press, 0.5, 0.3, 0.6, 0.55, 1.011);
       stackLight(press, 1.0, 3.25, 0.8, 'run');
       anim(press, (dt, time) => { const k = 0.5 - 0.5 * Math.cos(time * 0.8); platen.position.y = 1.25 + (1 - k) * 1.1; });
+      if (DETAIL) {
+        press.add(cyl(0.3, 0.6, DM.steel, 20, 0, 3.55, 0));
+        press.add(cyl(0.12, 0.3, DM.shell2, 14, 0, 3.95, 0));
+        [-1.05, 1.05].forEach((x) => { press.add(box(0.06, 1.3, 0.06, M(0xfacc15), x, 1.65, 1.05)); press.add(box(0.03, 1.2, 0.02, M(0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.6 }), x, 1.65, 1.08)); });
+        press.add(box(1.5, 0.08, 1.3, DM.steel, 0, 1.08, 0));
+        press.add(rbox(0.6, 0.9, 0.6, 0.06, DM.shell2, 1.45, 0.45, -0.4));
+        press.add(pipe(new THREE.Vector3(-0.9, 3.25, -0.8), new THREE.Vector3(-0.9, ROOM.h, -0.8), 0.05, DM.pipeY));
+        refine(press, { pipes: 2 });
+      }
       place(press, -5.9, -24.0, 'left', 'mold');
       // CoWoS showcase on a turntable
       const show = new THREE.Group();
@@ -1606,7 +1723,9 @@
       const model = new THREE.Group();
       model.add(box(1.4, 0.08, 1.4, MAT.green, 0, 0, 0));
       const ballGeo = new THREE.SphereGeometry(0.025, 6, 6);
-      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const ball = new THREE.Mesh(ballGeo, MAT.metal); ball.position.set(-0.6 + i * 0.15, -0.06, -0.6 + j * 0.15); model.add(ball); }
+      const balls = [];
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) balls.push([-0.6 + i * 0.15, -0.06, -0.6 + j * 0.15]);
+      instances(ballGeo, MAT.metal, balls, model);
       model.add(box(1.1, 0.05, 0.85, M(0x94a3b8, { metalness: 0.6, roughness: 0.3 }), 0, 0.065, 0));
       model.add(box(0.42, 0.08, 0.6, MAT.die, 0, 0.13, 0));
       [[-0.38, -0.22], [-0.38, 0.22], [0.38, -0.22], [0.38, 0.22]].forEach((p) => {
@@ -1930,6 +2049,13 @@
         g.add(spot);
         screen(g, 0.6, 0.35, 0.7, 0.6, 1.211);
         stackLight(g, 1.05, 1.55, 0.9, 'run');
+        if (DETAIL) {
+          for (let i = 0; i < 4; i++) g.add(cyl(0.36, 0.06, DM.steel, 24, 0, 1.75 + i * 0.35, 0));
+          g.add(cyl(0.18, 0.25, DM.shell2, 18, 0, 3.12, 0));
+          g.add(pipe(new THREE.Vector3(0, 3.2, 0), new THREE.Vector3(0, ROOM.h, -0.6), 0.05, MAT.dark));
+          [-0.55, 0.55].forEach((x) => g.add(cyl(0.12, 0.3, DM.shell2, 16, x, 1.75, -0.4)));
+          refine(g, { pipes: 2 });
+        }
         anim(g, (dt, time) => {
           const k = (time * 0.6 + ph) % 1;
           stage.position.x = (k - 0.5) * 0.5;
@@ -1963,6 +2089,13 @@
         g.add(defect);
         screen(g, 0.6, 0.35, 0.6, 0.55, 1.111);
         stackLight(g, 0.95, 1.0, 0.8, 'run');
+        if (DETAIL) {
+          g.add(box(2.0, 0.85, 2.0, MAT.clearGlass, 0, 1.45, 0));
+          g.add(rbox(2.0, 0.16, 2.0, 0.06, DM.shell2, 0, 1.95, 0));
+          g.add(box(1.7, 0.02, 1.7, DM.grille, 0, 1.86, 0));
+          gantry.add(rbox(0.3, 0.22, 0.3, 0.04, DM.panelFrame, 0, 0.8, 0));
+          refine(g, { pipes: 2 });
+        }
         anim(g, (dt, time) => {
           gantry.position.z = Math.sin(time * 0.9 + ph) * 0.4;
           lens.position.x = Math.sin(time * 3.1 + ph) * 0.4;
@@ -2064,6 +2197,12 @@
         wheel.position.y = 1.15 - (Math.sin(time * 0.4) * 0.5 + 0.5) * 0.04;
         drops.forEach((d, i) => { const k = (time * 1.5 + i / 8) % 1; d.position.set(0.25 + Math.cos(i) * k * 0.5, 1.12 + Math.sin(k * Math.PI) * 0.15, Math.sin(i) * k * 0.5); });
       });
+      if (DETAIL) {
+        wheel.add(rbox(0.32, 0.35, 0.32, 0.05, DM.shell2, 0, 0.7, 0));
+        grinder.add(pipe(new THREE.Vector3(0.7, 1.62, -0.6), new THREE.Vector3(0.4, 1.25, -0.2), 0.02, DM.pipeB));
+        grinder.add(rbox(0.5, 0.8, 0.5, 0.05, DM.shell2, -0.75, 0.4, 1.3));
+        refine(grinder, { pipes: 2 });
+      }
       place(grinder, -5.8, -12.4, 'left', 'thin');
       // thermo-compression stackers: a bond head builds an 8-high stack, then it is carried away
       const stacker = (ph) => {
@@ -2082,6 +2221,13 @@
         g.add(box(1.9, 0.08, 0.08, MAT.metal, 0, 2.4, -0.7));
         screen(g, 0.55, 0.32, 0.6, 0.55, 1.111);
         stackLight(g, 0.95, 1.0, 0.85, 'run');
+        if (DETAIL) {
+          g.add(box(2.0, 1.2, 2.0, MAT.clearGlass, 0, 1.62, 0));
+          g.add(rbox(2.0, 0.14, 2.0, 0.06, DM.shell2, 0, 2.29, 0));
+          g.add(rbox(0.45, 1.1, 0.5, 0.05, DM.panelFrame, -1.35, 0.55, -0.3));
+          for (let i = 0; i < 5; i++) g.add(box(0.36, 0.03, 0.42, MAT.hbm, -1.35, 0.25 + i * 0.18, -0.3));
+          refine(g, { pipes: 2 });
+        }
         anim(g, (dt, time) => {
           const tt = time * 0.5 + ph * 9;
           const n = Math.floor(tt) % 10;
@@ -2103,6 +2249,7 @@
       const packs = [];
       for (let i = 0; i < 6; i++) { const pk = box(0.3, 0.3, 0.3, MAT.hbm, -2.7 + i * 0.9, 0.7, 0); muf.add(pk); packs.push(pk); }
       anim(muf, (dt) => { packs.forEach((pk) => { pk.position.x += dt * 0.5; if (pk.position.x > 2.7) pk.position.x -= 5.4; }); });
+      refine(muf, { pipes: 2 });
       place(muf, -6.4, -18.6, 'left', 'mrmuf');
       // HBM test cell and the shipping dock to CoWoS
       place(metroTool(), 5.9, -21.6, 'right', 'hbmTest');
