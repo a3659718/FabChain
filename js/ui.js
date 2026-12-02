@@ -1614,6 +1614,19 @@
     announce(META.evaluate({ state, report, over: state.gameOver }));
   }
 
+  function floorFlow(st) {
+    const lotN = (l) => l.good + l.bad;
+    return {
+      wafers: state.fab.rawWafers,
+      maskCov: state.fab.coverage.gpu[decisions.gpuNode || state.gpuNode] || 0,
+      fabOut: st.fab.out.gpu.good + st.fab.out.gpu.bad,
+      pkgIn: lotN(state.packaging.queue.gpu),
+      hbm: state.packaging.hbm,
+      pkgOut: st.packaging.gpu.processed,
+      testIn: lotN(state.testing.queue.gpu),
+      shipped: st.testing.gpu.passed
+    };
+  }
   function floorSurprise() {
     const sp = E.pendingSurprise(state);
     if (!sp) return null;
@@ -1671,7 +1684,10 @@
         hbmShort: !!st.packaging.gpu.hbmLimited,
         installs: state.pendingInstalls.map((i) => ({ type: i.type, qty: i.qty, ready: i.readyQuarter })),
         // the quarter's pending surprise, so the floor can show it early
-        surprise: floorSurprise()
+        surprise: floorSurprise(),
+        seed: state.seed,
+        // live quantities for the docks that link the facilities
+        flow: floorFlow(st)
       },
       done: coworkDone,
       onBonus: (key, amount, task) => {

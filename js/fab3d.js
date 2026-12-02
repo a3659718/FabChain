@@ -69,6 +69,18 @@
     showChooser(ui, opts);
   }
 
+  const PATROL_N = 3;
+  /** Which facility feeds which: inbound and outbound links, with the live quantity key and its unit. */
+  const LINKS = {
+    mask: { in: [], out: [['fabTW', 'maskCov', 'wafers']] },
+    fabTW: { in: [['mask', 'maskCov', 'wafers'], ['supplier', 'wafers', 'blank']], out: [['pkg', 'fabOut', 'dies']] },
+    fabKR: { in: [['supplier', 'wafers', 'blank']], out: [['pkg', 'fabOut', 'dies']] },
+    fabUS: { in: [['supplier', 'wafers', 'blank']], out: [['pkg', 'fabOut', 'dies']] },
+    hbm: { in: [], out: [['pkg', 'hbm', 'kits']] },
+    pkg: { in: [['fabTW', 'pkgIn', 'dies'], ['hbm', 'hbm', 'kits']], out: [['test', 'pkgOut', 'pkgs']] },
+    test: { in: [['pkg', 'testIn', 'pkgs']], out: [['customers', 'shipped', 'chips']] }
+  };
+
   function facilityLocked(fac, ctx) {
     if (fac === 'fabKR') return !(ctx.sites && ctx.sites.KR);
     if (fac === 'fabUS') return !(ctx.sites && ctx.sites.US);
@@ -103,7 +115,8 @@
           '<span class="fw-fac-top"><b>' + escapeHtml(t('fac.' + f + '.name')) + '</b><small>' + escapeHtml(t('fac.' + f + '.loc')) + '</small></span>' +
           '<span class="fw-fac-desc">' + escapeHtml(t('fac.' + f + '.desc')) + '</span>' +
           '<span class="fw-fac-zones">' + escapeHtml(locked ? lockText : t('fac.' + f + '.zones')) + '</span>' +
-          alarm + (locked ? '' : '<span class="fw-fac-tasks' + (nDone === list.length ? ' all' : '') + '">' + escapeHtml(t('fw.facTasks', { n: nDone, total: list.length })) + '</span>') +
+          alarm + (locked ? '' : '<span class="fw-fac-patrol">' + escapeHtml(t('pt.card', { n: doneList.filter((k) => k.indexOf('patrol:' + f + ':') === 0).length, total: PATROL_N })) + '</span>') +
+          (locked ? '' : '<span class="fw-fac-tasks' + (nDone === list.length ? ' all' : '') + '">' + escapeHtml(t('fw.facTasks', { n: nDone, total: list.length })) + '</span>') +
           '</button>';
       }).join('') + '</div>';
     Array.prototype.forEach.call(ui.chooser.querySelectorAll('.fw-fac'), (b) => {
@@ -113,6 +126,7 @@
     ui.exit.onclick = onExit;
     const first = ui.chooser.querySelector('.fw-fac:not(.locked)');
     if (first) first.focus({ preventScroll: true });
+    if (opts.autoEnter && !facilityLocked(opts.autoEnter, opts.context)) enter(ui, Object.assign({}, opts, { autoEnter: null }), opts.autoEnter);
   }
 
   function enter(ui, opts, fac) {
@@ -2509,6 +2523,163 @@
       setTimeout(() => flash(t('sp.floorArrive', { what: t('sp.' + sp.id + '.t') })), 900);
     }
 
+    /* ================= facility links: inbound and outbound docks at the far wall ================= */
+    let goNext = null;
+    function buildDocks() {
+      const L = LINKS[fac] || { in: [], out: [] };
+      const fl = ctx.flow || {};
+      const unitSize = { wafers: 400, blank: 500, dies: 3000, kits: 3000, pkgs: 2500, chips: 2500 };
+      const crateMat = { wafers: MAT.foup, blank: MAT.foup, dies: M(0x1e3a8a), kits: MAT.hbm, pkgs: M(0x0f766e), chips: M(0x92400e) };
+      const fmtN = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString());
+      const stations = L.in.map((l) => ['in', l]).concat(L.out.map((l) => ['out', l]));
+      // find a free row near the far wall
+      let z = ROOM.z0 + 1.4;
+      const xs = stations.map((_, i) => (i - (stations.length - 1) / 2) * 3.2);
+      const freeRow = (zz) => xs.every((x) => !colliders.some((c) => x + 1.3 > c.x0 - 0.2 && x - 1.3 < c.x1 + 0.2 && zz + 0.9 > c.z0 - 0.2 && zz - 0.9 < c.z1 + 0.2));
+      for (let k = 0; k < 16 && !freeRow(z); k++) z += 0.6;
+      stations.forEach(([dir, [other, key, unit]], i) => {
+        const x = xs[i];
+        const qty = fl[key] || 0;
+        const g = new THREE.Group();
+        // hatched floor bay
+        const bay = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.8), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 128, 96, (c, w, h) => {
+          c.fillStyle = 'rgba(250,204,21,0.25)'; c.fillRect(0, 0, w, h);
+          c.strokeStyle = '#facc15'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+          c.lineWidth = 3; for (let s = -h; s < w; s += 16) { c.beginPath(); c.moveTo(s, h); c.lineTo(s + h, 0); c.stroke(); }
+        }), transparent: true, depthWrite: false }));
+        bay.rotation.x = -Math.PI / 2;
+        bay.position.y = 0.01;
+        g.add(bay);
+        // pallet with crates: one crate per unit of stock, up to 12
+        g.add(box(1.6, 0.12, 1.1, M(0x92633a, { roughness: 0.8 }), 0, 0.06, 0));
+        const n = Math.max(0, Math.min(12, Math.ceil(qty / unitSize[unit])));
+        for (let c = 0; c < n; c++) {
+          const cr = box(0.48, 0.34, 0.48, crateMat[unit], -0.52 + (c % 3) * 0.52, 0.3 + Math.floor(c / 6) * 0.36, -0.26 + (Math.floor(c / 3) % 2) * 0.52);
+          g.add(cr);
+        }
+        // sign with the live quantity
+        const l1 = (dir === 'in' ? '← ' : '→ ') + t('lk.' + other);
+        const l2 = fmtN(qty) + ' ' + t('lk.u.' + unit);
+        const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.62), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 640, 165, (c, w, h) => {
+          c.fillStyle = dir === 'in' ? '#0e7490' : '#7c2d12'; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          const fit = (txt, size, y) => { let f = size; do { c.font = 'bold ' + f + 'px system-ui, sans-serif'; f -= 2; } while (c.measureText(txt).width > w - 30 && f > 16); c.fillText(txt, w / 2, y); };
+          fit(l1, 52, 50);
+          c.fillStyle = '#fde68a';
+          fit(l2, 44, 118);
+        }) }));
+        sg.position.set(0, 2.2, -0.75);
+        g.add(sg);
+        [-1.1, 1.1].forEach((px) => g.add(box(0.06, 2.1, 0.06, MAT.metal, px, 1.05, -0.78)));
+        g.position.set(x, 0, z);
+        scene.add(g);
+        colliders.push({ x0: x - 0.85, x1: x + 0.85, z0: z - 0.6, z1: z + 0.6 });
+        // walk up to read it; outbound docks can take you to the next facility
+        const target = FACILITIES.indexOf(other) >= 0 ? other : null;
+        interactables.push({
+          x, z: z + 1.1, r: 1.9, dock: true,
+          label: () => t('lk.read', { dir: t('lk.' + dir), other: t('lk.' + other) }),
+          act: () => {
+            openCard('<b>' + escapeHtml((dir === 'in' ? '← ' : '→ ') + t('lk.' + other)) + '</b>');
+            ui.line.textContent = t('lk.d.' + fac + '.' + dir + '.' + other, { n: fmtN(qty) }) || '';
+            const list = [];
+            if (target && !facilityLocked(target, ctx)) list.push({ label: t('lk.go', { other: t('lk.' + other) }), primary: true, onClick: () => { closeDialog(); if (goNext) goNext(target); } });
+            list.push({ label: t('fw.close'), primary: !list.length, onClick: closeDialog });
+            actions(list);
+          }
+        });
+      });
+      // an AGV shuttles crates between the line and the outbound dock
+      const outX = xs[stations.findIndex((s) => s[0] === 'out')];
+      if (outX != null) {
+        const agv = new THREE.Group();
+        agv.add(box(0.7, 0.22, 0.5, M(0xf59e0b, { roughness: 0.5 }), 0, 0.14, 0));
+        agv.add(box(0.4, 0.28, 0.4, MAT.foup, 0, 0.39, 0));
+        const lamp = cyl(0.04, 0.05, M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.2 }), 8, 0.3, 0.28, 0);
+        agv.add(lamp);
+        scene.add(agv);
+        const z0 = z + 1.4;
+        const z1 = Math.min(LOBBY_Z - 2, z + 9);
+        updaters.push((dt, time) => {
+          const u = (Math.sin(time * 0.35) + 1) / 2;
+          agv.position.set(outX + 1.6, 0, z0 + (z1 - z0) * u);
+          agv.rotation.y = Math.cos(time * 0.35) > 0 ? 0 : Math.PI;
+          lamp.material.emissiveIntensity = 0.6 + Math.abs(Math.sin(time * 6));
+        });
+      }
+    }
+
+    /* ================= floor patrol: a few things out of place, found by walking around ================= */
+    function patrolRng() {
+      let a = (((ctx.seed || 1) ^ ((ctx.quarter || 1) * 0x9E3779B1) ^ (fac.length * 0x85EBCA6B) ^ fac.charCodeAt(fac.length - 1) * 0x27D4EB2F) >>> 0) || 1;
+      return () => { a = (a + 0x6D2B79F5) | 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    }
+    function placePatrol() {
+      const r = patrolRng();
+      const spTool = spBeacon ? spBeacon.tool : null;
+      const pool = tools.filter((x) => x !== spTool && x.kind !== 'stocker');
+      const kinds = ['spill', 'amber', 'carrier', 'door', 'glove'];
+      const used = new Set();
+      for (let i = 0; i < PATROL_N && pool.length; i++) {
+        let tool = null;
+        for (let k = 0; k < 20 && !tool; k++) { const c = pool[Math.floor(r() * pool.length)]; if (!used.has(c)) tool = c; }
+        if (!tool) break;
+        used.add(tool);
+        let kind = kinds[Math.floor(r() * kinds.length)];
+        if (kind === 'amber' && !tool.g.userData.sl) kind = 'spill';
+        const id = 'patrol:' + fac + ':' + i;
+        const bb = new THREE.Box3().setFromObject(tool.g);
+        const cx = (bb.min.x + bb.max.x) / 2;
+        const cz = (bb.min.z + bb.max.z) / 2;
+        const side = Math.abs(cx) < 1 ? 0 : Math.sign(cx);
+        const faceX = side > 0 ? bb.min.x - 0.5 : side < 0 ? bb.max.x + 0.5 : cx;
+        const pz = cz + (r() - 0.5) * Math.min(1.2, bb.max.z - bb.min.z);
+        const found = done.has(id);
+        const marks = [];
+        if (!found) {
+          if (kind === 'spill') {
+            const p = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), M(0x7dd3fc, { roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.75, envMap: envTex }));
+            p.rotation.x = -Math.PI / 2; p.scale.set(1.3, 0.8, 1); p.position.set(faceX, 0.012, pz);
+            scene.add(p); marks.push(p);
+          } else if (kind === 'carrier' || kind === 'glove') {
+            const m = kind === 'carrier' ? box(0.42, 0.36, 0.38, MAT.foup, faceX, 0.18, pz) : new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), M(0x6d5dfc));
+            if (kind === 'glove') { m.scale.set(1.4, 0.4, 0.8); m.position.set(faceX, 0.04, pz); } else m.rotation.set(0.5, 0.7, 0.2);
+            scene.add(m); marks.push(m);
+          } else if (kind === 'door') {
+            const d = box(0.7, 1.4, 0.04, MAT.white2, 0, 0, 0);
+            const hinge = new THREE.Group();
+            d.position.set(0.35, 0.95, 0);
+            hinge.add(d);
+            hinge.position.set(side > 0 ? bb.min.x - 0.02 : bb.max.x + 0.02, 0, pz - 0.35);
+            hinge.rotation.y = side > 0 ? -1.1 : 1.1;
+            scene.add(hinge); marks.push(hinge);
+          } else if (kind === 'amber' && tool.g.userData.sl) {
+            tool.g.userData.patrolAmber = true;
+            tool.g.userData.idle = true;
+            updaters.push((dt, time) => {
+              if (!tool.g.userData.patrolAmber) return;
+              tool.g.userData.sl.setState(Math.sin(time * 5) > 0 ? 'idle' : 'off');
+            });
+          }
+        }
+        interactables.push({
+          x: faceX, z: pz, r: 1.6, when: () => !done.has(id), patrolId: id, patrolKind: kind,
+          label: () => t('pt.look'),
+          act: () => {
+            done.add(id);
+            marks.forEach((m) => { m.visible = false; });
+            if (tool.g.userData.patrolAmber) { tool.g.userData.patrolAmber = false; tool.g.userData.idle = false; tool.g.userData.sl.setState('run'); }
+            opts.onBonus('patrol', PATROL_BONUS, id);
+            updateTasks();
+            openCard('<b>✓ ' + escapeHtml(t('pt.k.' + kind)) + '</b>');
+            ui.line.textContent = t('pt.why.' + kind) + ' ' + t('pt.bonus');
+            actions([{ label: t('fw.close'), primary: true, onClick: closeDialog }]);
+          }
+        });
+      }
+    }
+    const PATROL_BONUS = 0.003;
+
     /* ================= wall equipment in the free strips along both walls ================= */
     function fits(cx, cz, hw, hd) {
       if (cx - hw < ROOM.x0 + 0.2 || cx + hw > ROOM.x1 - 0.2 || cz - hd < ROOM.z0 + 0.3 || cz + hd > LOBBY_Z - 0.4) return false;
@@ -2645,9 +2816,11 @@
     else if (fac === 'hbm') buildHbm();
     else buildTest();
     buildLobby();
+    buildDocks();
     furnishWalls();
     applyState();
     floorSurprise();
+    placePatrol();
     statusBoard(1.9, LOBBY_Z - 3.0, -0.35);
 
     /* ---------- High quality: real-time shadows from the key light, and laminar air-flow motes ---------- */
@@ -2977,7 +3150,8 @@
       toastTimer = setTimeout(() => ui.toast.classList.add('hidden'), 3200);
     }
     function updateTasks() {
-      ui.tasks.textContent = facTasks.length ? t('fw.tasks', { n: facTasks.filter((k) => done.has(k)).length, total: facTasks.length }) : t('fw.noTasks');
+      ui.tasks.textContent = (facTasks.length ? t('fw.tasks', { n: facTasks.filter((k) => done.has(k)).length, total: facTasks.length }) : t('fw.noTasks')) +
+        ' · ' + t('pt.hud', { n: Array.from(done).filter((k) => k.indexOf('patrol:' + fac + ':') === 0).length, total: PATROL_N });
     }
     updateTasks();
     function complete(task) {
@@ -3825,12 +3999,15 @@
       followState: () => (follow ? { i: follow.i, moving: follow.moving } : null),
       inside: (id) => { if (id) openInside(id, null); return inside ? inside.id : null; },
       level: () => level,
+      patrol: () => interactables.filter((it) => it.patrolId).map((it) => ({ id: it.patrolId, kind: it.patrolKind, x: +it.x.toFixed(2), z: +it.z.toFixed(2), found: done.has(it.patrolId) })),
+      docks: () => interactables.filter((it) => it.dock).map((it) => ({ x: it.x, z: it.z, label: it.label() })),
       surprise: () => (spBeacon ? { done: spBeacon.done, kind: spBeacon.tool.kind, x: spBeacon.beacon.position.x, z: spBeacon.beacon.position.z } : null),
       gfx: () => ({ quality, shadows: renderer.shadowMap.enabled, sunShadow: sun.castShadow, env: !!envTex }),
       idle: () => tools.filter((x) => x.g.userData.idle).map((x) => x.kind),
       stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })
     };
 
+    goNext = (target) => close(target);
     function close(toChooser) {
       if (closed) return;
       closed = true;
@@ -3850,8 +4027,8 @@
       ui.el.remove();
       document.body.classList.remove('fw-open');
       const doneList = Array.from(done);
-      if (toChooser === true) {
-        open(Object.assign({}, opts, { done: doneList }));
+      if (toChooser === true || typeof toChooser === 'string') {
+        open(Object.assign({}, opts, { done: doneList, autoEnter: typeof toChooser === 'string' ? toChooser : null }));
         return;
       }
       if (opts.onClose) opts.onClose(doneList);

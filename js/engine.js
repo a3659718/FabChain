@@ -193,7 +193,7 @@
   const LIMIT_KEYS = ['capacity', 'blueprints', 'wafers', 'resist'];
   /** Caps on cowork bonuses (absolute yield points, capacity fractions). */
   const COWORK_MAX = { yield: 0.03, capacity: 0.05, cowos: 0.05, pkgYield: 0.02, hbm: 0.04, test: 0.08, yieldKR: 0.025, yieldUS: 0.025,
-    maskYield: 0.01, maskLife: 0.1, hbmFab: 0.05, hbmPrice: 0.05 };
+    maskYield: 0.01, maskLife: 0.1, hbmFab: 0.05, hbmPrice: 0.05, patrol: 0.015 };
 
   const ASIC_CUSTOMERS = ['Hyperscaler Alpha', 'Cloud Cirrus', 'Social Graph Labs', 'Search Nimbus'];
   const BMC_CUSTOMERS = ['Server ODM Taipei', 'Rack Integrator Co.', 'Cloud Board Works'];
@@ -1134,7 +1134,7 @@
       log(key === sp.def ? 'warn' : 'info', early ? 'log.spEarly' : 'log.sp', { what: tr('sp.' + sp.id + '.t'), choice: tr('sp.' + sp.id + '.' + key) });
       report.surprise = { id: sp.id, choice: key, early };
     }
-    m.coworkYield = d.cowork.yield + d.cowork.maskYield;
+    m.coworkYield = d.cowork.yield + d.cowork.maskYield + d.cowork.patrol;
     m.coworkSiteYield = { KR: d.cowork.yieldKR, US: d.cowork.yieldUS };
     m.cowosFactor *= 1 + d.cowork.cowos;
 

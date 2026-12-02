@@ -85,6 +85,10 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![A red beacon over a furnace with its stack light in alarm](docs/screenshots/floor-alarm.png) | ![Handling the voltage dip at the tool: backup power at half price](docs/screenshots/floor-alarm-dialog.png) |
 
+| Docks linking the facilities · 廠區之間的進出貨區 | Floor patrol · 巡廠 |
+|---|---|
+| ![Inbound and outbound docks with crate counts and live quantities](docs/screenshots/floor-docks.png) | ![A cabinet door left open, reported on patrol](docs/screenshots/floor-patrol.png) |
+
 | Phone: chip flow · 手機：晶片流向 |
 |---|
 | <img src="docs/screenshots/phone-flow-zh.png" width="240" alt="Chip flow chart on a phone"> |

@@ -67,6 +67,7 @@ test('each cowork bonus has an effect', () => {
   assert.ok(previewStats({ cowos: M.cowos }).packaging.gpu.capacity > base.packaging.gpu.capacity, 'CoWoS');
   assert.ok(previewStats({ maskYield: M.maskYield }).fab.yields.TW > base.fab.yields.TW, 'mask yield');
   assert.ok(previewStats({ hbmFab: M.hbmFab }).packaging.hbmStock > base.packaging.hbmStock, 'HBM fab supply');
+  assert.ok(previewStats({ patrol: M.patrol }).fab.yields.TW > base.fab.yields.TW, 'floor patrol');
   const quarter = (cowork) => { const s = E.newGame({ scenario: 'standard', seed: 42 }); const d = Object.assign(E.suggestedDecisions(), { cowork }); E.resolveQuarter(s, d); return s; };
   const q0 = quarter({});
   assert.ok(quarter({ maskLife: M.maskLife }).fab.coverage.gpu.N5 > q0.fab.coverage.gpu.N5, 'pellicle: masks last longer');
