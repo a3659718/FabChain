@@ -222,16 +222,39 @@
     scene.fog = new THREE.Fog(0xc4cfdb, 12, 46);
     const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
     camera.rotation.order = 'YXZ';
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x7d8a9c, 0.7));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.35);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6a7686, 0.6));
+    const sun = new THREE.DirectionalLight(0xfff8ee, 0.6);
     sun.position.set(4, 10, 6);
     scene.add(sun);
+    scene.add(sun.target);
+
+    /* ---------- environment reflections: a tiny cleanroom (light panels over grey walls) baked once ---------- */
+    let envTex = null;
+    try {
+      const pm = new THREE.PMREMGenerator(renderer);
+      const es = new THREE.Scene();
+      es.add(new THREE.Mesh(new THREE.BoxGeometry(24, 8, 24), new THREE.MeshBasicMaterial({ color: 0x5a6472, side: THREE.BackSide })));
+      const panel = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.9, 1.85) });
+      for (let x = -8; x <= 8; x += 4) for (let z = -8; z <= 8; z += 4) {
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), panel);
+        pl.rotation.x = Math.PI / 2;
+        pl.position.set(x, 3.9, z);
+        es.add(pl);
+      }
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: 0x4a5462 }));
+      fl.rotation.x = -Math.PI / 2;
+      fl.position.y = -3.9;
+      es.add(fl);
+      envTex = pm.fromScene(es, 0.04).texture;
+      pm.dispose();
+    } catch (e) { envTex = null; }
 
     const M = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, extra || {}));
     const MAT = {
-      white: M(0xe9eef4), white2: M(0xd3dbe5), grey: M(0x8b97a8), dark: M(0x2a3446), metal: M(0xb8c2cf, { metalness: 0.6, roughness: 0.3 }),
-      orange: M(0xf97316), blue: M(0x3b82f6), glass: M(0x1b3150, { roughness: 0.15, metalness: 0.2, emissive: 0x0a1a33 }),
-      clearGlass: M(0xbfe3ff, { transparent: true, opacity: 0.25, roughness: 0.05 }),
+      white: M(0xe9eef4), white2: M(0xd3dbe5), grey: M(0x8b97a8), dark: M(0x2a3446),
+      metal: M(0xb8c2cf, { metalness: 0.85, roughness: 0.25, envMap: envTex, envMapIntensity: 0.8 }),
+      orange: M(0xf97316), blue: M(0x3b82f6), glass: M(0x1b3150, { roughness: 0.12, metalness: 0.3, emissive: 0x0a1a33, envMap: envTex, envMapIntensity: 0.9 }),
+      clearGlass: M(0xbfe3ff, { transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.3, envMap: envTex, envMapIntensity: 1.2 }),
       purple: M(0x2a1040, { emissive: 0xb026ff, emissiveIntensity: 0.9 }), foup: M(0xcfd6df, { roughness: 0.35 }),
       floorLine: M(0xfacc15, { emissive: 0x3a2f00 }), cyanGlow: M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.8, transparent: true, opacity: 0.55 }),
       pad: M(0x3b4252, { roughness: 0.9 }), wafer: M(0x6d5fb3, { metalness: 0.7, roughness: 0.25, emissive: 0x1a1240 }),
@@ -297,19 +320,54 @@
     });
     floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
     floorTex.repeat.set((ROOM.x1 - ROOM.x0) / 0.6, (ROOM.z1 - ROOM.z0) / 0.6);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8 }));
+    // perforated raised-floor tiles with a soft epoxy sheen
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42, metalness: 0.05, envMap: envTex, envMapIntensity: 0.35 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0, (ROOM.z0 + ROOM.z1) / 2);
+    floor.receiveShadow = true;
     scene.add(floor);
+    // ceiling: a dark T-bar grid that the fan-filter units sit in
+    const ceilTex = canvasTex(THREE, 128, 128, (g, w, h) => {
+      g.fillStyle = '#cdd5df'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#a3aebb'; g.lineWidth = 4; g.strokeRect(0, 0, w, h);
+      g.fillStyle = '#b9c3cf'; for (let y = 16; y < h; y += 16) for (let x = 16; x < w; x += 16) g.fillRect(x - 1, y - 1, 2, 2);
+    });
+    ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping;
+    ceilTex.repeat.set((ROOM.x1 - ROOM.x0) / 1.2, (ROOM.z1 - ROOM.z0) / 1.2);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9 }));
+    ceil.rotation.x = Math.PI / 2;
+    ceil.position.set(0, ROOM.h + 0.002, (ROOM.z0 + ROOM.z1) / 2);
+    scene.add(ceil);
+    // contact shadow: a soft dark ellipse under every placed tool so nothing floats
+    const blobTex = canvasTex(THREE, 64, 64, (g, w, h) => {
+      const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(15,22,34,0.75)'); gr.addColorStop(0.55, 'rgba(15,22,34,0.4)'); gr.addColorStop(1, 'rgba(20,28,40,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false });
     [-3.3, 3.3].forEach((x) => scene.add(box(0.12, 0.01, ROOM.z1 - ROOM.z0 - 1, MAT.floorLine, x, 0.006, (ROOM.z0 + ROOM.z1) / 2)));
-    const wallMat = M(0xdfe5ec);
+    // walls: cleanroom panels with seams, a return-air grille along the floor and a cyan safety band
+    const wallTexFor = (len) => {
+      const tx = canvasTex(THREE, 256, 256, (g, w, h) => {
+        g.fillStyle = '#e2e8ef'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#c3ccd8'; g.fillRect(0, 0, 3, h);
+        g.fillStyle = '#9aa6b5'; g.fillRect(0, h - 30, w, 30);
+        g.fillStyle = '#7f8b9b'; for (let x = 6; x < w; x += 10) g.fillRect(x, h - 26, 5, 22);
+        g.fillStyle = '#5fb8cf'; g.fillRect(0, h * 0.52, w, 5);
+      });
+      tx.wrapS = THREE.RepeatWrapping;
+      tx.repeat.set(len / 1.2, 1);
+      return M(0xffffff, { map: tx, roughness: 0.6 });
+    };
     const zc = (ROOM.z0 + ROOM.z1) / 2;
     const zl = ROOM.z1 - ROOM.z0;
-    scene.add(box(ROOM.x1 - ROOM.x0, ROOM.h, 0.2, wallMat, 0, ROOM.h / 2, ROOM.z0));
-    scene.add(box(ROOM.x1 - ROOM.x0, ROOM.h, 0.2, wallMat, 0, ROOM.h / 2, ROOM.z1));
-    scene.add(box(0.2, ROOM.h, zl, wallMat, ROOM.x0, ROOM.h / 2, zc));
-    scene.add(box(0.2, ROOM.h, zl, wallMat, ROOM.x1, ROOM.h / 2, zc));
-    const ffuWhite = M(0xf4f7fb, { emissive: 0xeef3fa, emissiveIntensity: 0.3 });
+    const wx = ROOM.x1 - ROOM.x0;
+    scene.add(box(wx, ROOM.h, 0.2, wallTexFor(wx), 0, ROOM.h / 2, ROOM.z0));
+    scene.add(box(wx, ROOM.h, 0.2, wallTexFor(wx), 0, ROOM.h / 2, ROOM.z1));
+    scene.add(box(0.2, ROOM.h, zl, wallTexFor(zl), ROOM.x0, ROOM.h / 2, zc));
+    scene.add(box(0.2, ROOM.h, zl, wallTexFor(zl), ROOM.x1, ROOM.h / 2, zc));
+    const ffuWhite = M(0xf4f7fb, { emissive: 0xeef3fa, emissiveIntensity: 0.4 });
     const ffuYellow = M(0xffd86b, { emissive: 0xffbf3a, emissiveIntensity: 0.55 });
     for (let z = ROOM.z0 + 1; z < ROOM.z1; z += 2) {
       for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) scene.add(box(1.9, 0.04, 1.6, z < ROOM.yellowBelow ? ffuYellow : ffuWhite, x, ROOM.h - 0.02, z));
@@ -355,6 +413,12 @@
       scene.add(g);
       addCollider(g, 0.05);
       tools.push({ g, kind: kind || 'other', side });
+      const bb = new THREE.Box3().setFromObject(g);
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry(bb.max.x - bb.min.x + 0.7, bb.max.z - bb.min.z + 0.7), blobMat);
+      blob.rotation.x = -Math.PI / 2;
+      blob.position.set((bb.min.x + bb.max.x) / 2, 0.006, (bb.min.z + bb.max.z) / 2);
+      blob.renderOrder = -1;
+      scene.add(blob);
       return g;
     }
     function reserved(x, z, w, d) {
@@ -1471,6 +1535,53 @@
     applyState();
     statusBoard(1.9, ROOM.z1 - 3.0, -0.35);
 
+    /* ---------- High quality: real-time shadows from the key light, and laminar air-flow motes ---------- */
+    tools.forEach((tl) => tl.g.traverse((o) => { if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; }));
+    npcs.forEach((n) => n.g.traverse((o) => { if (o.isMesh) o.castShadow = true; }));
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
+    const shadowCam = sun.shadow.camera;
+    shadowCam.near = 1;
+    shadowCam.far = 40;
+    shadowCam.left = -14; shadowCam.right = 14; shadowCam.top = 14; shadowCam.bottom = -14;
+    shadowCam.updateProjectionMatrix();
+    const motes = (() => {
+      const N = 420;
+      const pos = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 16; pos[i * 3 + 1] = Math.random() * ROOM.h; pos[i * 3 + 2] = (Math.random() - 0.5) * 16; }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.022, transparent: true, opacity: 0.45, depthWrite: false }));
+      pts.frustumCulled = false;
+      scene.add(pts);
+      return { pts, pos, geo, N };
+    })();
+    updaters.push((dt) => {
+      if (!motes.pts.visible) return;
+      const P = motes.pos;
+      const cx = camera.position.x;
+      const cz = camera.position.z;
+      for (let i = 0; i < motes.N; i++) {
+        P[i * 3 + 1] -= dt * (0.22 + (i % 7) * 0.02);   // filtered air falls from the ceiling to the raised floor
+        const dx = P[i * 3] - cx;
+        const dz = P[i * 3 + 2] - cz;
+        if (P[i * 3 + 1] < 0 || Math.abs(dx) > 8 || Math.abs(dz) > 8) {
+          P[i * 3] = cx + (Math.random() - 0.5) * 16; P[i * 3 + 1] = ROOM.h - Math.random() * 0.3; P[i * 3 + 2] = cz + (Math.random() - 0.5) * 16;
+        }
+      }
+      motes.geo.attributes.position.needsUpdate = true;
+    });
+    function applyShadows() {
+      const on = quality === 'high';
+      renderer.shadowMap.enabled = on;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      sun.castShadow = on;
+      motes.pts.visible = on;
+      scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((mm) => { mm.needsUpdate = true; }); });
+    }
+    applyShadows();
+
     /* ================= player and input ================= */
     const player = { x: 0, z: ROOM.z1 - 1.4, yaw: 0, pitch: -0.05, speed: 2.6 };
     const keys = {};
@@ -1629,6 +1740,7 @@
       scene.fog.far = quality === 'low' ? 30 : 46;
       camera.far = quality === 'low' ? 34 : 100;
       camera.updateProjectionMatrix();
+      applyShadows();
       resize();
     }
     function toggleQuality() {
@@ -1915,6 +2027,7 @@
       if (dialogOpen) closeDialog();
       if (document.pointerLockElement) document.exitPointerLock();
       const built = root.FabInside.build(THREE, id);
+      if (envTex) built.scene.environment = envTex;
       const cam = new THREE.PerspectiveCamera(50, camera.aspect, 0.05, 60);
       inside = Object.assign(built, { id, cam, back, az: 0.7, el: 0.38, dragAt: 0, labelEls: [], zoom: 1 });
       ui.el.classList.add('inside-open');
@@ -2571,6 +2684,10 @@
       });
 
       showPrompt();
+      if (sun.castShadow) {
+        sun.position.set(camera.position.x + 4, 12, camera.position.z + 6);
+        sun.target.position.set(camera.position.x, 0, camera.position.z);
+      }
       if (inside) renderInside(dt, time);
       else renderer.render(scene, camera);
       raf = requestAnimationFrame(frame);
@@ -2590,6 +2707,7 @@
       followState: () => (follow ? { i: follow.i, moving: follow.moving } : null),
       inside: (id) => { if (id) openInside(id, null); return inside ? inside.id : null; },
       level: () => level,
+      gfx: () => ({ quality, shadows: renderer.shadowMap.enabled, sunShadow: sun.castShadow, env: !!envTex }),
       idle: () => tools.filter((x) => x.g.userData.idle).map((x) => x.kind),
       stats: () => ({ meshes: (() => { let c = 0; scene.traverse((o) => { if (o.isMesh) c++; }); return c; })(), updaters: updaters.length, kiosks: interactables.filter((i) => !i.npc && !i.when).length })
     };

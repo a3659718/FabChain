@@ -36,6 +36,9 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
   complete in both languages.
 - `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
   task's bonus exists in the engine within its cap.
+- `tests/crisis.test.js`: every crisis has responses with text, the chosen response is paid once and does what its
+  card says, projections never reveal dice rolls, the outlook leaves the game untouched, difficulty levels scale as
+  described and Normal equals the classic game.
 - `tests/explain.test.js`: "why this result" names the missing revenue, pipeline lag and bottlenecks, and every
   explanation produced across many games is translated with no unfilled placeholders; the sign-or-decline comparison
   runs to the offer's last due quarter and never changes the real game.
@@ -75,6 +78,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/i18n-ai.js          text for ASIC contracts, NPO/CPO optics, BMC orders and the AI Server Rush
 ├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/i18n-simple.js      text for simple mode, the first-quarter checklist and "why this result"
+├── js/i18n-crisis.js      text for crisis decision cards and difficulty levels
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
 ├── data/market.json       sample series for the Market-linked scenario (illustrative, not real data)
@@ -119,7 +123,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 | `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
 | `js/explain.js` | 季度結算的「為什麼是這個結果」與訂單「接或不接」比較 |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
-| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-ai` ASIC／光學 I/O／BMC、`i18n-simple` 簡易模式與結算說明、`i18n-learn` 學習中心 |
+| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-ai` ASIC／光學 I/O／BMC、`i18n-simple` 簡易模式與結算說明、`i18n-crisis` 危機抉擇與難度、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |

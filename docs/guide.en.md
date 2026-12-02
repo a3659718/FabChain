@@ -175,6 +175,12 @@ a two-finger pinch, the scroll wheel or − / +.
 | Wafer grinder | diamond wheel thinning a spinning wafer, coolant |
 | Co-packaged optics | GPU and HBM, four optical engines, fibre ribbons carrying light pulses, external laser source |
 
+### Graphics
+High quality (the default on desktop; toggle with the quality button) adds real-time shadows from the key light and
+falling air-flow motes. Every quality level has reflections on metal, glass and the epoxy floor, a T-bar ceiling,
+panelled walls with return-air grilles and a contact shadow under every tool. Cutaways reflect the same environment and
+sit on a soft pool of light.
+
 ### Controls
 | | Desktop | Phone / tablet |
 |---|---|---|
@@ -378,6 +384,40 @@ A crisis can strike at the end of every second quarter.
 | **BMC Shortage Stalls Servers** | GPU demand −15%; BMC orders ×2 at +50% prices for 2 quarters (AI Server Rush) |
 
 Yield crises can be cut short by dispatching field engineers for $40M.
+
+### Crisis decisions
+When a crisis starts, a red card at the top of the Quarter Plan asks how you respond. Pick one before ending the
+quarter (doing nothing is the default). Each option is played out on a copy of your game until the crisis ends, with
+your current plan, and the card shows the cash you would have by then and about how many points it is worth compared
+with doing nothing. Dice rolls (the transshipment check) count at their expected value, so the card never reveals them.
+
+| Crisis | Responses (cost) |
+|---|---|
+| Fab Micro-Earthquake | Overtime repair crews ($25M, yield loss −70%) · Buy 5,000 GPU dies from a partner fab ($30M) · Absorb the loss |
+| Export Control Route Block | Export license ($5M, reopens after one quarter) · Third-country transshipment ($10M, open now, 25% chance of a $40M fine and −5 reputation) · Air charters |
+| Photoresist Supply Shock | Spot-market resist ($12M, no cap, half the yield loss) · Second supplier ($6M, price ×1.6, cap 6,000) · Ration |
+| CoWoS Capacity Crunch | Prepay to reserve ($25M, keep 85%) · Outsource to an OSAT (keep 90%, +$500 per package) · Live with it |
+| AI Compute Boom | Pay to keep CoWoS slots ($40M, keep 95%) · Raise prices (+40% instead of +25%, reputation −4) · Ride the wave |
+| Automotive Inventory Correction | Discount to keep volume (orders −20%, prices −25%) · Let orders fall |
+| Typhoon Port Closure | Fly in the stuck cargo ($8M) · Wait it out |
+| European Energy Price Shock | Hedge power ($10M, Dresden ×1.15) · Pay spot prices |
+| Monsoon Grid Outage | Backup generators ($6M, India at 85%) · Wait for the grid |
+| BMC Shortage | Rush BMCs (Taiwan 28 nm −20%, GPU demand unharmed, reputation +4) · Stay on plan |
+
+With the bots, every response lands within about ±35 points of doing nothing on average: some usually pay off (keeping
+CoWoS slots in an AI boom, outsourcing in a CoWoS crunch), others only when your situation needs them.
+
+### Difficulty
+Chosen in the New game dialog and shown in the top bar and in your records.
+
+| | Easy | Normal | Hard |
+|---|---|---|---|
+| Starting cash | +25% | as the scenario | −10% |
+| Demand swings | ×0.6 | ×1 | ×1.4 |
+| Crisis strength (yield loss, CoWoS cut, resist price) | ×0.6 | ×1 | ×1.4 |
+| Example plan, 30 seeds (standard) | 2056 | 1765 | 1569 |
+
+Normal is exactly the classic game. On Hard, an all-in 3 nm push can go bankrupt.
 
 ## Equipment and materials
 | Item | Cost | Effect | Lead time |

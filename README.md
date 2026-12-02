@@ -51,7 +51,8 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | **Technology choices** | 7/5/3 nm, chiplets, HBM3/3E, CoWoS-S/R/L, SoIC, MR-MUF/TC-NCF/hybrid HBM, NPO/CPO optics | 7/5/3nm、Chiplet、HBM3/3E、CoWoS-S/R/L、SoIC、HBM 堆疊、NPO/CPO 光學 |
 | **Sites** | Taiwan, Korea, Arizona (GPU); Kumamoto, Dresden, India (28 nm) and an India OSAT | 台灣、韓國、亞利桑那（GPU）；熊本、德勒斯登、印度（28nm）與印度封測廠 |
 | **Scenarios** | Standard, Tutorial, 2023 AI Boom, Geopolitical Storm, Chips Act Race, 2021 Car-Chip Shortage, 2024 AI Server Rush, Market-linked, Daily challenge | 標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、2024 AI 伺服器搶貨潮、市場連動、每日挑戰 |
-| **Crises** | AI boom, CoWoS crunch, export block, earthquake, resist shock, auto correction, typhoon, EU energy shock, monsoon outage, BMC shortage | AI 爆發、CoWoS 緊縮、出口管制、地震、光阻斷鏈、車用修正、颱風、歐洲能源、季風停電、BMC 缺貨 |
+| **Crises** | AI boom, CoWoS crunch, export block, earthquake, resist shock, auto correction, typhoon, EU energy shock, monsoon outage, BMC shortage — each one a decision card with 2–3 responses | AI 爆發、CoWoS 緊縮、出口管制、地震、光阻斷鏈、車用修正、颱風、歐洲能源、季風停電、BMC 缺貨——每個危機都是附 2～3 種應對的抉擇卡 |
+| **Difficulty** | Easy, Normal, Hard: starting cash, demand swings and crisis strength | 簡單／一般／困難：起始資金、需求波動與危機強度 |
 | **3D facilities** | Photomask shop, Taiwan fab, Korea/US modules, HBM fab, packaging house, test house; 14 cowork mini-games, follow-a-wafer tours, 17 tool cutaways | 光罩廠、台灣晶圓廠、韓國／美國模組、HBM 廠、封裝廠、測試廠；14 個合作小遊戲、跟著晶圓走、17 台機台剖面 |
 | **Learning** | Simple mode, first-quarter checklist, "why this result" in every report, ⚖ sign-or-decline comparison for every offer, guided tour, term tooltips, explained example plan, quizzes and a certificate, career guide, SPC practice | 簡易模式、第一季清單、每季結算的「為什麼是這個結果」、每張訂單的「接或不接」比較、導覽、名詞說明、範例計畫、小測驗與結業證明、職務圖鑑、SPC 練習 |
 | **Platform** | Desktop, tablet and phone layouts, PWA offline play, autosave, English and Traditional Chinese, no build step | 電腦／平板／手機版面、可離線、自動存檔、中英文、免編譯 |
@@ -68,6 +69,16 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | Phone: checklist · 手機：清單 | Phone: simple mode · 手機：簡易模式 | Phone: why this result · 手機：結算說明 |
 |---|---|---|
 | <img src="docs/screenshots/phone-q1-zh.png" width="220" alt="First-quarter checklist on a phone"> | <img src="docs/screenshots/phone-simple-zh.png" width="220" alt="Simple mode shows only materials and wafer starts"> | <img src="docs/screenshots/phone-why-zh.png" width="220" alt="Why this result in the quarter report"> |
+
+### Crisis decisions and difficulty · 危機抉擇與難度
+
+| Crisis decision card · 危機抉擇卡 | Difficulty in New game · 新遊戲難度 |
+|---|---|
+| ![Three responses to an export block, each with its cost, cash by the end of the crisis and points versus doing nothing](docs/screenshots/crisis-card.png) | ![New game dialog with Easy, Normal and Hard](docs/screenshots/newgame-difficulty.png) |
+
+| Phone: crisis decision · 手機：危機抉擇 |
+|---|
+| <img src="docs/screenshots/phone-crisis-zh.png" width="240" alt="Crisis decision card on a phone"> |
 
 ### Orders: contracts and what-if · 訂單：合約與比較
 
@@ -96,6 +107,14 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 | <img src="docs/screenshots/phone-map-zh.png" width="150" alt="Portrait supply chain map"> | <img src="docs/screenshots/phone-orders-zh.png" width="150" alt="Customer orders"> | <img src="docs/screenshots/phone-plan-zh.png" width="150" alt="Equipment card with machine illustrations"> | <img src="docs/screenshots/tour-phone-zh.png" width="150" alt="Guided tour spotlighting the orders"> | <img src="docs/screenshots/tip-phone-zh.png" width="150" alt="Tapping CoWoS shows a short explanation"> | <img src="docs/screenshots/phone-example-zh.png" width="150" alt="Explained example plan"> |
 
 ### 3D facility walk · 3D 廠區
+
+| New lighting (High quality) · 新光影（高畫質） | Before · 改版前 |
+|---|---|
+| ![Fab aisle with shadows, a T-bar ceiling, panelled walls and falling air-flow motes](docs/screenshots/fab3d-lighting.png) | ![The same aisle before: flat light, no ceiling, tools floating](docs/screenshots/fab3d-lighting-before.png) |
+
+| Packaging house with shadows · 封裝廠光影 | Inside an EUV scanner with reflections · EUV 內部反射 |
+|---|---|
+| ![Packaging house with contact shadows, wall grilles and the safety band](docs/screenshots/pkg3d-lighting.png) | ![EUV cutaway with reflective mirrors on a lit grid](docs/screenshots/inside-euv.png) |
 
 | Choose a facility · 選擇廠區 | CMP, implant and furnaces · CMP、植入、爐管 |
 |---|---|

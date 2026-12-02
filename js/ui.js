@@ -297,6 +297,7 @@
   function invTotal(p) { const l = state.market.inventory[p]; return l.good + l.bad; }
 
   let sitesOpen = false;
+  const DIFF_KEY = 'fabchain_difficulty';
   function buildControls() {
     const host = $('#control-cards');
     let html = '';
@@ -471,7 +472,8 @@
   }
 
   function readDecisions() {
-    const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [], cowork: decisions ? decisions.cowork : null };
+    const d = { legMode: {}, acceptOrders: decisions ? decisions.acceptOrders.slice() : [], cowork: decisions ? decisions.cowork : null,
+      crisisChoice: decisions ? decisions.crisisChoice : '' };
     $$('[data-key]').forEach((el) => {
       const k = el.dataset.key;
       if (k.indexOf('leg_') === 0) d.legMode[k.slice(4)] = el.value;
@@ -991,6 +993,7 @@
       if (rv.priceWar) chips.push('<span class="chip">' + esc(t('rv.priceWar')) + '</span>');
       if (state.quarter === rv.n3Quarter - 1) chips.push('<span class="chip soon">' + esc(t('rv.soon')) + '</span>');
     }
+    if (state.difficulty && state.difficulty !== 'normal') chips.unshift('<span class="chip diff-' + state.difficulty + '">' + esc(t('df.' + state.difficulty)) + '</span>');
     $('#hud-events').innerHTML = chips.join('');
     $('#btn-lang').textContent = t('ui.langSwitch');
   }
@@ -1371,7 +1374,41 @@
     renderProjection();
     renderOrders();
     renderInspector();
+    renderCrisisCard();
     if (state.quarter === 1 && $('#coach').classList.contains('q1')) renderCoach(); // live first-quarter checklist
+  }
+
+  /** A new crisis waits for the player's response: options with cost, effect and this quarter's projected net. */
+  function renderCrisisCard() {
+    const box = $('#crisis-card');
+    const pc = state.gameOver ? null : E.pendingCrisis(state);
+    if (!pc) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    const ev = pc.ev;
+    const cur = pc.options.indexOf(decisions.crisisChoice) >= 0 ? decisions.crisisChoice : 'accept';
+    const look = E.crisisOutlook(state, decisions);
+    const base = look.accept;
+    const opts = pc.options.map((k) => {
+      const o = E.CRISIS_CHOICES[ev.id][k];
+      const L = look[k];
+      // compare with doing nothing: cash by the crisis's last quarter plus reputation worth 8 points each
+      const vs = k === 'accept' ? null : Math.round((L.net - base.net) / 1e6 + (L.rep - base.rep) * 8);
+      return '<button type="button" class="crisis-opt' + (k === cur ? ' on' : '') + '" data-choice="' + k + '" aria-pressed="' + (k === cur) + '">' +
+        '<b>' + esc(t('ch.' + ev.id + '.' + k)) + '</b><span class="co-cost">' + (o.cost ? esc(t('ch.cost', { v: money(o.cost) })) : esc(t('ch.free'))) + '</span>' +
+        '<small>' + esc(t('chd.' + ev.id + '.' + k)) + '</small>' +
+        '<span class="co-net">' + esc(t('ch.through', { q: L.to, v: (L.net >= 0 ? '+' : '−') + money(Math.abs(L.net)) })) +
+        (Math.abs(L.rep) >= 0.05 ? ' · ' + esc(t('ch.rep', { v: (L.rep > 0 ? '+' : '') + L.rep.toFixed(1) })) : '') + '</span>' +
+        (vs == null ? '<span class="co-vs muted">' + esc(t('ch.baseline')) + '</span>' :
+          '<span class="co-vs ' + (vs >= 0 ? 'good' : 'bad') + '">' + esc(t(vs >= 0 ? 'ch.better' : 'ch.worse', { v: Math.abs(vs) })) + '</span>') + '</button>';
+    }).join('');
+    box.innerHTML = '<div class="crisis-head"><span class="crisis-tag">⚠ ' + esc(t('ch.tag')) + '</span><h3 id="crisis-title">' +
+      esc(t('ch.title', { name: t('ev.' + ev.id + '.name') })) + '</h3><p class="muted">' + esc(t('ch.pick')) + '</p></div>' +
+      '<div class="crisis-opts">' + opts + '</div>';
+    box.classList.remove('hidden');
+    $$('.crisis-opt', box).forEach((b) => b.addEventListener('click', () => {
+      decisions.crisisChoice = b.dataset.choice;
+      save();
+      refreshPreview();
+    }));
   }
 
   function renderAll() {
@@ -1423,6 +1460,7 @@
     decisions.rdProject = 'none';
     decisions.acceptOrders = [];
     decisions.cowork = emptyCowork();
+    decisions.crisisChoice = '';
     coworkDone = [];
     decisions = simpleAuto(decisions);
     save();
@@ -1571,7 +1609,7 @@
       '<div><span>' + t('ui.cash') + '</span><b>' + money(state.cash) + '</b></div></div>' +
       whyHtml(r) +
       '<details><summary>' + t('ui.costBreakdown') + '</summary>' + costTable(r) + '</details>';
-    if (r.event) h += eventCard(r.event);
+    if (r.event) h += eventCard(r.event) + (E.CRISIS_CHOICES[r.event.id] ? '<p class="crisis-hint">⚠ ' + esc(t('ch.hint')) + '</p>' : '');
     const offers = state.orders.filter((o) => o.status === 'offer').length;
     h += '<p class="muted">' + t('ui.offersWaiting', { n: offers }) + '</p>';
     openModal(h, [{ label: t('ui.planNext', { q: state.quarter }), primary: true }]);
@@ -1593,7 +1631,7 @@
     const recs = loadRecords().slice(0, limit || 10);
     if (!recs.length) return '<p class="muted">' + t('ui.noRecords') + '</p>';
     return '<ol class="records">' + recs.map((r) => '<li><b class="grade-' + r.grade + '">' + r.grade + '</b> ' + r.score + ' · ' +
-      esc(t('scn.' + r.scenarioId + '.name')) + ' · seed ' + r.seed + ' <span class="muted">' + esc(r.date) + '</span></li>').join('') + '</ol>';
+      esc(t('scn.' + r.scenarioId + '.name')) + (r.difficulty && r.difficulty !== 'normal' ? ' · ' + esc(t('df.' + r.difficulty)) : '') + ' · seed ' + r.seed + ' <span class="muted">' + esc(r.date) + '</span></li>').join('') + '</ol>';
   }
 
   function showGameOver() {
@@ -1634,12 +1672,17 @@
     const h = '<h2 id="modal-title">' + t('ui.newGameTitle') + '</h2><div class="scenarios">' +
       ids.map((id, i) => '<label class="scenario"><input type="radio" name="scn" value="' + id + '"' + (i === 0 ? ' checked' : '') + '>' +
         '<span><b>' + esc(t('scn.' + id + '.name')) + '</b><small>' + esc(t('scn.' + id + '.desc')) + '</small></span></label>').join('') +
+      '</div><h3 class="ng-sub">' + esc(t('df.title')) + '</h3><div class="difficulty">' + ['easy', 'normal', 'hard'].map((k) =>
+        '<label class="scenario diff"><input type="radio" name="diff" value="' + k + '"' + (k === (store.get(DIFF_KEY) || 'normal') ? ' checked' : '') + '>' +
+        '<span><b>' + esc(t('df.' + k)) + '</b><small>' + esc(t('dfd.' + k)) + '</small></span></label>').join('') +
       '</div><div class="field"><label for="ng-seed">' + t('ui.seed') + '</label><input id="ng-seed" type="number" inputmode="numeric" min="1" max="4294967295" step="1"></div>' +
       (state && !state.gameOver && state.history.length ? '<p class="muted">' + t('ui.confirmLose') + '</p>' : '');
     openModal(h, [
       { label: t('ui.start'), primary: true, onClick: () => {
         const scn = (($('input[name="scn"]:checked') || {}).value) || 'standard';
-        startNewGame(scn, Number($('#ng-seed').value) || null);
+        const diff = (($('input[name="diff"]:checked') || {}).value) || 'normal';
+        store.set(DIFF_KEY, diff);
+        startNewGame(scn, Number($('#ng-seed').value) || null, diff);
       } },
       { label: t('ui.cancel') }
     ]);
@@ -1687,7 +1730,7 @@
   }
   function addRecord(o) {
     const recs = loadRecords();
-    recs.push({ score: o.score, grade: o.grade, scenarioId: o.scenarioId, seed: o.seed, date: new Date().toISOString().slice(0, 10) });
+    recs.push({ score: o.score, grade: o.grade, scenarioId: o.scenarioId, seed: o.seed, difficulty: o.difficulty || 'normal', date: new Date().toISOString().slice(0, 10) });
     recs.sort((a, b) => b.score - a.score);
     store.set(RECORDS_KEY, JSON.stringify(recs.slice(0, 50)));
   }
@@ -1731,10 +1774,11 @@
     reader.readAsText(file);
   }
 
-  function startNewGame(scenarioId, seed) {
+  function startNewGame(scenarioId, seed, difficulty) {
+    if (!difficulty) difficulty = store.get(DIFF_KEY) || 'normal';
     if (scenarioId === 'daily') seed = META.dailySeed();
     const begin = (marketData) => {
-      state = E.newGame({ scenario: scenarioId, seed, marketData });
+      state = E.newGame({ scenario: scenarioId, seed, marketData, difficulty });
       coworkDone = [];
       planTouched = false;
       decisions = simpleAuto(E.suggestedDecisions());

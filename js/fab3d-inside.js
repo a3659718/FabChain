@@ -703,6 +703,19 @@
     grid.material.transparent = true;
     grid.material.opacity = 0.35;
     scene.add(grid);
+    // a soft cyan pool of light under the model so it sits on the grid instead of floating
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(34,211,238,0.32)'); gr.addColorStop(0.5, 'rgba(34,211,238,0.1)'); gr.addColorStop(1, 'rgba(34,211,238,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.y = 0.003;
+      scene.add(pool);
+    }
     const r = BUILDERS[id](THREE, K, scene);
     return { scene, update: r.update, labels: r.labels, target: r.target, radius: r.radius };
   }

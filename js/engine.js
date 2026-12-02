@@ -157,6 +157,12 @@
       ]
     },
     demandNoise: { gpu: 0.5, mcu: 0.4 },
+    // Difficulty: starting cash, demand swings and how hard crises hit (normal = the classic game)
+    difficulty: {
+      easy: { cash: 1.25, noise: 0.6, crisis: 0.6 },
+      normal: { cash: 1, noise: 1, crisis: 1 },
+      hard: { cash: 0.9, noise: 1.4, crisis: 1.4 }
+    },
     forecast: { errPerQuarter: 0.12, horizon: 2 },
     rival: { n3From: 5, n3To: 8, behindDemand: 0.85, behindPrice: 0.92, aheadDemand: 1.12, aheadPrice: 1.06,
       priceWars: 2, priceWarFrom: 5, priceWarPrice: 0.9, priceWarSpot: 0.85 },
@@ -268,16 +274,27 @@
   const EVENTS = {
     aiBoom: {
       duration: 2,
-      apply: (m) => { m.gpuDemand *= 3; m.gpuPrice *= 1.25; m.cowosFactor *= 0.7; m.spotMult.gpu *= 1.3; }
+      apply: (m, ev) => {
+        const c = choiceOf(ev);
+        m.gpuDemand *= 3; m.gpuPrice *= c === 'priceUp' ? 1.4 : 1.25; m.cowosFactor *= c === 'rush' ? 0.95 : 0.7; m.spotMult.gpu *= 1.3;
+      }
     },
     cowosCrunch: {
       duration: 2,
-      apply: (m) => { m.cowosFactor *= 0.6; }
+      apply: (m, ev) => {
+        const c = choiceOf(ev);
+        m.cowosFactor *= c === 'reserve' ? 0.85 : c === 'outsource' ? 0.9 : 0.6;
+        if (c === 'outsource') m.gpuPkgExtra += 500;
+      }
     },
     exportBlock: {
       duration: 2,
       setup: (state, param) => ({ leg: param || pick(state, ['l1', 'l2', 'l3', 'l4', 'eq']) }),
-      apply: (m, ev) => { m.blockedLegs.push(ev.data.leg); }
+      apply: (m, ev, q) => {
+        const c = choiceOf(ev);
+        if (c === 'transship' || (c === 'license' && q > ev.startQuarter)) return;
+        m.blockedLegs.push(ev.data.leg);
+      }
     },
     earthquake: {
       duration: 2, yieldEvent: true,
@@ -291,31 +308,43 @@
         });
         if (scrapped > 0) log('bad', 'log.quakeScrap', { n: fmtCount(scrapped) });
       },
-      apply: (m, ev, q) => { if (!ev.repaired) m.twYieldPenalty += (q === ev.startQuarter ? 0.15 : 0.06); }
+      apply: (m, ev, q) => { if (!ev.repaired) m.twYieldPenalty += (q === ev.startQuarter ? 0.15 : 0.06) * (choiceOf(ev) === 'overtime' ? 0.3 : 1); }
     },
     resistShortage: {
       duration: 2, yieldEvent: true,
       apply: (m, ev) => {
-        m.resistPriceMult *= 3;
-        m.resistMaxOrder = Math.min(m.resistMaxOrder, 2000);
-        if (!ev.repaired) m.globalYieldPenalty += 0.08;
+        const c = choiceOf(ev);
+        m.resistPriceMult *= c === 'altSupplier' ? 1.6 : 3;
+        if (c !== 'spotBuy') m.resistMaxOrder = Math.min(m.resistMaxOrder, c === 'altSupplier' ? 6000 : 2000);
+        if (!ev.repaired) m.globalYieldPenalty += c === 'spotBuy' ? 0.04 : 0.08;
       }
     },
     autoCorrection: {
       duration: 2,
-      apply: (m) => { m.mcuDemand *= 0.5; m.mcuPrice *= 0.85; m.spotMult.mcu *= 0.7; }
+      apply: (m, ev) => {
+        const d = choiceOf(ev) === 'discount';
+        m.mcuDemand *= d ? 0.8 : 0.5; m.mcuPrice *= d ? 0.75 : 0.85; m.spotMult.mcu *= 0.7;
+      }
     },
     bmcCrunch: {
       duration: 2,
-      apply: (m) => { m.gpuDemand *= 0.85; m.bmcDemand *= 2; m.bmcPrice *= 1.5; }
+      apply: (m, ev) => {
+        if (choiceOf(ev) === 'rush') m.siteCap.TW = (m.siteCap.TW || 1) * 0.8;
+        else m.gpuDemand *= 0.85;
+        m.bmcDemand *= 2; m.bmcPrice *= 1.5;
+      }
     },
     euEnergy: {
       duration: 2,
-      apply: (m) => { m.siteCost.DE = (m.siteCost.DE || 1) * 1.5; m.siteCost.TW = (m.siteCost.TW || 1) * 1.05; }
+      apply: (m, ev) => {
+        const h = choiceOf(ev) === 'hedge';
+        m.siteCost.DE = (m.siteCost.DE || 1) * (h ? 1.15 : 1.5);
+        if (!h) m.siteCost.TW = (m.siteCost.TW || 1) * 1.05;
+      }
     },
     monsoonGrid: {
       duration: 1,
-      apply: (m) => { m.siteCap.IN = (m.siteCap.IN || 1) * 0.5; }
+      apply: (m, ev) => { m.siteCap.IN = (m.siteCap.IN || 1) * (choiceOf(ev) === 'generators' ? 0.85 : 0.5); }
     },
     typhoon: {
       duration: 1,
@@ -337,6 +366,7 @@
     if (state.unlocked.npo == null) { state.unlocked.npo = false; state.unlocked.cpo = false; }
     if (!state.optics) state.optics = 'none';
     if (state.lastGpuDelivered == null) state.lastGpuDelivered = 0;
+    if (!state.difficulty) state.difficulty = 'normal';
     return state;
   }
 
@@ -348,6 +378,105 @@
     return E.cost * (1 - sub);
   }
 
+  /**
+   * Crisis responses. The player picks one in the first quarter of a crisis; 'accept' (do nothing extra) is the
+   * default. cost is paid once on choosing; the event's apply() reads ev.choice; onChoose runs one-time effects.
+   */
+  const CRISIS_CHOICES = {
+    earthquake: {
+      overtime: { cost: 25e6 },                       // crews work round the clock: yield loss −70%
+      partner: { cost: 30e6, onChoose: (state, ev, log) => {   // buy finished GPU dies from a partner foundry
+        const vm = CONFIG.nodes[state.gpuNode].valueMult;
+        addLot(state.packaging.queue.gpu, { good: 5000, bad: 0, vm });
+        log('info', 'log.choice.partner', { n: fmtCount(5000) });
+      } },
+      accept: {}
+    },
+    exportBlock: {
+      license: { cost: 5e6 },                        // the route reopens after one quarter
+      transship: { cost: 10e6, onChoose: (state, ev, log, pay, preview) => {   // open now, 25% chance of being caught
+        // the projection shows the expected fine; the real roll happens only when the quarter is played
+        if (preview) { pay(0.25 * 40e6); return; }
+        if (nextRandom(state) < 0.25) {
+          ev.caught = true;
+          pay(40e6);
+          state.reputation -= 5;
+          log('bad', 'log.choice.caught', { fine: fmtMoney(40e6) });
+        }
+      } },
+      accept: {}
+    },
+    resistShortage: {
+      spotBuy: { cost: 12e6 },                        // no order cap, yield loss halved
+      altSupplier: { cost: 6e6 },                    // price ×1.6 instead of ×3, cap 6,000
+      accept: {}
+    },
+    cowosCrunch: {
+      reserve: { cost: 25e6 },                        // keep 85% of capacity instead of 60%
+      outsource: {},                                  // 90% capacity, +$500 per GPU package at an OSAT
+      accept: {}
+    },
+    aiBoom: {
+      rush: { cost: 40e6 },                           // keep 95% of your CoWoS allocation instead of 70%
+      priceUp: { onChoose: (state, ev, log) => { state.reputation -= 4; log('warn', 'log.choice.priceUp', {}); } },
+      accept: {}
+    },
+    autoCorrection: {
+      discount: {},                                   // orders −20% instead of −50%, prices −25% instead of −15%
+      accept: {}
+    },
+    typhoon: {
+      airlift: { cost: 8e6, onChoose: (state, ev, log) => {   // fly the cargo stuck at sea
+        let n = 0;
+        state.transit.forEach((t) => { if (t.mode === 'sea' && t.arriveQuarter > ev.startQuarter) { t.arriveQuarter = ev.startQuarter; n++; } });
+        log('info', 'log.choice.airlift', { n });
+      } },
+      accept: {}
+    },
+    euEnergy: { hedge: { cost: 10e6 }, accept: {} },  // Dresden ×1.15 instead of ×1.5
+    monsoonGrid: { generators: { cost: 6e6 }, accept: {} },   // India runs at 85% instead of 50%
+    bmcCrunch: {
+      rush: { onChoose: (state, ev, log) => { state.reputation += 4; log('good', 'log.choice.bmcRush', {}); } },  // Taiwan 28nm −30%, GPU demand unharmed
+      accept: {}
+    }
+  };
+  const choiceOf = (ev) => ev.choice || 'accept';
+
+  /** Options for a crisis that is waiting for the player's response this quarter (null if none). */
+  function pendingCrisis(state) {
+    const ev = state.activeEvents.find((e) => e.startQuarter === state.quarter && e.choice == null && CRISIS_CHOICES[e.id]);
+    return ev ? { ev, options: Object.keys(CRISIS_CHOICES[ev.id]) } : null;
+  }
+
+  /**
+   * Play the rest of a pending crisis once per response on copies of the game: this quarter with `decisions`, later
+   * quarters repeating them (one-shot inputs cleared, new offers declined). Dice rolls count at their expected value.
+   * Returns { option: { net, rep, firstNet } } where net is the change in cash minus loans by the crisis's last quarter.
+   */
+  function crisisOutlook(state, decisions) {
+    const pc = pendingCrisis(state);
+    if (!pc) return null;
+    const out = {};
+    pc.options.forEach((k) => {
+      const s = cloneState(state);
+      const first = JSON.parse(JSON.stringify(decisions));
+      first.crisisChoice = k;
+      const later = JSON.parse(JSON.stringify(first));
+      ONE_SHOT_KEYS.forEach((x) => { later[x] = 0; });
+      later.acceptOrders = [];
+      later.rdProject = 'none';
+      const start = s.cash - s.loan;
+      const rep0 = s.reputation;
+      let firstNet = null;
+      while (!s.gameOver && s.quarter <= pc.ev.endQuarter) {
+        const r = resolveQuarter(s, firstNet === null ? first : later, { expected: true });
+        if (firstNet === null) firstNet = r.profit;
+      }
+      out[k] = { net: s.cash - s.loan - start, rep: s.reputation - rep0, firstNet: firstNet || 0, to: pc.ev.endQuarter };
+    });
+    return out;
+  }
+
   function getModifiers(state, q) {
     ensureState(state);
     const scn = SCENARIOS[state.scenarioId] || SCENARIOS.standard;
@@ -357,7 +486,7 @@
       resistPriceMult: 1, resistMaxOrder: 1e12, blockedLegs: [], seaExtraDelay: 0,
       gpuDemand: 1 + growth * (q - 1), gpuPrice: 1,
       mcuDemand: 1 + (scn.mcuDemandGrowth || 0) * (q - 1), mcuPrice: scn.mcuPriceMult || 1,
-      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}, bmcDemand: 1, bmcPrice: 1
+      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}, bmcDemand: 1, bmcPrice: 1, gpuPkgExtra: 0
     };
     const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
     if (md) {
@@ -376,6 +505,15 @@
     state.activeEvents.forEach((ev) => {
       if (q >= ev.startQuarter && q <= ev.endQuarter) EVENTS[ev.id].apply(m, ev, q);
     });
+    // difficulty: crises hit softer (easy) or harder (hard); normal leaves every number untouched
+    const k = (CONFIG.difficulty[state.difficulty] || CONFIG.difficulty.normal).crisis;
+    if (k !== 1) {
+      m.twYieldPenalty *= k;
+      m.globalYieldPenalty *= k;
+      if (m.cowosFactor < 1) m.cowosFactor = Math.max(0.1, 1 - (1 - m.cowosFactor) * k);
+      if (m.resistPriceMult > 1) m.resistPriceMult = 1 + (m.resistPriceMult - 1) * k;
+      if (m.resistMaxOrder < 1e12) m.resistMaxOrder = Math.round(m.resistMaxOrder / k);
+    }
     const R = CONFIG.regions;
     if (state.sites.JP.mature > 0) {
       if (m.resistMaxOrder < 1e12) m.resistMaxOrder *= R.jp.resistCapMult;
@@ -407,7 +545,8 @@
 
   function initMarket(state) {
     const r = sideRng(state.seed);
-    const N = CONFIG.demandNoise;
+    const nk = (CONFIG.difficulty[state.difficulty] || CONFIG.difficulty.normal).noise;
+    const N = { gpu: CONFIG.demandNoise.gpu * nk, mcu: CONFIG.demandNoise.mcu * nk };
     const T = CONFIG.totalQuarters + CONFIG.forecast.horizon;
     state.demandPath = [];
     state.forecastNoise = [];
@@ -492,6 +631,7 @@
       gpuArch: d.gpuArch === 'chiplet' ? 'chiplet' : 'mono',
       rdProject: ['n3', 'chiplet', 'cowosL', 'hybrid', 'npo', 'cpo'].indexOf(d.rdProject) >= 0 ? d.rdProject : 'none',
       optics: ['npo', 'cpo'].indexOf(d.optics) >= 0 ? d.optics : 'none',
+      crisisChoice: typeof d.crisisChoice === 'string' ? d.crisisChoice : '',
       pkgTech: ['cowosS', 'cowosR', 'cowosL', 'soic'].indexOf(d.pkgTech) >= 0 ? d.pkgTech : 'cowosS',
       hbmStack: ['mrmuf', 'tcncf', 'hybrid'].indexOf(d.hbmStack) >= 0 ? d.hbmStack : 'mrmuf',
       gpuBlueprints: clampInt(d.gpuBlueprints, 0, 20),
@@ -748,9 +888,10 @@
     let seed = Number(opts.seed) >>> 0;
     if (!seed) seed = scn.seed || ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
     const I = CONFIG.initial;
+    const difficulty = CONFIG.difficulty[opts.difficulty] ? opts.difficulty : 'normal';
     const state = {
-      version: CONFIG.version, scenarioId, seed, rng: seed | 0, quarter: 1,
-      cash: scn.startCash || CONFIG.startCash, loan: 0, capexTotal: 0,
+      version: CONFIG.version, scenarioId, seed, rng: seed | 0, quarter: 1, difficulty,
+      cash: (scn.startCash || CONFIG.startCash) * CONFIG.difficulty[difficulty].cash, loan: 0, capexTotal: 0,
       reputation: I.reputation, gameOver: false, outcome: null,
       sites: JSON.parse(JSON.stringify(I.sites)),
       capacity: { cowos: I.cowos, stdPkg: I.stdPkg, testHours: I.testHours, testHoursIN: 0, stdPkgIN: 0 },
@@ -817,7 +958,7 @@
     }
     return {
       reason, cash: state.cash, loan: state.loan, netCash, reputation: state.reputation, score, grade,
-      done, failed, totalRevenue, roic: roic(state), scenarioId: state.scenarioId, seed: state.seed
+      done, failed, totalRevenue, roic: roic(state), scenarioId: state.scenarioId, seed: state.seed, difficulty: state.difficulty || 'normal'
     };
   }
 
@@ -855,7 +996,7 @@
     const tp = testParams(d);
     const report = {
       quarter: q, cashStart: state.cash, revenue: 0,
-      costs: { design: 0, rd: 0, materials: 0, logistics: 0, equipment: 0, fab: 0, packaging: 0, testing: 0, engineers: 0, rma: 0, penalties: 0, holding: 0, opex: 0, interest: 0 },
+      costs: { design: 0, rd: 0, materials: 0, logistics: 0, equipment: 0, fab: 0, packaging: 0, testing: 0, engineers: 0, crisis: 0, rma: 0, penalties: 0, holding: 0, opex: 0, interest: 0 },
       notes: [], stats: {}, flows: { bp: 0, l1: 0, eq: 0, l2: 0, pkg: 0, l3: 0, l4: 0 }, routes: {}, event: null
     };
     const log = (type, key, params) => {
@@ -912,6 +1053,17 @@
         live.forEach((ev) => { ev.repaired = true; });
         log('good', 'log.engineers', { cost: fmtMoney(C.engineers.cost) });
       }
+    }
+    // 3b. Crisis response chosen this quarter (one per new crisis; 'accept' if none chosen)
+    const pc = pendingCrisis(state);
+    if (pc) {
+      const ev = pc.ev;
+      const key = pc.options.indexOf(d.crisisChoice) >= 0 ? d.crisisChoice : 'accept';
+      const opt = CRISIS_CHOICES[ev.id][key];
+      ev.choice = key;
+      if (opt.cost) pay('crisis', opt.cost);
+      if (key !== 'accept') log('info', 'log.choice', { crisis: tr('ev.' + ev.id + '.name'), choice: tr('ch.' + ev.id + '.' + key), cost: fmtMoney(opt.cost || 0) });
+      if (opt.onChoose) opt.onChoose(state, ev, log, (v) => pay('crisis', v), !!(opts.preview || opts.expected));
     }
     const m = getModifiers(state, q);
     m.coworkYield = d.cowork.yield + d.cowork.maskYield;
@@ -1136,7 +1288,7 @@
       fabStats.yields[s] = gpuYield(state, m, s, node, arch);
     });
     const mcuCov = { get: () => state.fab.coverage.mcu, set: (v) => { state.fab.coverage.mcu = v; } };
-    fabStats.mcu = startLot('mcu', 'TW', d.mcuStarts, state.sites.TW.mature, mcuCov);
+    fabStats.mcu = startLot('mcu', 'TW', d.mcuStarts, Math.floor(state.sites.TW.mature * (m.siteCap.TW || 1)), mcuCov);
     fabStats.yields.mcu = mcuYield(state, m);
     fabStats.mcuSites = {};
     MATURE_SITES.slice(1).forEach((s) => {
@@ -1166,7 +1318,7 @@
       let vm = lot.vm;
       if (p === 'gpu') {
         cost *= C.arch[arch].pkgCostMult * tech.costMult;
-        cost += n * (hbmDef.upcharge + stack.priceDelta + optics.cost);
+        cost += n * (hbmDef.upcharge + stack.priceDelta + optics.cost + m.gpuPkgExtra);
         state.packaging.hbm -= n;
         vm += hbmDef.vmAdd + tech.vmAdd + stack.vmAdd + optics.vmAdd;
         if (n > 0) state.pkgYield.gpu = Math.min(P.maxPkgYield, state.pkgYield.gpu + C.learning.pkgYieldGain);
@@ -1377,6 +1529,6 @@
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
-    previewQuarter, resolveQuarter, equipCost, ensureState
+    previewQuarter, resolveQuarter, equipCost, ensureState, CRISIS_CHOICES, pendingCrisis, crisisOutlook
   };
 });

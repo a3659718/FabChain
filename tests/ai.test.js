@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { load, play } = require('./harness');
 
 const ctx = load(['js/engine.js', 'js/guide.js', 'js/balance.js', 'js/i18n.js', 'js/i18n-extra.js', 'js/i18n-round3.js', 'js/i18n-guide.js',
-  'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-learn.js', 'js/fab3d-inside.js']);
+  'js/i18n-tour.js', 'js/i18n-fab.js', 'js/i18n-fab2.js', 'js/i18n-regions.js', 'js/i18n-ai.js', 'js/i18n-simple.js', 'js/i18n-crisis.js', 'js/i18n-learn.js', 'js/fab3d-inside.js']);
 const E = ctx.FabEngine;
 const C = E.CONFIG;
 const S = ctx.FabI18n.STRINGS;

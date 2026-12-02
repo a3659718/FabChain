@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  const COST_KEYS = ['fab', 'materials', 'equipment', 'packaging', 'testing', 'rd', 'design', 'logistics', 'opex', 'holding', 'interest', 'penalties', 'rma', 'engineers'];
+  const COST_KEYS = ['fab', 'materials', 'equipment', 'packaging', 'testing', 'rd', 'design', 'logistics', 'opex', 'holding', 'interest', 'penalties', 'rma', 'engineers', 'crisis'];
 
   function quarter(r, state, fmt) {
     const money = fmt.money;
