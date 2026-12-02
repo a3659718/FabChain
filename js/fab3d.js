@@ -262,6 +262,24 @@
     };
     const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
     const cyl = (r, h, mat, seg, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg || 20), mat); m.position.set(x || 0, y || 0, z || 0); return m; };
+    /**
+     * Many copies of one shape drawn in a single call. items: [[x, y, z, ry?, rx?, rz?], ...] in world space
+     * (or in `parent`'s space). Returns the InstancedMesh.
+     */
+    function instances(geo, mat, items, parent) {
+      const im = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
+      const o = new THREE.Object3D();
+      items.forEach((it, i) => {
+        o.position.set(it[0], it[1], it[2]);
+        o.rotation.set(it[4] || 0, it[3] || 0, it[5] || 0);
+        o.updateMatrix();
+        im.setMatrixAt(i, o.matrix);
+      });
+      im.count = items.length;
+      im.instanceMatrix.needsUpdate = true;
+      (parent || scene).add(im);
+      return im;
+    }
     const updaters = [];
     const tools = [];
     // tool animation that stops while the tool is idle (low utilization, crisis)
@@ -370,8 +388,15 @@
     scene.add(box(0.2, ROOM.h, zl, wallTexFor(zl), ROOM.x1, ROOM.h / 2, zc));
     const ffuWhite = M(0xf4f7fb, { emissive: 0xeef3fa, emissiveIntensity: 0.4 });
     const ffuYellow = M(0xffd86b, { emissive: 0xffbf3a, emissiveIntensity: 0.55 });
-    for (let z = ROOM.z0 + 1; z < LOBBY_Z; z += 2) {
-      for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) scene.add(box(1.9, 0.04, 1.6, z < ROOM.yellowBelow ? ffuYellow : ffuWhite, x, ROOM.h - 0.02, z));
+    {
+      const ffuGeo = new THREE.BoxGeometry(1.9, 0.04, 1.6);
+      const white = [];
+      const yellow = [];
+      for (let z = ROOM.z0 + 1; z < LOBBY_Z; z += 2) {
+        for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) (z < ROOM.yellowBelow ? yellow : white).push([x, ROOM.h - 0.02, z]);
+      }
+      instances(ffuGeo, ffuWhite, white);
+      if (yellow.length) instances(ffuGeo, ffuYellow, yellow);
     }
 
     function sign(text, x, z, ry, bg, fg) {
@@ -854,7 +879,76 @@
       stackLight(g, 0.75, 1.6, 0.6, 'run');
       return g;
     }
+    const padTex = canvasTex(THREE, 128, 128, (g, w, h) => {
+      g.fillStyle = '#3b4252'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#2b313d'; g.lineWidth = 2;
+      for (let r = 6; r < 64; r += 6) { g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.stroke(); }
+    });
+    /* CMP, detailed: polisher with two grooved pads behind a splash guard, carrier heads on spindles, pad conditioner
+       arms that sweep, slurry arms with a dripping nozzle, then a brush cleaner and dryer in the front module */
+    function cmpToolDetailed() {
+      const g = new THREE.Group();
+      g.add(box(2.7, 0.08, 3.5, MAT.dark, 0, 0.04, 0.05));
+      g.add(rbox(2.6, 0.85, 2.6, 0.14, DM.shell, 0, 0.5, -0.3));
+      g.add(box(2.62, 0.06, 2.62, DM.accent, 0, 0.95, -0.3));
+      g.add(box(1.8, 0.4, 0.02, DM.grille, 0, 0.35, 1.01));
+      const padMat = M(0xffffff, { map: padTex, roughness: 0.7 });
+      const platens = [];
+      const heads = [];
+      const sweeps = [];
+      const drops = [];
+      [-0.6, 0.6].forEach((x, i) => {
+        g.add(cyl(0.58, 0.12, M(0xcbd5e1, { transparent: true, opacity: 0.35, roughness: 0.1 }), 32, x, 1.04, -0.5));
+        const pd = cyl(0.52, 0.06, padMat, 32, x, 1.0, -0.5);
+        g.add(pd);
+        platens.push(pd);
+        // carrier head on a spindle from the bridge
+        const h = new THREE.Group();
+        h.add(cyl(0.2, 0.12, DM.steel, 20, 0, 0.06, 0));
+        h.add(cyl(0.05, 0.6, DM.steel, 10, 0, 0.42, 0));
+        h.position.set(x + 0.2, 1.06, -0.5);
+        g.add(h);
+        heads.push({ m: h, x });
+        // pad conditioner arm (pivot at the back) with a diamond disk
+        const arm = new THREE.Group();
+        arm.add(box(0.55, 0.05, 0.07, DM.steel, 0.27, 0, 0));
+        arm.add(cyl(0.08, 0.05, MAT.dark, 14, 0.55, -0.03, 0));
+        arm.position.set(x - 0.5, 1.12, -1.05);
+        g.add(arm);
+        sweeps.push({ arm, ph: i * 1.3 });
+        // slurry arm with a nozzle and a falling drop
+        g.add(box(0.05, 0.05, 0.6, MAT.grey, x - 0.35, 1.12, -0.25));
+        g.add(cyl(0.02, 0.08, MAT.dark, 8, x - 0.35, 1.07, 0.03));
+        const dr = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), M(0xe0f2fe, { roughness: 0.1, transparent: true, opacity: 0.9 }));
+        dr.position.set(x - 0.35, 1.03, 0.03);
+        g.add(dr);
+        drops.push(dr);
+      });
+      g.add(box(2.3, 0.08, 0.12, DM.steel, 0, 1.6, -0.5));
+      [-1.15, 1.15].forEach((x) => g.add(box(0.1, 0.62, 0.1, DM.steel, x, 1.3, -0.5)));
+      // slurry and DI-water supply lines to the ceiling
+      [[DM.pipeB, -1.1], [MAT.white2, -0.95]].forEach(([mt, x]) => g.add(pipe(new THREE.Vector3(x, 0.95, -1.5), new THREE.Vector3(x, ROOM.h, -1.5), 0.035, mt)));
+      // front module: brush cleaner, dryer, FFU and window
+      g.add(rbox(2.4, 1.5, 0.7, 0.08, DM.shell, 0, 0.78, 1.15));
+      g.add(box(2.2, 0.1, 0.6, DM.grille, 0, 1.58, 1.15));
+      g.add(rbox(1.0, 0.45, 0.04, 0.05, MAT.glass, -0.55, 1.05, 1.51));
+      const brush = cyl(0.07, 0.8, M(0x93c5fd, { roughness: 0.9 }), 12, -0.55, 1.05, 1.45);
+      brush.rotation.z = Math.PI / 2;
+      g.add(brush);
+      screen(g, 0.6, 0.35, 0.7, 1.25, 1.511);
+      loadPorts(g, 2, 1.4, 1.75, [true, true]);
+      stackLight(g, 1.1, 1.53, 1.0, 'run');
+      anim(g, (dt, time) => {
+        platens.forEach((pd) => { pd.rotation.y += dt * 4; });
+        heads.forEach((h, i) => { h.m.position.x = h.x + Math.sin(time * 1.3 + i) * 0.25; h.m.rotation.y -= dt * 6; });
+        sweeps.forEach((sw) => { sw.arm.rotation.y = 0.5 + Math.sin(time * 0.9 + sw.ph) * 0.45; });
+        drops.forEach((dr, i) => { const u = (time * 1.5 + i * 0.5) % 1; dr.position.y = 1.03 - u * 0.03; dr.visible = u < 0.85; });
+        brush.rotation.x += dt * 5;
+      });
+      return g;
+    }
     function cmpTool() {
+      if (DETAIL) return cmpToolDetailed();
       const g = new THREE.Group();
       g.add(box(2.6, 0.9, 2.6, MAT.white, 0, 0.45, -0.3));
       g.add(box(2.62, 0.06, 2.62, MAT.grey, 0, 0.93, -0.3));
@@ -902,7 +996,48 @@
       });
       return g;
     }
+    /* vertical furnace, detailed: tall rounded cabinet, a quartz bell jar around the glowing heater, wafer boat on an
+       elevator, gas cabinet and exhaust duct, scavenger vents, door seams and a panel */
+    function furnaceDetailed() {
+      const g = new THREE.Group();
+      g.add(box(1.45, 0.08, 1.5, MAT.dark, 0, 0.04, 0));
+      g.add(rbox(1.3, 3.2, 1.3, 0.12, DM.shell, 0, 1.64, 0));
+      g.add(box(1.32, 0.1, 1.32, DM.accent, 0, 2.6, 0));
+      g.add(rbox(0.7, 1.8, 0.04, 0.06, MAT.clearGlass, 0, 1.75, 0.66));
+      // heater: glowing coils inside a quartz bell jar
+      const tube = cyl(0.2, 1.5, M(0xff7a1a, { emissive: 0xff5a00, emissiveIntensity: 1.1, transparent: true, opacity: 0.85 }), 20, 0, 1.8, 0.3);
+      g.add(tube);
+      for (let i = 0; i < 7; i++) g.add(cyl(0.23, 0.03, M(0xff9f43, { emissive: 0xff6a00, emissiveIntensity: 0.8 }), 20, 0, 1.15 + i * 0.22, 0.3));
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 1.7, 24, 1, true), M(0xe0f2fe, { transparent: true, opacity: 0.25, roughness: 0.05, side: THREE.DoubleSide }));
+      jar.position.set(0, 1.8, 0.3);
+      g.add(jar);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0xe0f2fe, { transparent: true, opacity: 0.25, roughness: 0.05 }));
+      dome.position.set(0, 2.65, 0.3);
+      g.add(dome);
+      const boat = new THREE.Group();
+      for (let i = 0; i < 9; i++) boat.add(cyl(0.12, 0.012, MAT.wafer, 18, 0, i * 0.12, 0));
+      [0.13, -0.13].forEach((x) => boat.add(box(0.025, 1.0, 0.025, M(0xe2e8f0, { transparent: true, opacity: 0.7 }), x, 0.48, 0)));
+      boat.add(cyl(0.16, 0.05, DM.steel, 16, 0, -0.05, 0));
+      boat.position.set(0, 1.0, 0.3);
+      g.add(boat);
+      // gas cabinet, exhaust duct and supply lines on top
+      g.add(rbox(0.55, 0.45, 0.55, 0.05, DM.shell2, 0, 3.47, -0.25));
+      g.add(pipe(new THREE.Vector3(0.35, 3.25, -0.4), new THREE.Vector3(0.35, ROOM.h, -0.4), 0.11, DM.steel));
+      [[DM.pipeY, -0.4], [DM.pipeG, -0.28]].forEach(([mt, x]) => g.add(pipe(new THREE.Vector3(x, 3.25, -0.45), new THREE.Vector3(x, ROOM.h, -0.45), 0.03, mt)));
+      g.add(box(0.02, 0.5, 0.9, DM.grille, 0.66, 0.45, 0));
+      g.add(box(0.02, 2.3, 0.02, DM.seam, 0.66, 1.5, 0.3));
+      g.add(box(0.03, 0.18, 0.04, DM.handle, 0.67, 1.4, 0.45));
+      screen(g, 0.5, 0.3, 0, 0.6, 0.661);
+      stackLight(g, 0.5, 3.24, 0.4, 'run');
+      const ph = Math.random() * 6;
+      anim(g, (dt, time) => {
+        tube.material.emissiveIntensity = 0.9 + Math.sin(time * 2 + ph) * 0.35;
+        boat.position.y = 1.0 + (Math.sin(time * 0.35 + ph) * 0.5 + 0.5) * 0.55;
+      });
+      return g;
+    }
     function furnace() {
+      if (DETAIL) return furnaceDetailed();
       const g = new THREE.Group();
       g.add(box(1.3, 3.2, 1.3, MAT.white, 0, 1.6, 0));
       g.add(box(0.62, 1.7, 0.02, MAT.clearGlass, 0, 1.75, 0.66));
@@ -923,7 +1058,63 @@
       });
       return g;
     }
+    /* ion implanter, detailed: ion source in a high-voltage cage, curved analyser magnet with the beam bending through it,
+       acceleration column of insulator rings, glass beamline, end station with the spinning wafer wheel, pumps */
+    function implanterDetailed() {
+      const g = new THREE.Group();
+      g.add(box(2.2, 0.08, 4.6, MAT.dark, 0, 0.04, 0));
+      g.add(rbox(2.0, 1.0, 4.4, 0.14, DM.shell, 0, 0.58, 0));
+      g.add(box(2.02, 0.08, 4.42, DM.accent, 0, 1.08, 0));
+      // ion source: box inside a mesh HV cage with insulators and a warning sign
+      g.add(rbox(0.8, 0.8, 0.8, 0.08, DM.panelFrame, 0, 1.55, -1.75));
+      g.add(box(1.1, 1.2, 1.1, M(0xcbd5e1, { map: grilleTex, transparent: true, opacity: 0.35 }), 0, 1.7, -1.75));
+      for (let i = 0; i < 3; i++) g.add(cyl(0.1, 0.06, M(0xf8fafc, { roughness: 0.3 }), 14, 0.3, 2.3 + i * 0.08, -1.75));
+      g.add(box(0.3, 0.2, 0.01, DM.warn, 0, 1.75, -1.19));
+      // analyser magnet: a curved yoke, the beam bends through it
+      const mag = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.16, 12, 24, Math.PI / 2), M(0x1d4ed8, { roughness: 0.4, metalness: 0.3 }));
+      mag.rotation.y = Math.PI / 2;
+      mag.position.set(0, 1.55 + 0.0, -1.0);
+      mag.rotation.z = 0;
+      g.add(mag);
+      const beamMat = M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.2, transparent: true, opacity: 0.8 });
+      const arcBeam = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 6, 24, Math.PI / 2), beamMat);
+      arcBeam.rotation.y = Math.PI / 2;
+      arcBeam.position.copy(mag.position);
+      g.add(arcBeam);
+      // acceleration column: stacked insulator rings around the beamline
+      for (let i = 0; i < 7; i++) {
+        const ring = cyl(0.22, 0.06, i % 2 ? DM.steel : M(0xf1f5f9, { roughness: 0.3 }), 20, 0, 2.1, -0.2 + i * 0.12);
+        ring.rotation.x = Math.PI / 2;
+        g.add(ring);
+      }
+      const beam = cyl(0.04, 2.4, beamMat, 8, 0, 2.1, 0.9);
+      beam.rotation.x = Math.PI / 2;
+      g.add(beam);
+      g.add(pipe(new THREE.Vector3(0, 2.1, -0.45), new THREE.Vector3(0, 2.1, 2.05), 0.13, M(0xbfe3ff, { transparent: true, opacity: 0.25, roughness: 0.05 })));
+      // end station with the spinning wafer wheel
+      g.add(rbox(1.6, 1.6, 0.5, 0.1, DM.shell2, 0, 1.6, 2.0));
+      const wheel = cyl(0.55, 0.05, MAT.metal, 32, 0, 1.3, 2.28);
+      wheel.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        wheel.add(cyl(0.1, 0.02, MAT.wafer, 16, Math.cos(a) * 0.4, 0.03, Math.sin(a) * 0.4));
+      }
+      g.add(wheel);
+      // turbo pumps and a cryo pump under the beamline
+      [-0.5, 0.5].forEach((x) => g.add(cyl(0.16, 0.4, DM.steel, 16, x * 0.9, 1.3, 0.6)));
+      g.add(pipe(new THREE.Vector3(-0.7, 1.1, -1.75), new THREE.Vector3(-0.7, ROOM.h, -1.75), 0.05, DM.pipeY));
+      g.add(pipe(new THREE.Vector3(-0.55, 1.1, -1.75), new THREE.Vector3(-0.55, ROOM.h, -1.75), 0.05, DM.steel));
+      screen(g, 0.6, 0.35, 0.65, 0.5, 2.251);
+      stackLight(g, 0.85, 2.0, 1.6, 'run');
+      anim(g, (dt, time) => {
+        const o = 0.45 + Math.abs(Math.sin(time * 6)) * 0.45;
+        beam.material.opacity = o;
+        wheel.rotation.y += dt * 3;
+      });
+      return g;
+    }
     function implanter() {
+      if (DETAIL) return implanterDetailed();
       const g = new THREE.Group();
       g.add(box(2.0, 2.0, 4.4, MAT.white2, 0, 1.0, 0));
       g.add(box(1.0, 1.2, 1.0, MAT.dark, 0, 0.6, -1.6));
@@ -948,8 +1139,72 @@
     /* ---------- people ---------- */
     const suitMat = M(0xf8fafc, { roughness: 0.75 });
     const visorMat = M(0x0f172a, { roughness: 0.2, metalness: 0.4 });
+    const gloveMat = M(0x6d5dfc, { roughness: 0.5 });
+    const bootMat = M(0xbfdbfe, { roughness: 0.6 });
+    const shieldMat = M(0x0b1324, { roughness: 0.08, metalness: 0.5, envMap: envTex, envMapIntensity: 1.2 });
+    const maskMat = M(0xe2e8f0, { roughness: 0.8 });
+    const seamMat = M(0xcbd5e1, { roughness: 0.8 });
+    /* person in a cleanroom suit, detailed: hood with a face shield and mask, tapered coverall with a zip and seams,
+       arms and legs that swing from the shoulder and hip, nitrile gloves and knee-high boots */
+    function operatorDetailed(accent, look) {
+      const suit = look.suit ? M(look.suit, { roughness: 0.75 }) : suitMat;
+      const g = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.78, 18), suit);
+      torso.position.y = 1.05;
+      g.add(torso);
+      const hips = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), suit);
+      hips.position.y = 0.67;
+      g.add(hips);
+      const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), suit);
+      shoulders.scale.set(1.15, 0.7, 0.9);
+      shoulders.position.y = 1.42;
+      g.add(shoulders);
+      g.add(box(0.015, 0.7, 0.01, seamMat, 0, 1.05, 0.225));
+      g.add(box(0.36, 0.02, 0.02, seamMat, 0, 0.72, 0.21));
+      // hood: rounded, a little taller than wide; face shield and mask
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), suit);
+      hood.scale.set(1, 1.12, 1.05);
+      hood.position.y = 1.7;
+      g.add(hood);
+      const shield = new THREE.Mesh(new THREE.SphereGeometry(0.163, 18, 10, Math.PI * 0.18, Math.PI * 0.64, Math.PI * 0.34, Math.PI * 0.26), shieldMat);
+      shield.position.y = 1.7;
+      shield.scale.set(1.02, 1.1, 1.08);
+      g.add(shield);
+      const mask = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 8, Math.PI * 0.25, Math.PI * 0.5, Math.PI * 0.6, Math.PI * 0.18), maskMat);
+      mask.position.y = 1.7;
+      mask.scale.set(1.04, 1.1, 1.1);
+      g.add(mask);
+      g.add(box(0.2, 0.07, 0.02, M(accent, { emissive: accent, emissiveIntensity: 0.3 }), 0.07, 1.3, 0.235));
+      // limbs on pivots so they swing from the hip and shoulder
+      const limb = (x, y, len, r, end, endMat) => {
+        const pv = new THREE.Group();
+        pv.position.set(x, y, 0);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.92, len, 10), suit);
+        m.position.y = -len / 2;
+        pv.add(m);
+        if (end === 'glove') { const gl = new THREE.Mesh(new THREE.SphereGeometry(r * 1.05, 10, 8), endMat); gl.scale.set(1, 1.3, 1); gl.position.y = -len - 0.02; pv.add(gl); }
+        if (end === 'boot') { const bt = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.15, 0.34, 10), endMat); bt.position.y = -len + 0.13; pv.add(bt); pv.add(box(r * 2.2, 0.07, 0.26, endMat, 0, -len + 0.0, 0.05)); }
+        g.add(pv);
+        return pv;
+      };
+      const legL = limb(-0.1, 0.66, 0.62, 0.09, 'boot', bootMat);
+      const legR = limb(0.1, 0.66, 0.62, 0.09, 'boot', bootMat);
+      const armL = limb(-0.29, 1.4, 0.6, 0.07, 'glove', gloveMat);
+      const armR = limb(0.29, 1.4, 0.6, 0.07, 'glove', gloveMat);
+      if (look.carry) { armL.rotation.x = -0.9; armR.rotation.x = -0.9; }
+      return { g, legL, legR, armL, armR };
+    }
     function operator(accent, look) {
       look = look || {};
+      if (DETAIL) {
+        const o = operatorDetailed(accent, look);
+        const g = o.g;
+        if (look.carry === 'foup') { g.add(box(0.42, 0.36, 0.38, MAT.foup, 0, 1.05, 0.32)); g.add(box(0.36, 0.04, 0.02, MAT.grey, 0, 1.25, 0.52)); }
+        if (look.carry === 'tablet') { const tb = box(0.26, 0.18, 0.02, MAT.dark, 0.12, 1.2, 0.3); tb.rotation.x = -0.7; g.add(tb); }
+        if (look.carry === 'tray') { g.add(box(0.5, 0.04, 0.34, MAT.green, 0, 1.0, 0.32)); for (let i = 0; i < 6; i++) g.add(box(0.06, 0.02, 0.06, MAT.die, -0.18 + (i % 3) * 0.18, 1.03, 0.24 + Math.floor(i / 3) * 0.16)); }
+        scene.add(g);
+        return o;
+      }
       const suit = look.suit ? M(look.suit, { roughness: 0.75 }) : suitMat;
       const g = new THREE.Group();
       g.add(cyl(0.24, 0.8, suit, 16, 0, 1.05, 0));
@@ -1415,7 +1670,48 @@
 
     /* ================= facility: test house (OSAT) ================= */
     function buildTest() {
+      /* wafer prober, detailed: rounded base with a window onto the stepping chuck, head plate with the probe card,
+         test head on a swing manipulator, cassette loader, microscope camera and a panel */
+      const proberDetailed = () => {
+        const g = new THREE.Group();
+        g.add(box(2.0, 0.08, 2.4, MAT.dark, 0, 0.04, -0.15));
+        g.add(rbox(1.9, 1.25, 1.9, 0.12, DM.shell, 0, 0.7, 0));
+        g.add(box(1.92, 0.08, 1.92, DM.accent, 0, 1.0, 0));
+        g.add(rbox(1.2, 0.5, 0.04, 0.06, MAT.clearGlass, 0, 0.98, 0.96));
+        const chuck = cyl(0.42, 0.05, MAT.wafer, 32, 0, 0.85, 0.2);
+        g.add(chuck);
+        g.add(cyl(0.46, 0.04, DM.steel, 32, 0, 0.81, 0.2));
+        // head plate and probe card ring
+        g.add(rbox(1.5, 0.08, 1.5, 0.08, DM.steel, 0, 1.36, 0.1));
+        g.add(cyl(0.32, 0.06, M(0x166534), 28, 0, 1.33, 0.2));
+        // test head on a swing manipulator
+        const head = new THREE.Group();
+        head.add(rbox(1.0, 0.42, 1.0, 0.08, DM.panelFrame, 0, 0, 0));
+        for (let i = 0; i < 6; i++) head.add(box(0.04, 0.16, 0.9, DM.steel, -0.4 + i * 0.16, 0.29, 0));
+        head.position.set(0, 1.62, 0.1);
+        g.add(head);
+        g.add(box(0.2, 0.2, 1.3, DM.steel, 0, 1.7, -0.85));
+        g.add(cyl(0.12, 1.6, DM.steel, 14, 0, 0.85, -1.4));
+        g.add(pipe(new THREE.Vector3(0.3, 1.75, -0.4), new THREE.Vector3(0.3, ROOM.h, -0.9), 0.06, MAT.dark));
+        // cassette loader and microscope camera
+        g.add(rbox(0.55, 0.7, 0.6, 0.06, DM.shell2, -1.2, 0.45, 0.3));
+        g.add(box(0.42, 0.36, 0.38, MAT.foup, -1.2, 0.98, 0.3));
+        g.add(cyl(0.06, 0.35, MAT.dark, 12, 0.6, 1.55, 0.6));
+        screen(g, 0.5, 0.3, 0.6, 0.42, 0.961);
+        stackLight(g, 0.85, 1.42, 0.8, 'run');
+        let step = 0;
+        let acc = 0;
+        anim(g, (dt) => {
+          acc += dt;
+          if (acc > 0.35) { acc = 0; step = (step + 1) % 36; }
+          chuck.position.x = ((step % 6) - 2.5) * 0.05;
+          chuck.position.z = 0.2 + (Math.floor(step / 6) - 2.5) * 0.05;
+          chuck.position.y = acc < 0.08 ? 0.83 : 0.85;
+        });
+        return g;
+      };
       const prober = () => {
+        if (DETAIL) return proberDetailed();
         const g = new THREE.Group();
         g.add(box(1.9, 1.3, 1.9, MAT.white, 0, 0.65, 0));
         g.add(box(1.2, 0.5, 0.02, MAT.clearGlass, 0, 1.0, 0.96));
@@ -1441,18 +1737,57 @@
       place(prober(), -5.8, -2.6, 'left', 'probe');
       place(prober(), -5.8, -5.6, 'left', 'probe');
       const cabinet = new THREE.Group();
-      cabinet.add(box(1.2, 1.9, 1.0, MAT.dark, 0, 0.95, 0));
-      screen(cabinet, 0.8, 0.5, 0, 1.4, 0.511);
-      for (let r = 0; r < 4; r++) cabinet.add(box(0.9, 0.08, 0.02, M(0x151e2d), 0, 0.3 + r * 0.22, 0.51));
+      if (DETAIL) {
+        // ATE mainframe: rounded cabinet with instrument slots, blinking channel LEDs, cooling vents and a cable trunk
+        cabinet.add(rbox(1.2, 1.9, 1.0, 0.08, DM.panelFrame, 0, 0.98, 0));
+        cabinet.add(box(1.22, 0.08, 1.02, DM.accent, 0, 1.75, 0));
+        screen(cabinet, 0.8, 0.5, 0, 1.4, 0.511);
+        const leds = [];
+        for (let r = 0; r < 4; r++) {
+          cabinet.add(box(0.95, 0.16, 0.02, M(0x1f2937, { roughness: 0.4 }), 0, 0.32 + r * 0.2, 0.505));
+          for (let c = 0; c < 8; c++) { const l = box(0.03, 0.03, 0.01, M(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 0.9 }), -0.4 + c * 0.11, 0.32 + r * 0.2, 0.52); cabinet.add(l); leds.push(l); }
+        }
+        cabinet.add(box(0.02, 1.2, 0.7, DM.grille, 0.61, 0.9, 0));
+        cabinet.add(pipe(new THREE.Vector3(-0.45, 1.93, -0.2), new THREE.Vector3(-0.45, ROOM.h, -0.2), 0.09, MAT.dark));
+        anim(cabinet, (dt, time) => { leds.forEach((l, i) => { l.visible = Math.sin(time * 5 + i * 2.3) > -0.3; }); });
+      } else {
+        cabinet.add(box(1.2, 1.9, 1.0, MAT.dark, 0, 0.95, 0));
+        screen(cabinet, 0.8, 0.5, 0, 1.4, 0.511);
+        for (let r = 0; r < 4; r++) cabinet.add(box(0.9, 0.08, 0.02, M(0x151e2d), 0, 0.3 + r * 0.22, 0.51));
+      }
       place(cabinet, 6.0, -4.0, 'right', 'ate');
       // final test: ATE + handler moving chips input → socket → pass/fail bins
       const failMat = M(0x7f1d1d);
       const ftCell = (ph) => {
         const g = new THREE.Group();
-        g.add(box(1.0, 1.9, 1.0, MAT.dark, -1.2, 0.95, -0.3));
-        screen(g, 0.7, 0.45, -1.2, 1.4, 0.211);
-        g.add(box(2.2, 1.0, 1.5, MAT.grey, 0.6, 0.5, 0));
-        g.add(box(0.8, 0.5, 0.8, MAT.orange, 0.6, 1.55, -0.3));
+        if (DETAIL) {
+          // tester mainframe, test head on a manipulator docked over the socket, cable bundle, handler with a glass cover
+          g.add(rbox(1.0, 1.9, 1.0, 0.08, DM.panelFrame, -1.2, 0.98, -0.3));
+          g.add(box(1.02, 0.06, 1.02, DM.accent, -1.2, 1.75, -0.3));
+          for (let r = 0; r < 3; r++) g.add(box(0.8, 0.12, 0.02, M(0x1f2937), -1.2, 0.4 + r * 0.2, 0.205));
+          screen(g, 0.7, 0.45, -1.2, 1.4, 0.211);
+          g.add(rbox(2.2, 1.0, 1.5, 0.1, DM.shell2, 0.6, 0.52, 0));
+          g.add(box(2.22, 0.06, 1.52, DM.accent, 0.6, 0.98, 0));
+          g.add(box(1.4, 0.3, 0.02, DM.grille, 0.6, 0.35, 0.76));
+          const th = new THREE.Group();
+          th.add(rbox(0.8, 0.45, 0.8, 0.08, MAT.orange, 0, 0, 0));
+          for (let i = 0; i < 5; i++) th.add(box(0.04, 0.14, 0.7, DM.steel, -0.3 + i * 0.15, 0.3, 0));
+          th.position.set(0.6, 1.58, -0.3);
+          g.add(th);
+          g.add(box(0.14, 0.14, 0.9, DM.steel, 0.6, 1.7, -0.95));
+          g.add(cyl(0.09, 1.7, DM.steel, 12, 0.6, 0.85, -1.35));
+          const cable = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 8, 18, Math.PI * 0.9), MAT.dark);
+          cable.position.set(-0.3, 1.45, -0.55);
+          cable.rotation.set(0, 0, Math.PI * 0.05);
+          g.add(cable);
+          [[0.6, 0.75], [0.6, -0.75]].forEach(([x, z]) => g.add(box(1.6, 0.5, 0.03, MAT.clearGlass, x + 0.2, 1.25, z)));
+          g.add(cyl(0.05, 0.04, M(0xdc2626, { emissive: 0xdc2626, emissiveIntensity: 0.3 }), 14, 1.55, 0.9, 0.76).rotateX(Math.PI / 2));
+        } else {
+          g.add(box(1.0, 1.9, 1.0, MAT.dark, -1.2, 0.95, -0.3));
+          screen(g, 0.7, 0.45, -1.2, 1.4, 0.211);
+          g.add(box(2.2, 1.0, 1.5, MAT.grey, 0.6, 0.5, 0));
+          g.add(box(0.8, 0.5, 0.8, MAT.orange, 0.6, 1.55, -0.3));
+        }
         g.add(box(0.5, 0.03, 0.6, MAT.dark, 0.0, 1.02, 0.35));
         g.add(box(0.25, 0.03, 0.6, M(0x166534), 1.1, 1.02, 0.35));
         g.add(box(0.25, 0.03, 0.6, failMat, 1.45, 1.02, 0.35));
@@ -1810,7 +2145,9 @@
       lf.receiveShadow = true;
       scene.add(lf);
       const panelMat = M(0xf8fafc, { emissive: 0xffffff, emissiveIntensity: 0.5 });
-      for (let x = ROOM.x0 + 2; x < ROOM.x1 - 1; x += 4) for (let z = L + 1.5; z < ROOM.z1 - 0.5; z += 3) scene.add(box(1.8, 0.04, 0.6, panelMat, x, ROOM.h - 0.03, z));
+      const panels = [];
+      for (let x = ROOM.x0 + 2; x < ROOM.x1 - 1; x += 4) for (let z = L + 1.5; z < ROOM.z1 - 0.5; z += 3) panels.push([x, ROOM.h - 0.03, z]);
+      instances(new THREE.BoxGeometry(1.8, 0.04, 0.6), panelMat, panels);
       // cleanroom wall: solid base, windows above, a doorway with the air shower in the middle
       const wallSeg = (xa, xb) => {
         const w = xb - xa;
@@ -1828,11 +2165,9 @@
       const steel = DM.steel;
       [-1, 1].forEach((sd) => {
         AS.add(box(0.2, 2.45, 2.2, steel, sd * 1.7, 1.225, 1.1));
-        for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
-          const nz = cyl(0.03, 0.04, MAT.dark, 8, sd * 1.59, 0.7 + r * 0.34, 0.4 + c * 0.45);
-          nz.rotation.z = Math.PI / 2;
-          AS.add(nz);
-        }
+        const nzl = [];
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) nzl.push([sd * 1.59, 0.7 + r * 0.34, 0.4 + c * 0.45, 0, 0, Math.PI / 2]);
+        instances(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8), MAT.dark, nzl, AS);
         colliders.push({ x0: sd > 0 ? 1.6 : -1.8, x1: sd > 0 ? 1.8 : -1.6, z0: L, z1: L + 2.2 });
       });
       AS.add(box(3.6, 0.2, 2.2, steel, 0, 2.55, 1.1));
@@ -1878,24 +2213,31 @@
       });
       // lockers along the back wall
       const lockerMat = M(0x94a3b8, { roughness: 0.45, metalness: 0.2 });
+      const lk = [];
+      const vents = [];
+      const handles = [];
       [[ROOM.x0 + 1, -3.2], [3.2, ROOM.x1 - 1]].forEach(([xa, xb]) => {
         for (let x = xa; x < xb - 0.4; x += 0.55) {
-          scene.add(box(0.52, 1.9, 0.5, lockerMat, x + 0.27, 0.95, ROOM.z1 - 0.4));
-          scene.add(box(0.3, 0.03, 0.01, MAT.dark, x + 0.27, 1.6, ROOM.z1 - 0.65));
-          scene.add(box(0.03, 0.12, 0.02, MAT.metal, x + 0.45, 1.1, ROOM.z1 - 0.66));
+          lk.push([x + 0.27, 0.95, ROOM.z1 - 0.4]);
+          vents.push([x + 0.27, 1.6, ROOM.z1 - 0.65]);
+          handles.push([x + 0.45, 1.1, ROOM.z1 - 0.66]);
         }
         colliders.push({ x0: xa, x1: xb, z0: ROOM.z1 - 0.7, z1: ROOM.z1 });
       });
+      instances(new THREE.BoxGeometry(0.52, 1.9, 0.5), lockerMat, lk);
+      instances(new THREE.BoxGeometry(0.3, 0.03, 0.01), MAT.dark, vents);
+      instances(new THREE.BoxGeometry(0.03, 0.12, 0.02), MAT.metal, handles);
       // bunny-suit racks on the side walls
       [-1, 1].forEach((sd) => {
         const x = sd * (Math.abs(sd > 0 ? ROOM.x1 : ROOM.x0) - 0.6);
         const rack = new THREE.Group();
         rack.add(box(0.05, 0.05, 3.2, MAT.metal, 0, 1.85, 0));
         [-1.6, 1.6].forEach((zz) => rack.add(box(0.05, 1.85, 0.05, MAT.metal, 0, 0.92, zz)));
-        for (let i = 0; i < 7; i++) {
-          rack.add(box(0.12, 1.15, 0.38, suitMat, 0, 1.2, -1.35 + i * 0.45));
-          rack.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), suitMat).translateY(1.86).translateZ(-1.35 + i * 0.45));
-        }
+        const bodies = [];
+        const hoods = [];
+        for (let i = 0; i < 7; i++) { bodies.push([0, 1.2, -1.35 + i * 0.45]); hoods.push([0, 1.86, -1.35 + i * 0.45]); }
+        instances(new THREE.BoxGeometry(0.12, 1.15, 0.38), suitMat, bodies, rack);
+        instances(new THREE.SphereGeometry(0.1, 10, 8), suitMat, hoods, rack);
         rack.position.set(x, 0, L + 5.2);
         scene.add(rack);
         colliders.push({ x0: x - 0.3, x1: x + 0.3, z0: L + 3.5, z1: L + 6.9 });
@@ -3213,8 +3555,11 @@
         const sw = moving ? Math.sin(time * 6 + n.phase) * 0.45 : 0;
         n.legL.rotation.x = sw;
         n.legR.rotation.x = -sw;
-        n.armL.rotation.x = -sw * 0.7;
-        n.armR.rotation.x = sw * 0.7;
+        // people carrying something keep their arms forward
+        const ab = n.look && n.look.carry ? -0.9 : 0;
+        const as = n.look && n.look.carry ? 0.15 : 0.7;
+        n.armL.rotation.x = ab - sw * as;
+        n.armR.rotation.x = ab + sw * as;
         n.g.position.y = moving ? Math.abs(Math.sin(time * 6 + n.phase)) * 0.025 : 0;
       });
 

@@ -181,7 +181,15 @@ chip-on-wafer bonders have detailed models: rounded shells, accent bands, plinth
 to the ceiling, pumps, operator panels on arms, warning labels and E-stops. The EUV has its light source module and a
 bellows beam duct; the etch tool has an EFEM, load locks, domed process chambers with RF match boxes and a gas box; the
 bonder has a glass hood with a fan-filter unit, a gantry on linear rails with a cable chain, a tray magazine and a wafer
-port. Add `?detail=0` to the address to see the simple block models.
+port. The CMP polisher (grooved pads in a splash guard, carrier heads, sweeping conditioner arms, slurry drips, brush cleaner),
+vertical furnaces (quartz bell jar, heater rings, boat elevator, exhaust and gas lines), the ion implanter (source in a
+high-voltage cage, curved analyser magnet, insulator-ring acceleration column, end-station wheel), the wafer prober (head
+plate, probe card, finned test head on a manipulator, cassette loader) and the ATE (mainframe with blinking channel LEDs;
+final-test cell with a docked test head, cable bundle, handler trays and glass sides) are detailed too. People wear shaped
+hoods with a reflective face shield and mask, a coverall with a zip seam, nitrile gloves and knee boots, and swing their
+arms and legs from the shoulder and hip; people carrying something keep their arms forward. Repeated small objects
+(ceiling filter units, lobby lights, lockers, suits on racks, air-shower nozzles) are drawn as instanced meshes, so the
+detailed fab still renders fewer objects than before. Add `?detail=0` to the address to see the simple block models.
 
 ### Gowning room, wall equipment and staff
 Every facility now starts 8 m further back, in a gowning lobby: cross-over benches, bunny-suit racks, lockers, sinks, a

@@ -120,6 +120,18 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![Cluster tool with an EFEM, domed process chambers, RF match boxes and gas lines](docs/screenshots/tool-etch.png) | ![Chip-on-wafer bonder with a glass hood, gantry, console, tray magazine and wafer port](docs/screenshots/tool-bonder.png) |
 
+| Detailed ion implanter · 精緻版離子植入機 | Detailed vertical furnaces · 精緻版爐管 |
+|---|---|
+| ![Implanter with a wafer wheel, insulator column and analyser magnet](docs/screenshots/tool-implant.png) | ![Furnaces with quartz bell jars, heater rings and exhaust ducts](docs/screenshots/tool-furnace.png) |
+
+| Detailed wafer prober · 精緻版晶圓針測機 | Detailed final-test cell (ATE) · 精緻版成品測試站 |
+|---|---|
+| ![Prober with a head plate, finned test head on a manipulator and a cassette loader](docs/screenshots/tool-prober.png) | ![Final-test cell with a finned test head, cable bundle, handler trays and glass sides](docs/screenshots/tool-ft.png) |
+
+| Detailed people · 精緻人物 | Before · 改版前 |
+|---|---|
+| ![Operator with a reflective face shield, shaped hood, zip seam, nitrile gloves and knee boots](docs/screenshots/tool-person.png) | ![The previous operator: capsule body and a flat visor](docs/screenshots/tool-person-before.png) |
+
 | Gowning room and air shower · 更衣室與風淋室 | Wall equipment and back aisle · 牆邊設備與後方走道 |
 |---|---|
 | ![Every facility now starts in a gowning lobby: benches, suit racks, lockers, sticky mat and an air shower into the cleanroom](docs/screenshots/fab3d-lobby.png) | ![Monitors, carts, chillers, chemical cabinets and utility drops along the fab wall](docs/screenshots/fab3d-wall.png) |
