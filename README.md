@@ -112,6 +112,10 @@ HBM，買 EUV 曝光機，在台灣、韓國、美國、日本、德國、印度
 |---|---|
 | ![Fab aisle with shadows, a T-bar ceiling, panelled walls and falling air-flow motes](docs/screenshots/fab3d-lighting.png) | ![The same aisle before: flat light, no ceiling, tools floating](docs/screenshots/fab3d-lighting-before.png) |
 
+| Gowning room and air shower · 更衣室與風淋室 | Wall equipment and back aisle · 牆邊設備與後方走道 |
+|---|---|
+| ![Every facility now starts in a gowning lobby: benches, suit racks, lockers, sticky mat and an air shower into the cleanroom](docs/screenshots/fab3d-lobby.png) | ![Monitors, carts, chillers, chemical cabinets and utility drops along the fab wall](docs/screenshots/fab3d-wall.png) |
+
 | Packaging house with shadows · 封裝廠光影 | Inside an EUV scanner with reflections · EUV 內部反射 |
 |---|---|
 | ![Packaging house with contact shadows, wall grilles and the safety band](docs/screenshots/pkg3d-lighting.png) | ![EUV cutaway with reflective mirrors on a lit grid](docs/screenshots/inside-euv.png) |

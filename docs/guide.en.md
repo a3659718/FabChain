@@ -175,6 +175,14 @@ a two-finger pinch, the scroll wheel or − / +.
 | Wafer grinder | diamond wheel thinning a spinning wafer, coolant |
 | Co-packaged optics | GPU and HBM, four optical engines, fibre ribbons carrying light pulses, external laser source |
 
+### Gowning room, wall equipment and staff
+Every facility now starts 8 m further back, in a gowning lobby: cross-over benches, bunny-suit racks, lockers, sinks, a
+gowning-procedure poster and an info kiosk. You enter the cleanroom through an air shower (its light turns red and the
+jets blow while you are inside) and over a sticky mat. Along both walls the free floor is filled automatically with
+equipment that fits the facility: chemical and gas cabinets, utility drops, chillers, safety showers, FOUP racks,
+monitors and carts in the fabs; ESD workbenches with microscopes, reel racks and tray racks in the back-end facilities.
+More staff walk the back aisles carrying FOUPs, tablets or trays, some in vendor or trainee suit colours.
+
 ### Graphics
 High quality (the default on desktop; toggle with the quality button) adds real-time shadows from the key light and
 falling air-flow motes. Every quality level has reflections on metal, glass and the epoxy floor, a T-bar ceiling,

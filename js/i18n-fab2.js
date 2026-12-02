@@ -181,4 +181,19 @@
     'in.thin.t': '晶圓研磨機內部', 'in.thin.d': '鑽石砂輪把旋轉中的晶圓磨到幾十微米，冷卻水帶走矽屑；可以看到晶圓越來越薄。',
     'in.thin.wheel': '鑽石砂輪', 'in.thin.wafer': '正在薄化的晶圓', 'in.thin.coolant': '冷卻水', 'in.thin.chuck': '旋轉吸盤'
   });
+  // gowning lobby and air shower (every facility)
+  Object.assign(S.en, {
+    'zone.lobby': 'Gowning room & air shower', 'fw.signShower': 'AIR SHOWER', 'fw.signGown': 'GOWNING ROOM',
+    'fw.gownTitle': 'Gowning procedure', 'fw.gown1': 'Shoe covers, then cross the bench', 'fw.gown2': 'Hairnet and first gloves',
+    'fw.gown3': 'Hood, then coverall, then boots', 'fw.gown4': 'Mask, goggles, second gloves', 'fw.gown5': 'Air shower, then sticky mat',
+    'kiosk.gowning.t': 'Gowning room and air shower',
+    'kiosk.gowning.d': 'People are the biggest source of particles in a fab, so everyone dresses in a fixed order: shoe covers, hairnet, hood, coverall, boots, mask and two pairs of gloves. The cross-over bench separates the dirty side from the clean side. The air shower then blows loose particles off the suit for about 15 seconds, and the sticky mat catches what is left on the soles. Visitors and vendors often wear a different suit colour.'
+  });
+  Object.assign(S['zh-TW'], {
+    'zone.lobby': '更衣室與風淋室', 'fw.signShower': '風淋室', 'fw.signGown': '更衣室',
+    'fw.gownTitle': '著裝程序', 'fw.gown1': '穿鞋套，跨過長椅', 'fw.gown2': '戴髮網和第一層手套',
+    'fw.gown3': '頭套、無塵衣、無塵靴', 'fw.gown4': '口罩、護目鏡、第二層手套', 'fw.gown5': '過風淋室，踩黏塵墊',
+    'kiosk.gowning.t': '更衣室與風淋室',
+    'kiosk.gowning.d': '人是晶圓廠裡最大的微粒來源，所以每個人都要照固定順序著裝：鞋套、髮網、頭套、無塵衣、無塵靴、口罩和兩層手套。跨越式長椅把髒區和潔淨區分開。接著進風淋室，用強風吹掉衣服上的微粒約 15 秒，最後踩黏塵墊清掉鞋底殘留。訪客和外包廠商常穿不同顏色的無塵衣。'
+  });
 })(typeof self !== 'undefined' ? self : this);

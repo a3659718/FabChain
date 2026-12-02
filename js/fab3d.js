@@ -305,13 +305,14 @@
 
     /* ---------- room ---------- */
     const ROOMS = {
-      fab: { x0: -13.5, x1: 13.5, z0: -44, z1: 6, h: 4.3, yellowBelow: -28.5 },
-      pkg: { x0: -12, x1: 12, z0: -30, z1: 6, h: 4.3, yellowBelow: -999 },
-      test: { x0: -12, x1: 12, z0: -26, z1: 6, h: 4.3, yellowBelow: -999 },
-      mask: { x0: -12, x1: 12, z0: -24, z1: 6, h: 4.3, yellowBelow: -999 },
-      hbm: { x0: -12, x1: 12, z0: -30, z1: 6, h: 4.3, yellowBelow: -999 }
+      fab: { x0: -13.5, x1: 13.5, z0: -44, z1: 14, h: 4.3, yellowBelow: -28.5 },
+      pkg: { x0: -12, x1: 12, z0: -30, z1: 14, h: 4.3, yellowBelow: -999 },
+      test: { x0: -12, x1: 12, z0: -26, z1: 14, h: 4.3, yellowBelow: -999 },
+      mask: { x0: -12, x1: 12, z0: -24, z1: 14, h: 4.3, yellowBelow: -999 },
+      hbm: { x0: -12, x1: 12, z0: -30, z1: 14, h: 4.3, yellowBelow: -999 }
     };
     const ROOM = ROOMS[isFab ? 'fab' : fac];
+    const LOBBY_Z = 6; // the cleanroom wall; the gowning lobby runs from here to ROOM.z1
     const floorTex = canvasTex(THREE, 256, 256, (g, w, h) => {
       g.fillStyle = '#b7c1cd'; g.fillRect(0, 0, w, h);
       g.strokeStyle = '#94a0b0'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
@@ -369,7 +370,7 @@
     scene.add(box(0.2, ROOM.h, zl, wallTexFor(zl), ROOM.x1, ROOM.h / 2, zc));
     const ffuWhite = M(0xf4f7fb, { emissive: 0xeef3fa, emissiveIntensity: 0.4 });
     const ffuYellow = M(0xffd86b, { emissive: 0xffbf3a, emissiveIntensity: 0.55 });
-    for (let z = ROOM.z0 + 1; z < ROOM.z1; z += 2) {
+    for (let z = ROOM.z0 + 1; z < LOBBY_Z; z += 2) {
       for (let x = ROOM.x0 + 1.5; x < ROOM.x1; x += 2.4) scene.add(box(1.9, 0.04, 1.6, z < ROOM.yellowBelow ? ffuYellow : ffuWhite, x, ROOM.h - 0.02, z));
     }
 
@@ -599,8 +600,126 @@
       interactables.push({ x, z, r: 2.0, label: () => t('fw.readStatus'), act: () => statusCard(lines) });
     }
 
+    /* ---------- detailed shapes: rounded shells, pipes, grilles ---------- */
+    // localStorage 'fabchain_fab_detail' = '1' (or ?detail=1) switches on the detailed tool models
+    let DETAIL = false;
+    try { DETAIL = localStorage.getItem('fabchain_fab_detail') === '1' || /[?&]detail=1/.test(location.search); } catch (e) { DETAIL = false; }
+    /** Box with rounded vertical edges and a soft bevel (an extruded rounded rectangle). */
+    function rbox(w, h, d, r, mat, x, y, z) {
+      const sh = new THREE.Shape();
+      const hw = w / 2 - r;
+      const hd = d / 2 - r;
+      sh.moveTo(-hw, -d / 2);
+      sh.lineTo(hw, -d / 2); sh.quadraticCurveTo(w / 2, -d / 2, w / 2, -hd);
+      sh.lineTo(w / 2, hd); sh.quadraticCurveTo(w / 2, d / 2, hw, d / 2);
+      sh.lineTo(-hw, d / 2); sh.quadraticCurveTo(-w / 2, d / 2, -w / 2, hd);
+      sh.lineTo(-w / 2, -hd); sh.quadraticCurveTo(-w / 2, -d / 2, -hw, -d / 2);
+      const bev = Math.min(0.04, r * 0.5);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: h - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 6 });
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, bev, 0);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x || 0, (y || 0) - h / 2, z || 0);
+      return m;
+    }
+    /** A pipe between two points. */
+    function pipe(a, b, r, mat) {
+      const v = new THREE.Vector3().subVectors(b, a);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 10), mat);
+      m.position.copy(a).addScaledVector(v, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize());
+      return m;
+    }
+    const grilleTex = canvasTex(THREE, 64, 64, (g, w, h) => {
+      g.fillStyle = '#c9d2dc'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#6f7b8a'; for (let y = 4; y < h; y += 8) g.fillRect(4, y, w - 8, 3);
+    });
+    const DM = {
+      shell: M(0xeef2f6, { roughness: 0.35, metalness: 0.05 }),
+      shell2: M(0xd9e0e8, { roughness: 0.4 }),
+      accent: M(0x0ea5b7, { roughness: 0.35, metalness: 0.2 }),
+      grille: M(0xffffff, { map: grilleTex, roughness: 0.6 }),
+      steel: M(0xaab4c0, { metalness: 0.9, roughness: 0.28, envMap: envTex, envMapIntensity: 0.9 }),
+      pipeY: M(0xe5b922, { roughness: 0.4 }), pipeB: M(0x3d7be0, { roughness: 0.4 }), pipeG: M(0x3aa36b, { roughness: 0.4 }),
+      bellows: M(0x9aa5b2, { metalness: 0.6, roughness: 0.35 }),
+      warn: M(0xf5c518, { roughness: 0.5 }), handle: M(0x475569, { metalness: 0.5, roughness: 0.3 }),
+      seam: M(0xb6c0cc), panelFrame: M(0x334155, { roughness: 0.4 })
+    };
+
+    /* EUV scanner, detailed: main body on a plinth, source module behind, beam duct, pipes and pumps, wafer handler in front */
+    function euvToolDetailed() {
+      const g = new THREE.Group();
+      // seismic plinth
+      g.add(box(3.4, 0.08, 5.6, MAT.dark, 0, 0.04, -0.6));
+      // main body: two stacked rounded shells with a teal accent band and service-door seams
+      g.add(rbox(3.1, 1.25, 3.7, 0.22, DM.shell, 0, 0.72, 0.1));
+      g.add(rbox(3.12, 0.12, 3.72, 0.22, DM.accent, 0, 1.4, 0.1));
+      g.add(rbox(2.9, 1.0, 3.4, 0.2, DM.shell, 0, 1.97, 0.05));
+      [-0.95, 0.05, 1.05].forEach((zz) => {
+        g.add(box(0.02, 1.1, 0.02, DM.seam, 1.56, 0.75, zz));
+        g.add(box(0.03, 0.22, 0.05, DM.handle, 1.58, 0.85, zz + 0.4));
+      });
+      g.add(box(0.02, 0.55, 2.2, DM.grille, 1.565, 0.55, -0.35));
+      // reticle stage dome on top
+      g.add(rbox(1.7, 0.6, 1.7, 0.4, DM.shell2, -0.25, 2.78, -0.5));
+      g.add(cyl(0.5, 0.1, DM.steel, 28, -0.25, 3.13, -0.5));
+      // viewport onto the plasma, with a purple glow
+      const win = rbox(1.2, 0.55, 0.06, 0.08, MAT.glass, -0.45, 1.78, 1.76);
+      g.add(win);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), MAT.purple);
+      glow.position.set(-0.45, 1.78, 1.72);
+      g.add(glow);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), M(0xb026ff, { emissive: 0xb026ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.18, depthWrite: false }));
+      halo.position.copy(glow.position);
+      g.add(halo);
+      // warning labels
+      g.add(box(0.36, 0.2, 0.01, DM.warn, 0.75, 1.78, 1.77));
+      g.add(box(0.2, 0.2, 0.01, DM.warn, 1.57, 1.95, 0.9).rotateY(Math.PI / 2));
+      // light source module behind, joined by a bellows beam duct
+      g.add(rbox(2.4, 2.1, 1.7, 0.18, DM.shell2, 0.15, 1.13, -2.75));
+      g.add(box(2.42, 0.1, 1.72, DM.accent, 0.15, 1.5, -2.75));
+      g.add(box(0.02, 0.9, 1.2, DM.grille, 1.36, 0.7, -2.75));
+      for (let i = 0; i < 6; i++) g.add(cyl(0.26, 0.06, DM.bellows, 20, -0.3, 2.35, -1.55 - i * 0.09).rotateX(Math.PI / 2));
+      g.add(pipe(new THREE.Vector3(-0.3, 2.35, -1.5), new THREE.Vector3(-0.3, 2.35, -2.05), 0.2, DM.steel));
+      // pipe bundle from the source up to the ceiling (water, gas, power)
+      [[DM.pipeY, -0.7], [DM.pipeB, -0.45], [DM.pipeG, -0.2], [DM.steel, 0.05]].forEach(([mat, xx]) => {
+        g.add(pipe(new THREE.Vector3(xx, 2.2, -3.2), new THREE.Vector3(xx, 4.25, -3.2), 0.045, mat));
+        g.add(pipe(new THREE.Vector3(xx, 2.2, -3.2), new THREE.Vector3(xx, 2.2, -2.4), 0.045, mat));
+      });
+      // exhaust ducts
+      g.add(pipe(new THREE.Vector3(0.9, 2.4, -0.9), new THREE.Vector3(0.9, 4.25, -0.9), 0.16, DM.steel));
+      g.add(pipe(new THREE.Vector3(0.9, 2.45, -0.4), new THREE.Vector3(0.9, 2.45, -0.9), 0.14, DM.steel));
+      // vacuum pumps at the base of the source
+      const fans = [];
+      [-0.6, 0.6].forEach((xx) => {
+        g.add(cyl(0.22, 0.5, DM.shell2, 20, xx + 0.15, 0.33, -3.85));
+        const fan = cyl(0.16, 0.03, DM.panelFrame, 6, xx + 0.15, 0.6, -3.85);
+        g.add(fan);
+        fans.push(fan);
+      });
+      // wafer handler with load ports and an operator panel on an arm
+      g.add(rbox(1.9, 1.0, 0.8, 0.1, DM.shell2, 0.25, 0.55, 2.25));
+      loadPorts(g, 2, 1.4, 2.85, [true, false]);
+      g.add(pipe(new THREE.Vector3(-1.25, 0.9, 2.0), new THREE.Vector3(-1.25, 1.45, 2.0), 0.03, DM.steel));
+      const pnl = new THREE.Group();
+      pnl.add(box(0.62, 0.42, 0.05, DM.panelFrame, 0, 0, 0));
+      pnl.position.set(-1.25, 1.62, 2.08);
+      pnl.rotation.x = -0.35;
+      g.add(pnl);
+      screen(pnl, 0.54, 0.34, 0, 0, 0.03);
+      stackLight(g, 1.3, 2.47, 1.5, 'run');
+      anim(g, (dt, time) => {
+        const k = 0.7 + Math.sin(time * 9 + g.position.z) * 0.3;
+        glow.material.emissiveIntensity = k;
+        halo.material.opacity = 0.12 + k * 0.1;
+        fans.forEach((f) => { f.rotation.y += dt * 6; });
+      });
+      return g;
+    }
+
     /* ---------- tool builders (front faces local +z) ---------- */
     function euvTool() {
+      if (DETAIL) return euvToolDetailed();
       const g = new THREE.Group();
       g.add(box(3.2, 2.5, 4.0, MAT.white, 0, 1.25, 0));
       g.add(box(3.22, 0.16, 4.02, MAT.orange, 0, 1.15, 0));
@@ -755,9 +874,11 @@
     }
 
     /* ---------- people ---------- */
-    const suit = M(0xf8fafc, { roughness: 0.75 });
+    const suitMat = M(0xf8fafc, { roughness: 0.75 });
     const visorMat = M(0x0f172a, { roughness: 0.2, metalness: 0.4 });
-    function operator(accent) {
+    function operator(accent, look) {
+      look = look || {};
+      const suit = look.suit ? M(look.suit, { roughness: 0.75 }) : suitMat;
       const g = new THREE.Group();
       g.add(cyl(0.24, 0.8, suit, 16, 0, 1.05, 0));
       const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), suit);
@@ -775,11 +896,15 @@
       [legL, legR, armL, armR].forEach((p) => g.add(p));
       g.add(box(0.14, 0.08, 0.24, M(0x3b82f6), -0.1, 0.04, 0.04));
       g.add(box(0.14, 0.08, 0.24, M(0x3b82f6), 0.1, 0.04, 0.04));
+      // something in their hands: a FOUP, a tablet or a tray of parts
+      if (look.carry === 'foup') { g.add(box(0.42, 0.36, 0.38, MAT.foup, 0, 1.05, 0.32)); g.add(box(0.36, 0.04, 0.02, MAT.grey, 0, 1.25, 0.52)); }
+      if (look.carry === 'tablet') { const tb = box(0.26, 0.18, 0.02, MAT.dark, 0.12, 1.2, 0.3); tb.rotation.x = -0.7; g.add(tb); }
+      if (look.carry === 'tray') { g.add(box(0.5, 0.04, 0.34, MAT.green, 0, 1.0, 0.32)); for (let i = 0; i < 6; i++) g.add(box(0.06, 0.02, 0.06, MAT.die, -0.18 + (i % 3) * 0.18, 1.03, 0.24 + Math.floor(i / 3) * 0.16)); }
       scene.add(g);
       return { g, legL, legR, armL, armR };
     }
     function addNpc(def) {
-      const n = Object.assign(def, operator(def.accent), { wp: 0, pause: 1 + Math.random() * 2, phase: Math.random() * 6 });
+      const n = Object.assign(def, operator(def.accent, def.look), { wp: 0, pause: 1 + Math.random() * 2, phase: Math.random() * 6 });
       n.g.position.set(n.path[0][0], 0, n.path[0][1]);
       npcs.push(n);
       if (n.id) {
@@ -1527,13 +1652,282 @@
       addNpc({ id: null, accent: 0x34d399, path: [[-2.0, 1.0], [-2.2, -9.0]] });
     }
 
+    /* ================= gowning lobby + air shower (every facility) ================= */
+    function buildLobby() {
+      const L = LOBBY_Z;
+      const xw = ROOM.x1 - ROOM.x0;
+      // anti-static vinyl floor and plain light panels
+      const vinyl = canvasTex(THREE, 128, 128, (g, w, h) => {
+        g.fillStyle = '#8f99a6'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 380; i++) { g.fillStyle = Math.random() < 0.5 ? '#a3adb9' : '#7b8592'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      });
+      vinyl.wrapS = vinyl.wrapT = THREE.RepeatWrapping;
+      vinyl.repeat.set(xw / 2, (ROOM.z1 - L) / 2);
+      const lf = new THREE.Mesh(new THREE.PlaneGeometry(xw, ROOM.z1 - L), new THREE.MeshStandardMaterial({ map: vinyl, roughness: 0.55 }));
+      lf.rotation.x = -Math.PI / 2;
+      lf.position.set(0, 0.004, (L + ROOM.z1) / 2);
+      lf.receiveShadow = true;
+      scene.add(lf);
+      const panelMat = M(0xf8fafc, { emissive: 0xffffff, emissiveIntensity: 0.5 });
+      for (let x = ROOM.x0 + 2; x < ROOM.x1 - 1; x += 4) for (let z = L + 1.5; z < ROOM.z1 - 0.5; z += 3) scene.add(box(1.8, 0.04, 0.6, panelMat, x, ROOM.h - 0.03, z));
+      // cleanroom wall: solid base, windows above, a doorway with the air shower in the middle
+      const wallSeg = (xa, xb) => {
+        const w = xb - xa;
+        const cx = (xa + xb) / 2;
+        scene.add(box(w, 1.0, 0.2, MAT.white2, cx, 0.5, L));
+        scene.add(box(w, ROOM.h - 1.0, 0.06, MAT.clearGlass, cx, 1.0 + (ROOM.h - 1.0) / 2, L));
+        for (let x = xa; x <= xb; x += 2.4) scene.add(box(0.08, ROOM.h, 0.24, MAT.grey, Math.min(x, xb), ROOM.h / 2, L));
+        colliders.push({ x0: xa, x1: xb, z0: L - 0.12, z1: L + 0.12 });
+      };
+      wallSeg(ROOM.x0, -1.8);
+      wallSeg(1.8, ROOM.x1);
+      scene.add(box(3.6, ROOM.h - 2.5, 0.24, MAT.white2, 0, 2.5 + (ROOM.h - 2.5) / 2, L));
+      // air shower: stainless tunnel with nozzle rows; it blows while you walk through
+      const AS = new THREE.Group();
+      const steel = DM.steel;
+      [-1, 1].forEach((sd) => {
+        AS.add(box(0.2, 2.45, 2.2, steel, sd * 1.7, 1.225, 1.1));
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) {
+          const nz = cyl(0.03, 0.04, MAT.dark, 8, sd * 1.59, 0.7 + r * 0.34, 0.4 + c * 0.45);
+          nz.rotation.z = Math.PI / 2;
+          AS.add(nz);
+        }
+        colliders.push({ x0: sd > 0 ? 1.6 : -1.8, x1: sd > 0 ? 1.8 : -1.6, z0: L, z1: L + 2.2 });
+      });
+      AS.add(box(3.6, 0.2, 2.2, steel, 0, 2.55, 1.1));
+      [0, 2.2].forEach((zz) => {
+        AS.add(box(0.08, 2.45, 0.08, MAT.grey, -1.55, 1.225, zz));
+        AS.add(box(0.08, 2.45, 0.08, MAT.grey, 1.55, 1.225, zz));
+        AS.add(box(3.1, 0.08, 0.08, MAT.grey, 0, 2.42, zz));
+      });
+      const asLight = cyl(0.06, 0.05, M(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 1.2 }), 12, 1.3, 2.3, 2.25);
+      asLight.rotation.x = Math.PI / 2;
+      AS.add(asLight);
+      AS.position.set(0, 0, L);
+      scene.add(AS);
+      const jets = [];
+      for (let i = 0; i < 26; i++) {
+        const j = box(0.35, 0.012, 0.012, M(0xffffff, { transparent: true, opacity: 0.5, emissive: 0xffffff, emissiveIntensity: 0.4 }), 0, 0, 0);
+        j.userData = { side: i % 2 ? 1 : -1, y: 0.7 + (i % 5) * 0.34, z: L + 0.4 + (i % 4) * 0.45, off: Math.random() };
+        j.visible = false;
+        scene.add(j);
+        jets.push(j);
+      }
+      updaters.push((dt, time) => {
+        const inside = camera.position.z > L && camera.position.z < L + 2.2 && Math.abs(camera.position.x) < 1.6;
+        asLight.material.color.setHex(inside ? 0xef4444 : 0x22c55e);
+        asLight.material.emissive.setHex(inside ? 0xef4444 : 0x22c55e);
+        jets.forEach((j) => {
+          j.visible = inside;
+          if (!inside) return;
+          const u = (time * 2.2 + j.userData.off) % 1;
+          j.position.set(j.userData.side * (1.5 - u * 1.3), j.userData.y, j.userData.z);
+        });
+      });
+      // sticky mat in front of the shower
+      scene.add(box(3.2, 0.01, 0.9, M(0x60a5fa, { roughness: 0.3 }), 0, 0.012, L + 2.75));
+      // cross-over benches
+      [[-4.8, 4.4], [4.8, 4.4]].forEach(([cx, w]) => {
+        const b = new THREE.Group();
+        b.add(box(w, 0.08, 0.4, MAT.white2, 0, 0.45, 0));
+        for (let k = -1; k <= 1; k += 2) b.add(box(0.06, 0.45, 0.36, MAT.metal, k * (w / 2 - 0.2), 0.22, 0));
+        b.position.set(cx, 0, L + 4.2);
+        scene.add(b);
+        colliders.push({ x0: cx - w / 2, x1: cx + w / 2, z0: L + 4.0, z1: L + 4.4 });
+      });
+      // lockers along the back wall
+      const lockerMat = M(0x94a3b8, { roughness: 0.45, metalness: 0.2 });
+      [[ROOM.x0 + 1, -3.2], [3.2, ROOM.x1 - 1]].forEach(([xa, xb]) => {
+        for (let x = xa; x < xb - 0.4; x += 0.55) {
+          scene.add(box(0.52, 1.9, 0.5, lockerMat, x + 0.27, 0.95, ROOM.z1 - 0.4));
+          scene.add(box(0.3, 0.03, 0.01, MAT.dark, x + 0.27, 1.6, ROOM.z1 - 0.65));
+          scene.add(box(0.03, 0.12, 0.02, MAT.metal, x + 0.45, 1.1, ROOM.z1 - 0.66));
+        }
+        colliders.push({ x0: xa, x1: xb, z0: ROOM.z1 - 0.7, z1: ROOM.z1 });
+      });
+      // bunny-suit racks on the side walls
+      [-1, 1].forEach((sd) => {
+        const x = sd * (Math.abs(sd > 0 ? ROOM.x1 : ROOM.x0) - 0.6);
+        const rack = new THREE.Group();
+        rack.add(box(0.05, 0.05, 3.2, MAT.metal, 0, 1.85, 0));
+        [-1.6, 1.6].forEach((zz) => rack.add(box(0.05, 1.85, 0.05, MAT.metal, 0, 0.92, zz)));
+        for (let i = 0; i < 7; i++) {
+          rack.add(box(0.12, 1.15, 0.38, suitMat, 0, 1.2, -1.35 + i * 0.45));
+          rack.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), suitMat).translateY(1.86).translateZ(-1.35 + i * 0.45));
+        }
+        rack.position.set(x, 0, L + 5.2);
+        scene.add(rack);
+        colliders.push({ x0: x - 0.3, x1: x + 0.3, z0: L + 3.5, z1: L + 6.9 });
+      });
+      // sinks and a hairnet / glove dispenser
+      const sink = new THREE.Group();
+      sink.add(box(1.8, 0.9, 0.6, MAT.white, 0, 0.45, 0));
+      [-0.45, 0.45].forEach((xx) => { sink.add(box(0.5, 0.05, 0.4, DM.steel, xx, 0.91, 0)); sink.add(cyl(0.02, 0.3, DM.steel, 8, xx, 1.05, -0.2)); });
+      sink.add(box(0.6, 0.4, 0.15, MAT.white2, 0, 1.6, -0.22));
+      sink.position.set(ROOM.x0 + 1.0, 0, L + 1.6);
+      sink.rotation.y = Math.PI / 2;
+      scene.add(sink);
+      colliders.push({ x0: ROOM.x0, x1: ROOM.x0 + 1.4, z0: L + 0.6, z1: L + 2.6 });
+      // signs, the gowning poster and an info kiosk
+      sign(t('fw.signShower'), 0, L + 0.15, 0, '#0e7490', '#ecfeff');
+      sign(t('fw.signGown'), 0, ROOM.z1 - 1.0, Math.PI, '#334155', '#e2e8f0');
+      const poster = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.1), new THREE.MeshBasicMaterial({ map: canvasTex(THREE, 320, 220, (g, w, h) => {
+        g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#0e7490'; g.fillRect(0, 0, w, 34);
+        g.fillStyle = '#fff'; g.font = 'bold 18px system-ui, sans-serif'; g.fillText(t('fw.gownTitle'), 12, 23);
+        g.fillStyle = '#0f172a'; g.font = '15px system-ui, sans-serif';
+        [1, 2, 3, 4, 5].forEach((i) => g.fillText(i + '. ' + t('fw.gown' + i), 14, 34 + i * 33));
+      }) }));
+      poster.position.set(ROOM.x1 - 0.12, 1.7, L + 2.0);
+      poster.rotation.y = -Math.PI / 2;
+      scene.add(poster);
+      kiosk('gowning', 3.4, L + 2.9, -Math.PI / 2);
+      zones.unshift({ id: 'lobby', x: 0, z: ROOM.z1 - 1.6, yaw: 0 });
+      // people getting ready
+      addNpc({ id: null, accent: 0x60a5fa, path: [[-6.0, ROOM.z1 - 1.5], [-5.2, L + 4.9], [-7.4, ROOM.z1 - 1.5]] });
+      addNpc({ id: null, accent: 0xf472b6, look: { suit: 0xfce7f3 }, path: [[6.2, L + 4.9], [7.6, ROOM.z1 - 1.5], [5.4, L + 4.9]] });
+      addNpc({ id: null, accent: 0x34d399, path: [[1.4, L + 4.6], [0.5, L + 3.0], [0.3, L + 1.0], [0.4, L - 3.5], [0.3, L + 1.0], [0.6, L + 3.0]] });
+    }
+
+    /* ================= wall equipment in the free strips along both walls ================= */
+    function fits(cx, cz, hw, hd) {
+      if (cx - hw < ROOM.x0 + 0.2 || cx + hw > ROOM.x1 - 0.2 || cz - hd < ROOM.z0 + 0.3 || cz + hd > LOBBY_Z - 0.4) return false;
+      return !colliders.some((c) => cx + hw > c.x0 - 0.3 && cx - hw < c.x1 + 0.3 && cz + hd > c.z0 - 0.3 && cz - hd < c.z1 + 0.3);
+    }
+    const PROPS = {
+      chemY: () => chemCabinet(0xf2c230), chemB: () => chemCabinet(0x2f6fd6),
+      gas: () => {
+        const g = new THREE.Group();
+        g.add(rbox(0.9, 2.0, 0.7, 0.05, M(0x9ca3af, { roughness: 0.45 }), 0, 1.0, 0));
+        g.add(box(0.5, 0.9, 0.02, MAT.clearGlass, 0, 1.3, 0.36));
+        [-0.12, 0.12].forEach((xx) => { g.add(cyl(0.1, 1.1, M(0x6b7280, { metalness: 0.5 }), 14, xx, 0.75, 0.05)); g.add(cyl(0.04, 0.12, DM.steel, 8, xx, 1.36, 0.05)); });
+        g.add(pipe(new THREE.Vector3(0, 2.0, 0), new THREE.Vector3(0, ROOM.h, 0), 0.04, DM.steel));
+        stackLight(g, 0.35, 2.0, 0.2, 'run');
+        return g;
+      },
+      drop: () => {
+        const g = new THREE.Group();
+        [[DM.pipeY, -0.18], [DM.pipeB, -0.06], [DM.pipeG, 0.06], [DM.steel, 0.18]].forEach(([mt, xx]) => g.add(pipe(new THREE.Vector3(xx, 0, 0), new THREE.Vector3(xx, ROOM.h, 0), 0.05, mt)));
+        g.add(box(0.7, 0.5, 0.3, MAT.white2, 0, 1.2, 0.2));
+        g.add(box(0.12, 0.12, 0.05, M(0xef4444), 0.2, 1.25, 0.36));
+        return g;
+      },
+      safety: () => {
+        const g = new THREE.Group();
+        g.add(box(0.6, 0.02, 0.6, M(0x16a34a), 0, 0.011, 0.1));
+        g.add(cyl(0.09, 0.5, M(0xdc2626, { roughness: 0.4 }), 14, -0.2, 0.55, 0));
+        g.add(box(0.3, 0.3, 0.02, M(0x16a34a, { emissive: 0x16a34a, emissiveIntensity: 0.4 }), 0.15, 1.8, -0.1));
+        g.add(pipe(new THREE.Vector3(0.2, 0, -0.1), new THREE.Vector3(0.2, 2.2, -0.1), 0.03, M(0x16a34a)));
+        g.add(cyl(0.16, 0.05, M(0x16a34a), 14, 0.2, 2.2, 0.08));
+        return g;
+      },
+      monitor: () => {
+        const g = new THREE.Group();
+        g.add(box(0.06, 1.3, 0.06, MAT.metal, 0, 0.65, 0));
+        g.add(box(0.5, 0.04, 0.4, MAT.dark, 0, 0.02, 0));
+        g.add(box(1.0, 0.62, 0.05, MAT.dark, 0, 1.55, 0.03));
+        screen(g, 0.92, 0.54, 0, 1.55, 0.06);
+        return g;
+      },
+      cart: () => {
+        const g = new THREE.Group();
+        g.add(box(0.9, 0.04, 0.55, MAT.metal, 0, 0.35, 0));
+        g.add(box(0.9, 0.04, 0.55, MAT.metal, 0, 0.85, 0));
+        [[-0.42, -0.25], [0.42, -0.25], [-0.42, 0.25], [0.42, 0.25]].forEach(([xx, zz]) => { g.add(box(0.03, 0.85, 0.03, MAT.metal, xx, 0.45, zz)); g.add(cyl(0.05, 0.04, MAT.dark, 10, xx, 0.05, zz)); });
+        g.add(box(0.45, 0.22, 0.28, M(0xdc2626, { roughness: 0.4 }), -0.15, 0.98, 0));
+        g.add(box(0.3, 0.1, 0.2, MAT.grey, 0.25, 0.92, 0.05));
+        return g;
+      },
+      rack: () => {
+        const g = new THREE.Group();
+        g.add(box(1.4, 1.9, 0.5, M(0xcbd5e1, { roughness: 0.5 }), 0, 0.95, -0.05));
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) g.add(box(0.36, 0.32, 0.36, isFab ? MAT.foup : M(0x1e3a8a), -0.45 + c * 0.45, 0.35 + r * 0.6, 0.12));
+        return g;
+      },
+      chiller: () => {
+        const g = new THREE.Group();
+        g.add(rbox(1.2, 1.3, 0.8, 0.06, MAT.white2, 0, 0.65, 0));
+        g.add(box(0.9, 0.5, 0.02, DM.grille, 0, 0.55, 0.41));
+        const fan = cyl(0.22, 0.04, MAT.dark, 6, 0, 1.33, 0);
+        g.add(fan);
+        anim(g, (dt) => { fan.rotation.y += dt * 8; });
+        g.add(pipe(new THREE.Vector3(0.4, 1.3, -0.2), new THREE.Vector3(0.4, ROOM.h, -0.2), 0.05, DM.pipeB));
+        g.add(pipe(new THREE.Vector3(0.25, 1.3, -0.2), new THREE.Vector3(0.25, ROOM.h, -0.2), 0.05, DM.steel));
+        return g;
+      },
+      bench: () => {
+        const g = new THREE.Group();
+        g.add(box(1.6, 0.05, 0.7, MAT.white2, 0, 0.88, 0));
+        g.add(box(1.5, 0.01, 0.6, M(0x2563eb), 0, 0.91, 0));
+        [-0.7, 0.7].forEach((xx) => g.add(box(0.05, 0.88, 0.6, MAT.metal, xx, 0.44, 0)));
+        g.add(cyl(0.05, 0.35, MAT.dark, 10, -0.35, 1.1, -0.05));
+        g.add(cyl(0.09, 0.12, MAT.metal, 12, -0.35, 1.3, 0.02));
+        g.add(box(0.5, 0.32, 0.04, MAT.dark, 0.4, 1.12, -0.2));
+        screen(g, 0.44, 0.26, 0.4, 1.12, -0.17);
+        return g;
+      },
+      reels: () => {
+        const g = new THREE.Group();
+        g.add(box(1.2, 1.7, 0.45, M(0xcbd5e1, { roughness: 0.5 }), 0, 0.85, -0.05));
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+          const rl = cyl(0.13, 0.05, c % 2 ? M(0x1f2937) : M(0x2563eb), 16, -0.4 + c * 0.27, 0.25 + r * 0.4, 0.16);
+          rl.rotation.x = Math.PI / 2;
+          g.add(rl);
+        }
+        return g;
+      }
+    };
+    function chemCabinet(color) {
+      const g = new THREE.Group();
+      g.add(rbox(1.0, 1.9, 0.6, 0.04, M(color, { roughness: 0.45 }), 0, 0.95, 0));
+      g.add(box(0.02, 1.7, 0.02, MAT.dark, 0, 0.95, 0.31));
+      [-0.1, 0.1].forEach((xx) => g.add(box(0.03, 0.2, 0.03, MAT.metal, xx, 1.0, 0.32)));
+      g.add(box(0.3, 0.26, 0.01, M(0xffffff), 0, 1.55, 0.305));
+      g.add(pipe(new THREE.Vector3(0.3, 1.9, -0.1), new THREE.Vector3(0.3, ROOM.h, -0.1), 0.06, DM.steel));
+      return g;
+    }
+    function furnishWalls() {
+      const set = isFab ? ['chemY', 'gas', 'drop', 'safety', 'rack', 'chiller', 'chemB', 'monitor', 'cart', 'gas', 'drop']
+        : ['bench', 'reels', 'safety', 'monitor', 'drop', 'cart', 'chiller', 'rack', 'bench'];
+      let k = fac.length; // vary the order between facilities
+      [-1, 1].forEach((sd) => {
+        const x = sd > 0 ? ROOM.x1 - 0.75 : ROOM.x0 + 0.75;
+        for (let z = LOBBY_Z - 1.6; z > ROOM.z0 + 1.2; z -= 2.3) {
+          if (!fits(x, z, 0.55, 0.75)) continue;
+          const g = PROPS[set[k++ % set.length]]();
+          place(g, x, z, sd < 0 ? 'left' : 'right', 'prop');
+        }
+      });
+      // back-aisle walkers between the tools and the wall equipment
+      const carries = isFab ? ['foup', 'tablet', null, 'foup'] : ['tray', 'tablet', null, 'tray'];
+      const suits = [null, 0xdbeafe, null, 0xfef3c7];
+      let n = 0;
+      [-1, 1].forEach((sd) => {
+        const lane = sd > 0 ? ROOM.x1 - 2.3 : ROOM.x0 + 2.3;
+        let start = null;
+        const segs = [];
+        for (let z = LOBBY_Z - 1; z > ROOM.z0 + 1; z -= 0.5) {
+          const ok = fits(lane, z, 0.25, 0.25);
+          if (ok && start === null) start = z;
+          if ((!ok || z - 0.5 <= ROOM.z0 + 1) && start !== null) { if (start - z > 7) segs.push([start, z]); start = null; }
+        }
+        segs.slice(0, 2).forEach(([za, zb]) => {
+          addNpc({ id: null, accent: [0x22d3ee, 0xa78bfa, 0xfbbf24, 0x34d399][n % 4], look: { carry: carries[n % 4], suit: suits[n % 4] },
+            path: [[lane, za - 0.5], [lane + sd * 0.2, (za + zb) / 2], [lane, zb + 0.5], [lane - sd * 0.15, (za + zb) / 2]] });
+          n++;
+        });
+      });
+    }
+
     if (isFab) buildFab();
     else if (fac === 'pkg') buildPkg();
     else if (fac === 'mask') buildMask();
     else if (fac === 'hbm') buildHbm();
     else buildTest();
+    buildLobby();
+    furnishWalls();
     applyState();
-    statusBoard(1.9, ROOM.z1 - 3.0, -0.35);
+    statusBoard(1.9, LOBBY_Z - 3.0, -0.35);
 
     /* ---------- High quality: real-time shadows from the key light, and laminar air-flow motes ---------- */
     tools.forEach((tl) => tl.g.traverse((o) => { if (o.isMesh && !(o.material && o.material.transparent)) o.castShadow = true; }));
