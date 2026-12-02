@@ -175,6 +175,14 @@ a two-finger pinch, the scroll wheel or − / +.
 | Wafer grinder | diamond wheel thinning a spinning wafer, coolant |
 | Co-packaged optics | GPU and HBM, four optical engines, fibre ribbons carrying light pulses, external laser source |
 
+### Detailed tools
+The EUV scanner, the etch / deposition cluster tools (also used for mask etch, DRAM etch and TSV DRIE) and the CoWoS
+chip-on-wafer bonders have detailed models: rounded shells, accent bands, plinths, service doors, pipes and exhaust ducts
+to the ceiling, pumps, operator panels on arms, warning labels and E-stops. The EUV has its light source module and a
+bellows beam duct; the etch tool has an EFEM, load locks, domed process chambers with RF match boxes and a gas box; the
+bonder has a glass hood with a fan-filter unit, a gantry on linear rails with a cable chain, a tray magazine and a wafer
+port. Add `?detail=0` to the address to see the simple block models.
+
 ### Gowning room, wall equipment and staff
 Every facility now starts 8 m further back, in a gowning lobby: cross-over benches, bunny-suit racks, lockers, sinks, a
 gowning-procedure poster and an info kiosk. You enter the cleanroom through an air shower (its light turns red and the

@@ -601,9 +601,9 @@
     }
 
     /* ---------- detailed shapes: rounded shells, pipes, grilles ---------- */
-    // localStorage 'fabchain_fab_detail' = '1' (or ?detail=1) switches on the detailed tool models
-    let DETAIL = false;
-    try { DETAIL = localStorage.getItem('fabchain_fab_detail') === '1' || /[?&]detail=1/.test(location.search); } catch (e) { DETAIL = false; }
+    // detailed tool models are the default; localStorage 'fabchain_fab_detail' = '0' (or ?detail=0) shows the simple ones
+    let DETAIL = true;
+    try { DETAIL = !(localStorage.getItem('fabchain_fab_detail') === '0' || /[?&]detail=0/.test(location.search)); } catch (e) { DETAIL = true; }
     /** Box with rounded vertical edges and a soft bevel (an extruded rounded rectangle). */
     function rbox(w, h, d, r, mat, x, y, z) {
       const sh = new THREE.Shape();
@@ -747,7 +747,79 @@
       stackLight(g, 1.05, 2.2, 1.2, 'run');
       return g;
     }
+    /* Etch / deposition cluster tool, detailed: EFEM with FFU in front, load locks, hexagonal vacuum transfer chamber,
+       four domed process chambers with RF match boxes, gas lines and turbo pumps, gas box and RF rack behind */
+    function clusterToolDetailed(label, st) {
+      const g = new THREE.Group();
+      g.add(box(2.7, 0.08, 3.6, MAT.dark, 0, 0.04, -0.15));
+      // EFEM (front-end module) with fan-filter unit on top and a window onto the atmospheric robot
+      g.add(rbox(2.4, 1.7, 0.8, 0.08, DM.shell, 0, 0.93, 0.9));
+      g.add(box(2.2, 0.12, 0.7, DM.grille, 0, 1.84, 0.9));
+      g.add(rbox(1.1, 0.5, 0.04, 0.05, MAT.glass, -0.45, 1.15, 1.31));
+      g.add(box(2.42, 0.08, 0.82, DM.accent, 0, 0.42, 0.9));
+      // load locks between the EFEM and the vacuum transfer chamber
+      [-0.45, 0.45].forEach((x) => {
+        g.add(rbox(0.6, 0.45, 0.45, 0.06, DM.steel, x, 0.85, 0.3));
+        g.add(cyl(0.06, 0.25, DM.steel, 10, x, 1.2, 0.3));
+      });
+      // transfer chamber: hexagonal, bevelled ring, glass lid with the vacuum robot
+      g.add(cyl(0.88, 0.7, DM.shell2, 6, 0, 0.6, -0.4));
+      g.add(cyl(0.92, 0.06, DM.steel, 6, 0, 0.97, -0.4));
+      const lid = cyl(0.82, 0.04, MAT.clearGlass, 6, 0, 1.02, -0.4);
+      g.add(lid);
+      const arm = new THREE.Group();
+      arm.add(cyl(0.08, 0.1, MAT.metal, 12, 0, 0, 0));
+      arm.add(box(0.38, 0.04, 0.08, MAT.metal, 0.19, 0.03, 0));
+      arm.add(box(0.36, 0.04, 0.08, MAT.metal, 0.5, 0.05, 0));
+      const wafer = cyl(0.15, 0.01, MAT.wafer, 24, 0.7, 0.08, 0);
+      arm.add(wafer);
+      arm.position.set(0, 0.98, -0.4);
+      g.add(arm);
+      // process chambers: steel body with flanges, a dome, an RF match box with a coax feed, a gas line and a turbo pump
+      const chambers = [[-1.0, -0.6], [1.0, -0.6], [-0.7, -1.5], [0.7, -1.5]];
+      const plasma = [];
+      chambers.forEach(([x, z]) => {
+        g.add(cyl(0.42, 0.9, DM.shell, 24, x, 0.95, z));
+        g.add(cyl(0.45, 0.06, DM.steel, 24, x, 1.42, z));
+        g.add(cyl(0.45, 0.06, DM.steel, 24, x, 0.5, z));
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), DM.shell2);
+        dome.position.set(x, 1.45, z);
+        g.add(dome);
+        g.add(rbox(0.36, 0.26, 0.3, 0.04, DM.panelFrame, x, 1.98, z));
+        g.add(cyl(0.035, 0.2, DM.steel, 8, x, 1.75, z));
+        g.add(pipe(new THREE.Vector3(x + 0.2, 2.0, z), new THREE.Vector3(x + 0.2, ROOM.h, z), 0.025, DM.pipeY));
+        g.add(cyl(0.16, 0.34, DM.steel, 16, x, 0.27, z + 0.05));
+        const pv = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), MAT.purple);
+        pv.position.set(x + (x > 0 ? -0.36 : 0.36), 1.0, z);
+        g.add(pv);
+        plasma.push(pv);
+      });
+      // gas box and RF generator rack behind the chambers
+      g.add(rbox(1.0, 1.7, 0.55, 0.05, DM.shell2, -0.7, 0.9, -2.15));
+      g.add(box(0.8, 1.2, 0.02, DM.grille, -0.7, 0.95, -1.87));
+      g.add(rbox(0.9, 1.4, 0.55, 0.05, DM.panelFrame, 0.65, 0.75, -2.15));
+      for (let i = 0; i < 4; i++) g.add(box(0.7, 0.05, 0.02, M(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0.5 }), 0.65, 0.4 + i * 0.3, -1.87));
+      [DM.pipeB, DM.pipeG, DM.steel].forEach((mt, i) => g.add(pipe(new THREE.Vector3(-0.95 + i * 0.25, 1.75, -2.2), new THREE.Vector3(-0.95 + i * 0.25, ROOM.h, -2.2), 0.04, mt)));
+      // operator panel on an arm, screen, load ports, stack light, label (same places as the simple model)
+      g.add(pipe(new THREE.Vector3(1.32, 0.9, 1.25), new THREE.Vector3(1.32, 1.35, 1.25), 0.025, DM.steel));
+      const pnl = new THREE.Group();
+      pnl.add(box(0.5, 0.34, 0.04, DM.panelFrame, 0, 0, 0));
+      pnl.position.set(1.32, 1.5, 1.32);
+      pnl.rotation.x = -0.3;
+      g.add(pnl);
+      screen(pnl, 0.44, 0.27, 0, 0, 0.025);
+      loadPorts(g, 3, 2.2, 1.55, [true, false, true]);
+      const sl = stackLight(g, 1.05, 1.9, 1.0, st);
+      tag(g, label, -0.4, 1.62, 1.33);
+      const phase = Math.random() * 6;
+      anim(g, (dt, time) => {
+        arm.rotation.y = phase + Math.sin(time * 0.8 + phase) * 2.4;
+        plasma.forEach((pv, i) => { pv.material.emissiveIntensity = 0.6 + 0.5 * Math.max(0, Math.sin(time * 6 + i * 1.7 + phase)); });
+      });
+      return { g, sl };
+    }
     function clusterTool(label, st) {
+      if (DETAIL) return clusterToolDetailed(label, st);
       const g = new THREE.Group();
       g.add(box(2.6, 0.2, 3.4, MAT.grey, 0, 0.1, 0));
       g.add(cyl(0.85, 0.8, MAT.white2, 6, 0, 0.6, -0.4));
@@ -1117,7 +1189,76 @@
       anim(laser, (dt, time) => { beam.visible = Math.sin(time * 14) > -0.3; beam.position.x = Math.sin(time * 1.5) * 0.4; });
       place(laser, 5.8, -4.6, 'right', 'laser');
       // chip-on-wafer bonders: gantry + bond head picking dies from a tray onto the interposer wafer
+      /* chip-on-wafer bonder, detailed: machine base with doors, glass hood with FFU, linear-rail gantry with a cable chain,
+         bond head with a vision camera, chuck, die tray magazine, wafer port, operator console and an E-stop */
+      const bonderDetailed = (ph) => {
+        const g = new THREE.Group();
+        g.add(box(2.5, 0.08, 2.6, MAT.dark, 0, 0.04, -0.05));
+        g.add(rbox(2.4, 0.95, 2.4, 0.12, DM.shell, 0, 0.55, 0));
+        g.add(box(2.42, 0.08, 2.42, DM.accent, 0, 0.98, 0));
+        [-0.6, 0.6].forEach((x) => { g.add(box(0.02, 0.7, 0.02, DM.seam, x, 0.5, 1.21)); g.add(box(0.05, 0.16, 0.03, DM.handle, x + 0.3, 0.6, 1.22)); });
+        g.add(box(1.6, 0.25, 0.02, DM.grille, 0, 0.2, 1.215));
+        // work area: chuck with the interposer wafer, die tray
+        g.add(cyl(0.56, 0.06, DM.steel, 32, 0.5, 1.03, -0.2));
+        g.add(cyl(0.5, 0.04, MAT.wafer, 32, 0.5, 1.07, -0.2));
+        g.add(box(0.75, 0.05, 0.95, DM.panelFrame, -0.6, 1.04, -0.2));
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.add(box(0.12, 0.03, 0.15, r % 2 ? MAT.hbm : MAT.die, -0.8 + c * 0.2, 1.08, -0.5 + r * 0.2));
+        // glass hood on a frame with a fan-filter unit
+        [[-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15]].forEach(([x, z]) => g.add(box(0.06, 1.15, 0.06, DM.steel, x, 1.57, z)));
+        g.add(rbox(2.4, 0.18, 2.4, 0.08, DM.shell2, 0, 2.24, 0));
+        g.add(box(2.0, 0.02, 2.0, DM.grille, 0, 2.14, 0));
+        [[0, 1.17, 2.3, 0.04], [0, -1.17, 2.3, 0.04]].forEach(([x, z, w, d]) => g.add(box(w, 1.1, d, MAT.clearGlass, x, 1.57, z)));
+        [-1.17, 1.17].forEach((x) => g.add(box(0.04, 1.1, 2.3, MAT.clearGlass, x, 1.57, 0)));
+        // linear rails and the gantry bridge
+        [-1.05, 1.05].forEach((x) => g.add(box(0.08, 0.06, 2.2, MAT.dark, x, 1.86, 0)));
+        const bridge = box(2.3, 0.12, 0.2, DM.steel, 0, 1.8, 0);
+        g.add(bridge);
+        const chain = [];
+        for (let i = 0; i < 9; i++) { const c = box(0.1, 0.06, 0.08, MAT.dark, 1.2, 1.96, -1.0 + i * 0.12); g.add(c); chain.push(c); }
+        const head = new THREE.Group();
+        head.add(rbox(0.24, 0.32, 0.24, 0.04, MAT.orange, 0, 0, 0));
+        head.add(cyl(0.03, 0.25, MAT.metal, 8, 0, -0.27, 0));
+        head.add(cyl(0.035, 0.12, MAT.dark, 10, 0.16, -0.08, 0));
+        const die = box(0.12, 0.03, 0.15, MAT.die, 0, -0.41, 0);
+        head.add(die);
+        g.add(head);
+        // side stations: wafer port (+x) and tray magazine (−x)
+        g.add(rbox(0.5, 0.6, 0.6, 0.05, DM.shell2, 1.45, 0.9, 0.2));
+        g.add(box(0.42, 0.36, 0.38, MAT.foup, 1.45, 1.38, 0.2));
+        g.add(rbox(0.45, 1.3, 0.55, 0.05, DM.panelFrame, -1.43, 0.7, -0.3));
+        for (let i = 0; i < 6; i++) g.add(box(0.36, 0.03, 0.45, i % 2 ? MAT.hbm : MAT.green, -1.43, 0.25 + i * 0.18, -0.3));
+        // console, screen, E-stop, stack light, label
+        g.add(pipe(new THREE.Vector3(-0.9, 1.0, 1.25), new THREE.Vector3(-0.9, 1.4, 1.25), 0.025, DM.steel));
+        const pnl = new THREE.Group();
+        pnl.add(box(0.5, 0.34, 0.04, DM.panelFrame, 0, 0, 0));
+        pnl.position.set(-0.9, 1.55, 1.3);
+        pnl.rotation.x = -0.3;
+        g.add(pnl);
+        screen(pnl, 0.44, 0.27, 0, 0, 0.025);
+        screen(g, 0.6, 0.35, 0.6, 0.62, 1.211);
+        g.add(cyl(0.05, 0.04, M(0xdc2626, { emissive: 0xdc2626, emissiveIntensity: 0.3 }), 14, 1.0, 0.92, 1.22).rotateX(Math.PI / 2));
+        g.add(box(0.3, 0.16, 0.01, DM.warn, 0.15, 0.85, 1.215));
+        stackLight(g, 1.1, 2.33, 1.0, 'run');
+        anim(g, (dt, time) => {
+          const c = ((time * 0.35 + ph) % 1);
+          const pick = { x: -0.6, z: -0.2 };
+          const putX = 0.5 + Math.cos(ph * 9) * 0.2;
+          const putZ = -0.2 + Math.sin(ph * 7) * 0.2;
+          let x; let y; let z;
+          if (c < 0.2) { x = pick.x; z = pick.z; y = 1.55 - (c / 0.2) * 0.35; }
+          else if (c < 0.5) { const k = (c - 0.2) / 0.3; x = pick.x + (putX - pick.x) * k; z = pick.z + (putZ - pick.z) * k; y = 1.55; }
+          else if (c < 0.7) { x = putX; z = putZ; y = 1.55 - ((c - 0.5) / 0.2) * 0.35; }
+          else { const k = (c - 0.7) / 0.3; x = putX + (pick.x - putX) * k; z = putZ + (pick.z - putZ) * k; y = 1.55; }
+          head.position.set(x, y, z);
+          bridge.position.z = z;
+          // the cable chain follows the bridge
+          chain.forEach((cc, i) => { cc.position.z = Math.min(z, -1.0 + i * 0.12); cc.position.y = 1.96 + (i * 0.12 - 1.0 > z ? 0.08 : 0); });
+          die.visible = c >= 0.2 && c < 0.7;
+        });
+        return g;
+      };
       const bonder = (ph) => {
+        if (DETAIL) return bonderDetailed(ph);
         const g = new THREE.Group();
         g.add(box(2.4, 1.0, 2.4, MAT.white, 0, 0.5, 0));
         g.add(cyl(0.5, 0.04, MAT.wafer, 32, 0.5, 1.02, -0.2));
