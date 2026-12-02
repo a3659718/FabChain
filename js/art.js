@@ -359,7 +359,11 @@
     cowos: cowos(),
     tester: tester(),
     fabKR: fab('KR', '#0ea5e9'),
-    fabUS: fab('US', '#ef4444')
+    fabUS: fab('US', '#ef4444'),
+    fabJP: fab('JP', '#f43f5e'),
+    fabDE: fab('DE', '#eab308'),
+    fabIN: fab('IN', '#f97316'),
+    osatIN: tester()
   };
 
   /** Hidden sprite with every drawing; insert once into the document. */

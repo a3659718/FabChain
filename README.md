@@ -130,7 +130,8 @@ packaging house and test house in first person.
 - **Live planning:** every number you type is simulated immediately. The map highlights bottlenecks in red, and a
   projected P&L shows the quarter's outcome before you commit.
 - **Real industry trade-offs:** 7/5/3 nm process nodes, a defect-density yield model, chiplets, HBM3 vs HBM3E,
-  CoWoS-S/R/L and SoIC packaging routes, air vs sea freight, strict testing vs fast sampling, backup fabs abroad,
+  CoWoS-S/R/L and SoIC packaging routes, air vs sea freight, strict testing vs fast sampling, backup fabs abroad
+  (Korea, Arizona) and subsidised mature-node fabs in Kumamoto, Dresden and India,
   long-term contracts vs the spot market, a rival foundry, demand forecasts and loans.
 - **Learn while you play:** a guided spotlight tour, dotted-underline term tooltips, an explained example plan, a
   "?" on every field, industry notes for every crisis and stage, and a glossary.
@@ -145,7 +146,8 @@ packaging house and test house in first person.
 - **Animations, achievements, a daily challenge, history charts and a post-game analysis.**
 - **English and Traditional Chinese**, switchable at any time.
 - **Desktop, tablet and phone layouts**, installable as a PWA, works offline, autosaves.
-- **Five scenarios** including a guided tutorial, plus shareable challenge links so friends can play the same seed.
+- **Seven scenarios** including a guided tutorial, a Chips Act subsidy race and the 2021 car-chip shortage, plus
+  shareable challenge links so friends can play the same seed.
 - **No build step:** plain HTML, CSS and JavaScript with no tracking. The only external library is three.js, loaded from
   cdnjs only when you enter the 3D walk.
 
@@ -170,7 +172,7 @@ packaging house and test house in first person.
    |---|---|
    | Design / EDA | Process node (7 / 5 / 3 nm), monolithic or chiplet, R&D projects, blueprint (mask) sets |
    | Materials | Raw wafers, photoresist, HBM kits, HBM generation |
-   | Equipment & Sites | EUV, DUV, CoWoS lines, ATE testers, new fab modules in Korea / USA |
+   | Equipment & Sites | EUV, DUV, CoWoS lines, ATE testers, new fab modules in Korea / USA, mature fabs in Japan / Germany / India, an India OSAT |
    | Foundry / Fab | GPU wafer starts per site, MCU wafer starts, dispatch field engineers |
    | Advanced Packaging | GPU packaging technology (CoWoS-S / R / L, SoIC) and HBM stacking method |
    | Testing / OSAT | Strict test or fast sampling, sampling coverage |
@@ -386,6 +388,28 @@ The bots never react to a slow ramp; a player who sees one and switches back to 
 and cut the downside. The same ordering holds in the AI Boom and Geopolitical Storm scenarios
 (`node tools/balance_report.js 40 aiBoom`).
 
+### Overseas mature fabs
+MCUs (28 nm) are made in Taiwan at first. Three subsidised mature fabs can be built abroad; they share masks, wafers and
+resist with Taiwan, a Taiwan earthquake does not touch them, and their output bypasses a blocked TW → MY lane.
+
+| Site | Price after subsidy | Capacity | Wafer cost | Regional effect |
+|---|---|---|---|---|
+| Kumamoto, Japan | $120M (40%) | +2,500 MCU wf/Q | ×1.15 | Best yields; Japanese resist makers next door: in a resist shortage the order cap doubles and the price surge halves |
+| Dresden, Germany | $125M (50%) | +2,500 MCU wf/Q | ×1.4 | European carmakers order 15% more and pay 5% more; exposed to the European energy shock |
+| Dholera, India | $80M (50%) | +3,000 MCU wf/Q | ×0.8 | 3 quarters to build; defect density starts 2.5× and closes 40% of the gap each quarter it runs; exposed to monsoon outages |
+| India OSAT | $35M (50%) | +3,000 test h, +6M MCU packages | test hours at half cost | Used first; runs at 50% during a monsoon outage |
+
+Bot results over 40 seeds (grow strategy, with and without one overseas fab, an India OSAT and one more tester):
+
+| Scenario | No overseas fab | + Kumamoto | + Dresden | + India |
+|---|---|---|---|---|
+| Standard | 1478 | 1429 | 1450 | 1471 |
+| Chips Act Race | 1637 | 1661 | 1682 | 1686 |
+| 2021 Car-Chip Shortage | 1673 | 1728 | 1748 | 1767 |
+
+With normal MCU demand an overseas fab is insurance that costs a little; when demand grows or subsidies rise it pays.
+Test capacity has to grow with it, or MCUs pile up in front of final test.
+
 ### Market dynamics
 - **Demand forecast:** the Orders panel shows the expected order volume for the next two quarters as a range (about
   ±12% next quarter, ±24% two quarters out). Real demand also follows a hidden market path, and unannounced crises are
@@ -414,6 +438,8 @@ and cut the downside. The same ordering holds in the AI Boom and Geopolitical St
 | **Tutorial** | Fixed seed, $800M starting cash, first crisis in Q5, a coach tip every quarter. |
 | **2023 AI Boom** | Fast GPU demand growth and two AI booms. CoWoS and HBM decide everything. |
 | **Geopolitical Storm** | Route blocks, a typhoon and an earthquake. Build backup fabs before the TW → MY lane closes. |
+| **Chips Act Race** | Japan, Germany, India and the US pay 10 more points of a new fab; MCU demand grows 6% a quarter; crises hit Taiwan, Europe and India in turn. |
+| **2021 Car-Chip Shortage** | MCU demand grows 12% a quarter at 20% higher prices, then the inventory correction arrives in the last quarters. |
 | **Market-linked** | Demand and spot prices follow `data/market.json`, which you can replace with your own series. |
 | **Daily challenge** | Everyone gets the same seed on the same day (YYYYMMDD), so you can compare scores with friends. |
 
@@ -429,6 +455,8 @@ A crisis can strike at the end of every second quarter.
 | **Photoresist Supply Shock** | Resist price ×3, orders capped at 2,000 units, yield −8 pts |
 | **Automotive Inventory Correction** | MCU orders −50%, prices −15% |
 | **Typhoon Port Closure** | Cargo at sea is delayed a quarter; new sea shipments take an extra quarter |
+| **European Energy Price Shock** | Wafer cost in Dresden ×1.5 (Taiwan ×1.05) for 2 quarters (Chips Act Race) |
+| **Monsoon Grid Outage** | Indian fab capacity, test hours and packaging at 50% for 1 quarter (Chips Act Race) |
 
 Yield crises can be cut short by dispatching field engineers for $40M.
 
@@ -441,6 +469,10 @@ Yield crises can be cut short by dispatching field engineers for $40M.
 | ATE tester bank | $30M | +3,000 tester-hours per quarter | 1 quarter |
 | Korea fab module | $260M | +400 GPU wafers per quarter outside Taiwan, cost ×1.1 | 2 quarters |
 | USA fab module | $224M after a 30% subsidy | +400 GPU wafers per quarter outside Taiwan, cost ×1.45 | 2 quarters |
+| Kumamoto fab (Japan) | $120M after a 40% subsidy | +2,500 MCU wafers per quarter, cost ×1.15 | 2 quarters |
+| Dresden fab (Germany) | $125M after a 50% subsidy | +2,500 MCU wafers per quarter, cost ×1.4 | 2 quarters |
+| Dholera fab (India) | $80M after a 50% subsidy | +3,000 MCU wafers per quarter, cost ×0.8, yields ramp up | 3 quarters |
+| India OSAT plant | $35M after a 50% subsidy | +3,000 tester-hours at half cost, +6M MCU packages per quarter | 2 quarters |
 | 3 nm R&D | $150M | Unlocks the 3 nm node | 2 quarters |
 | Chiplet R&D | $60M | Unlocks the chiplet architecture | 1 quarter |
 
@@ -501,6 +533,8 @@ node tools/balance_report.js 40 standard   # bot score table for balancing
   complete in both languages.
 - `tests/facilities.test.js`: every facility, cowork task, info kiosk and tour stop has text in both languages, and every
   task's bonus exists in the engine within its cap.
+- `tests/regions.test.js`: the overseas mature fabs, India OSAT, regional crises and the two new scenarios: subsidies,
+  regional effects, India's yield ramp, cheaper OSAT test hours, older saves still loading, text in both languages.
 
 GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 
@@ -528,6 +562,7 @@ GitHub Actions (`.github/workflows/test.yml`) runs the tests on every push.
 ├── js/i18n-tour.js        text for the guided tour, coach tips and the fab guide
 ├── js/i18n-fab.js         text for facilities, zones, kiosks, cowork tasks, the tour and the cutaways
 ├── js/i18n-fab2.js        text for the photomask shop and the HBM memory fab
+├── js/i18n-regions.js     text for the Japan / Germany / India sites, their crises and scenarios
 ├── js/i18n-learn.js       text for quizzes, careers, SPC rules and the certificate
 ├── js/balance.js          bot strategies for the balance lab
 ├── balance.html           developer page that plays bots across many seeds
@@ -615,7 +650,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 
 | 視窗 | 什麼時候出現 |
 |---|---|
-| **新遊戲** | 第一次開啟或按「新遊戲」：選情境（標準、新手教學、2023 AI 爆發、地緣政治風暴、市場連動），也可輸入種子。 |
+| **新遊戲** | 第一次開啟或按「新遊戲」：選情境（標準、新手教學、2023 AI 爆發、地緣政治風暴、晶片法案競賽、2021 車用晶片荒、市場連動），也可輸入種子。 |
 | **季度結算** | 每按一次「結束本季」：營收、成本、淨利、現金與明細；有新危機時附上效果與產業背景。 |
 | **設備／材料展示間** | 點任何機台或材料插圖：大圖、說明、目前數量與價格。 |
 | **遊戲結束** | 第 12 季或破產時：評級、淨現金、商譽、營收、ROIC、賽後分析與「複製挑戰連結」。 |
@@ -766,6 +801,25 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
   | 高風險：SoIC + 混合鍵合 HBM | 1703 | 193 | 1264 | 2063 |
 
   電腦策略遇到爬坡慢也不會換回來；懂得在爬坡慢時改回成熟選項的玩家，可以保住好處、降低損失。
+- **海外成熟製程廠**：MCU（28nm）一開始只在台灣生產，可以到國外蓋三座有補助的成熟製程廠。它們和台灣共用光罩、晶圓與光阻，台灣地震不受影響，產出也能避開被封鎖的台→馬航線。
+
+  | 廠區 | 補助後價格 | 產能 | 晶圓成本 | 地區效果 |
+  |---|---|---|---|---|
+  | 日本熊本 | $120M（40%） | MCU +2,500 片/季 | ×1.15 | 良率最好；附近有日本光阻廠，光阻短缺時訂購上限加倍、漲價幅度減半 |
+  | 德國德勒斯登 | $125M（50%） | MCU +2,500 片/季 | ×1.4 | 歐洲車廠訂單多 15%、價格高 5%；會遇到歐洲能源衝擊 |
+  | 印度多雷拉 | $80M（50%） | MCU +3,000 片/季 | ×0.8 | 要 3 季才蓋好；缺陷密度一開始 2.5 倍，每生產一季縮小 40% 差距；會遇到季風停電 |
+  | 印度封測廠（OSAT） | $35M（50%） | 測試 +3,000 小時、MCU 封裝 +600 萬顆 | 測試時數半價 | 優先使用；季風停電時只剩 50% |
+
+  電腦策略各玩 40 局（成長策略，加蓋一座海外廠、印度封測廠和一組測試機）：
+
+  | 情境 | 不蓋海外廠 | ＋熊本 | ＋德勒斯登 | ＋印度 |
+  |---|---|---|---|---|
+  | 標準 | 1478 | 1429 | 1450 | 1471 |
+  | 晶片法案競賽 | 1637 | 1661 | 1682 | 1686 |
+  | 2021 車用晶片荒 | 1673 | 1728 | 1748 | 1767 |
+
+  MCU 需求普通時，海外廠像是要付一點保費的保險；需求成長或補助提高時就會賺錢。測試產能要一起擴充，不然 MCU 會卡在成品測試前。
+- **新情境**：「晶片法案競賽」各國新廠補助多 10 個百分點、MCU 需求每季成長 6%，危機輪流打在台灣、歐洲（能源價格衝擊）和印度（季風電網中斷）；「2021 車用晶片荒」MCU 需求每季成長 12%、價格高 20%，最後兩季會遇到庫存修正。
 - 危機、設備價格、情境的完整數字見上方英文的 [Crisis events](#crisis-events)、[Equipment and materials](#equipment-and-materials)、[Scenarios](#scenarios) 表格。
 
 ### 新手提示
@@ -797,7 +851,7 @@ FabChain 是一款以**半導體供應鏈**為主題的回合制策略遊戲，�
 | `js/fab3d-inside.js` | 看機台內部：16 台機台的剖面動畫與零件標籤 |
 | `js/learn.js` | 學習中心：小測驗、結業證明、職務圖鑑、SPC 練習（Western Electric 規則） |
 | `js/art.js`／`js/icons.js` | 機台與材料插圖／小圖示 |
-| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-learn` 學習中心 |
+| `js/i18n*.js` | 中英文文字：`i18n` 主文字與名詞、`i18n-extra` 動畫成就與台灣廠作業員、`i18n-round3` 預測與封裝名詞、`i18n-guide` 範例計畫與欄位說明、`i18n-tour` 導覽、`i18n-fab` 3D 廠區、`i18n-fab2` 光罩廠與 HBM 廠、`i18n-regions` 日本／德國／印度廠區與情境、`i18n-learn` 學習中心 |
 | `balance.html`＋`js/balance.js` | 平衡測試頁：讓電腦策略玩很多局比較分數 |
 | `data/market.json` | 「市場連動」情境的需求與現貨價資料（範例，可換成自己的資料） |
 | `manifest.webmanifest`＋`sw.js` | 安裝到主畫面與離線遊玩 |

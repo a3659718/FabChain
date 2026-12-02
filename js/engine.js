@@ -22,6 +22,8 @@
 
   const PRODUCTS = ['gpu', 'mcu'];
   const SITES = ['TW', 'KR', 'US'];
+  // Mature-node (28nm MCU) sites. TW is the home fab; the others are built later.
+  const MATURE_SITES = ['TW', 'JP', 'DE', 'IN'];
   const NODES = ['N7', 'N5', 'N3'];
   const LEG_IDS = ['l1', 'l2', 'l3', 'l4'];
 
@@ -76,7 +78,18 @@
     sites: {
       TW: { costMult: 1.0, d0Mult: 1.0, l2Mult: 1.0 },
       KR: { costMult: 1.1, d0Mult: 1.08, l2Mult: 1.3 },
-      US: { costMult: 1.45, d0Mult: 1.15, l2Mult: 2.0 }
+      US: { costMult: 1.45, d0Mult: 1.15, l2Mult: 2.0 },
+      // Mature-node sites: d0Mult scales the MCU defect density there
+      JP: { costMult: 1.15, d0Mult: 0.9, l2Mult: 1.3 },
+      DE: { costMult: 1.4, d0Mult: 1.0, l2Mult: 2.0 },
+      // A new ecosystem: defect density starts 2.5× and closes 40% of the gap each producing quarter
+      IN: { costMult: 0.8, d0Mult: 1.0, l2Mult: 0.9, rampD0: 2.5, rampRate: 0.6 }
+    },
+    // Regional perks while you own capacity there
+    regions: {
+      jp: { resistCapMult: 2, resistSurgeCut: 0.5 },   // Japanese resist makers next door
+      de: { mcuDemand: 1.15, mcuPrice: 1.05 },         // European carmakers prefer local supply
+      in: { testCostMult: 0.5 }                        // OSAT test hours at half the cost
     },
     equipment: {
       euv: { cost: 200e6, lead: 1, viaLeg: true, site: 'TW', adv: 300, gpuD0Mult: 0.95 },
@@ -84,9 +97,13 @@
       cowos: { cost: 120e6, lead: 2, viaLeg: false, cowos: 6000 },
       tester: { cost: 30e6, lead: 1, viaLeg: true, testHours: 3000 },
       fabKR: { cost: 260e6, lead: 2, viaLeg: true, site: 'KR', adv: 400 },
-      fabUS: { cost: 320e6, subsidy: 0.3, lead: 2, viaLeg: true, site: 'US', adv: 400 }
+      fabUS: { cost: 320e6, subsidy: 0.3, lead: 2, viaLeg: true, site: 'US', adv: 400 },
+      fabJP: { cost: 200e6, subsidy: 0.4, lead: 2, viaLeg: true, site: 'JP', mature: 2500 },
+      fabDE: { cost: 250e6, subsidy: 0.5, lead: 2, viaLeg: true, site: 'DE', mature: 2500 },
+      fabIN: { cost: 160e6, subsidy: 0.5, lead: 3, viaLeg: true, site: 'IN', mature: 3000 },
+      osatIN: { cost: 70e6, subsidy: 0.5, lead: 2, viaLeg: true, testHours: 3000, stdPkg: 6e6, site: 'IN' }
     },
-    equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS'],
+    equipmentOrder: ['euv', 'duv', 'cowos', 'tester', 'fabKR', 'fabUS', 'fabJP', 'fabDE', 'fabIN', 'osatIN'],
     rd: { n3: { cost: 150e6, lead: 2 }, chiplet: { cost: 60e6, lead: 1 }, cowosL: { cost: 80e6, lead: 1 }, hybrid: { cost: 120e6, lead: 2 } },
     rdUnlock: { n3: 'N3', chiplet: 'chiplet', cowosL: 'cowosL', hybrid: 'hybrid' },
     // High-risk R&D: when it completes, the ramp is drawn as fast / normal / slow (weights).
@@ -114,7 +131,8 @@
     spot: { start: { gpu: 0.85, mcu: 0.85 }, mean: 0.85, vol: 0.16, revert: 0.3, min: 0.4, max: 1.6, rmaRepFactor: 0.5 },
     lta: { chance: 0.4, tranches: 3, qtyFactor: 0.6, priceFactor: 0.97, completeBonus: 3 },
     initial: {
-      sites: { TW: { adv: 800, mature: 5000 }, KR: { adv: 0, mature: 0 }, US: { adv: 0, mature: 0 } },
+      sites: { TW: { adv: 800, mature: 5000 }, KR: { adv: 0, mature: 0 }, US: { adv: 0, mature: 0 },
+        JP: { adv: 0, mature: 0 }, DE: { adv: 0, mature: 0 }, IN: { adv: 0, mature: 0 } },
       cowos: 12000, stdPkg: 8e6, testHours: 10000,
       rawWafers: 5000, resist: 6000, hbm: 13000,
       coverage: { gpu: { N7: 0, N5: 800, N3: 0 }, mcu: 9000 },
@@ -139,6 +157,11 @@
     tutorial: { seed: 20240101, deck: ['none', 'resistShortage', 'aiBoom', 'earthquake', 'cowosCrunch'], startCash: 800e6, coach: true },
     aiBoom: { seed: 2023, deck: ['aiBoom', 'cowosCrunch', 'aiBoom', 'resistShortage', 'exportBlock:l3'], gpuDemandGrowth: 0.1 },
     geoStorm: { seed: 8817, deck: ['exportBlock:l2', 'typhoon', 'earthquake', 'exportBlock:eq', 'exportBlock:l2'], startCash: 700e6 },
+    // Subsidy race: Japan, Germany, India (and the US) pay more of a new fab; MCU demand grows
+    chipsAct: { seed: 4401, deck: ['exportBlock:l2', 'euEnergy', 'earthquake', 'monsoonGrid', 'resistShortage'], subsidyBonus: 0.1, mcuDemandGrowth: 0.06 },
+    // 2021 car-chip shortage: MCU demand and prices soar, then the 2023 correction arrives
+    autoShortage: { seed: 2021, deck: ['resistShortage', 'earthquake', 'typhoon', 'exportBlock:l2', 'autoCorrection'],
+      mcuDemandGrowth: 0.12, mcuPriceMult: 1.2, gpuDemandGrowth: 0.03 },
     marketLinked: { seed: null, deck: 'shuffleStandard', needsMarketData: true },
     // Same seed for everyone on a given day; the UI passes the YYYYMMDD seed
     daily: { seed: null, deck: 'shuffleStandard' }
@@ -264,6 +287,14 @@
       duration: 2,
       apply: (m) => { m.mcuDemand *= 0.5; m.mcuPrice *= 0.85; m.spotMult.mcu *= 0.7; }
     },
+    euEnergy: {
+      duration: 2,
+      apply: (m) => { m.siteCost.DE = (m.siteCost.DE || 1) * 1.5; m.siteCost.TW = (m.siteCost.TW || 1) * 1.05; }
+    },
+    monsoonGrid: {
+      duration: 1,
+      apply: (m) => { m.siteCap.IN = (m.siteCap.IN || 1) * 0.5; }
+    },
     typhoon: {
       duration: 1,
       onStart: (state, ev, log) => {
@@ -275,14 +306,33 @@
     }
   };
 
+  /** Older saves predate the mature-node sites: add the missing fields in place. */
+  function ensureState(state) {
+    MATURE_SITES.forEach((k) => { if (!state.sites[k]) state.sites[k] = { adv: 0, mature: 0 }; });
+    if (state.capacity.testHoursIN == null) state.capacity.testHoursIN = 0;
+    if (state.capacity.stdPkgIN == null) state.capacity.stdPkgIN = 0;
+    if (!state.siteRamp) state.siteRamp = { IN: CONFIG.sites.IN.rampD0 };
+    return state;
+  }
+
+  /** Price of one tool or fab module after subsidies (scenario bonus adds to subsidised items). */
+  function equipCost(state, type) {
+    const E = CONFIG.equipment[type];
+    const scn = SCENARIOS[state.scenarioId] || SCENARIOS.standard;
+    const sub = E.subsidy ? Math.min(0.8, E.subsidy + (scn.subsidyBonus || 0)) : 0;
+    return E.cost * (1 - sub);
+  }
+
   function getModifiers(state, q) {
+    ensureState(state);
     const scn = SCENARIOS[state.scenarioId] || SCENARIOS.standard;
     const growth = scn.gpuDemandGrowth != null ? scn.gpuDemandGrowth : CONFIG.gpuDemandGrowth;
     const m = {
       cowosFactor: 1, twYieldPenalty: 0, globalYieldPenalty: 0,
       resistPriceMult: 1, resistMaxOrder: 1e12, blockedLegs: [], seaExtraDelay: 0,
-      gpuDemand: 1 + growth * (q - 1), gpuPrice: 1, mcuDemand: 1, mcuPrice: 1,
-      spotMult: { gpu: 1, mcu: 1 }
+      gpuDemand: 1 + growth * (q - 1), gpuPrice: 1,
+      mcuDemand: 1 + (scn.mcuDemandGrowth || 0) * (q - 1), mcuPrice: scn.mcuPriceMult || 1,
+      spotMult: { gpu: 1, mcu: 1 }, siteCost: {}, siteCap: {}
     };
     const md = state.marketData && state.marketData.quarters && state.marketData.quarters[q - 1];
     if (md) {
@@ -301,6 +351,12 @@
     state.activeEvents.forEach((ev) => {
       if (q >= ev.startQuarter && q <= ev.endQuarter) EVENTS[ev.id].apply(m, ev, q);
     });
+    const R = CONFIG.regions;
+    if (state.sites.JP.mature > 0) {
+      if (m.resistMaxOrder < 1e12) m.resistMaxOrder *= R.jp.resistCapMult;
+      if (m.resistPriceMult > 1) m.resistPriceMult = 1 + (m.resistPriceMult - 1) * R.jp.resistSurgeCut;
+    }
+    if (state.sites.DE.mature > 0) { m.mcuDemand *= R.de.mcuDemand; m.mcuPrice *= R.de.mcuPrice; }
     return m;
   }
 
@@ -420,6 +476,9 @@
       hbmGen: d.hbmGen === 'hbm3e' ? 'hbm3e' : 'hbm3',
       dispatchEngineers: clampInt(d.dispatchEngineers, 0, 1),
       mcuStarts: clampInt(d.mcuStarts, 0, 100000),
+      mcuStartsJP: clampInt(d.mcuStartsJP, 0, 100000),
+      mcuStartsDE: clampInt(d.mcuStartsDE, 0, 100000),
+      mcuStartsIN: clampInt(d.mcuStartsIN, 0, 100000),
       testMode: d.testMode === 'fast' ? 'fast' : 'strict',
       sampleCoverage: clampInt(d.sampleCoverage == null ? 80 : d.sampleCoverage, 10, 100),
       legMode: { l1: mode(lm.l1), l2: mode(lm.l2), l3: mode(lm.l3), l4: mode(lm.l4) },
@@ -503,6 +562,8 @@
     if (E.mature) state.sites[E.site].mature += E.mature * n;
     if (E.cowos) state.capacity.cowos += E.cowos * n;
     if (E.testHours) state.capacity.testHours += E.testHours * n;
+    if (E.stdPkg) state.capacity.stdPkg += E.stdPkg * n;
+    if (inst.type === 'osatIN') { state.capacity.testHoursIN += E.testHours * n; state.capacity.stdPkgIN += E.stdPkg * n; }
     if (E.gpuD0Mult) NODES.forEach((k) => { state.d0[k] = Math.max(d0Floor(k), state.d0[k] * Math.pow(E.gpuD0Mult, n)); });
     if (E.mcuD0Mult) state.d0.mcu = Math.max(d0Floor('mcu'), state.d0.mcu * Math.pow(E.mcuD0Mult, n));
     log('good', 'log.installed', { qty: n, equip: tr('eq.' + inst.type) });
@@ -516,13 +577,15 @@
     const siteBonus = (m.coworkSiteYield && m.coworkSiteYield[site]) || 0;
     return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty + (m.coworkYield || 0) + siteBonus, 0.05, 0.99);
   }
-  function mcuYield(state, m) {
+  function mcuYield(state, m, site) {
+    site = site || 'TW';
     const P = CONFIG.products.mcu;
-    const y = Math.min(P.maxYield, Math.exp(-P.dieArea * state.d0.mcu));
-    return clamp(y - m.twYieldPenalty - m.globalYieldPenalty + (m.coworkYield || 0), 0.05, 0.99);
+    const ramp = (state.siteRamp && state.siteRamp[site]) || 1;
+    const y = Math.min(P.maxYield, Math.exp(-P.dieArea * state.d0.mcu * CONFIG.sites[site].d0Mult * ramp));
+    return clamp(y - (site === 'TW' ? m.twYieldPenalty : 0) - m.globalYieldPenalty + (m.coworkYield || 0), 0.05, 0.99);
   }
   function wipYield(state, m, w) {
-    return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m);
+    return w.product === 'gpu' ? gpuYield(state, m, w.site, w.node, w.arch) : mcuYield(state, m, w.site);
   }
   function gpuPkgYield(state, arch, hbmGen, pkgTech, hbmStack) {
     const tech = CONFIG.pkgTech[pkgTech || 'cowosS'];
@@ -626,7 +689,8 @@
       cash: scn.startCash || CONFIG.startCash, loan: 0, capexTotal: 0,
       reputation: I.reputation, gameOver: false, outcome: null,
       sites: JSON.parse(JSON.stringify(I.sites)),
-      capacity: { cowos: I.cowos, stdPkg: I.stdPkg, testHours: I.testHours },
+      capacity: { cowos: I.cowos, stdPkg: I.stdPkg, testHours: I.testHours, testHoursIN: 0, stdPkgIN: 0 },
+      siteRamp: { IN: CONFIG.sites.IN.rampD0 },
       d0: { N7: CONFIG.nodes.N7.d0, N5: CONFIG.nodes.N5.d0, N3: CONFIG.nodes.N3.d0, mcu: CONFIG.products.mcu.d0 },
       pkgYield: { gpu: CONFIG.products.gpu.pkgYield, mcu: CONFIG.products.mcu.pkgYield },
       unlocked: { N3: false, chiplet: false, cowosL: false, hybrid: false },
@@ -722,6 +786,7 @@
     if (state.gameOver && !opts.preview) throw new Error('Game is over');
     const C = CONFIG;
     const q = state.quarter;
+    ensureState(state);
     const d = normalizeDecisions(rawDecisions);
     const tp = testParams(d);
     const report = {
@@ -893,7 +958,7 @@
       purchased[type] = n;
       if (n <= 0) return;
       const E = C.equipment[type];
-      const cost = n * E.cost * (1 - (E.subsidy || 0));
+      const cost = n * equipCost(state, type);
       pay('equipment', cost);
       state.capexTotal += cost;
       const delay = equipLead(state, type, m);
@@ -928,6 +993,7 @@
       const so = siteOut[key];
       so.wafers += w.wafers; so.good += good; so.bad += bad - caught; so.cp += caught; so.vmSum += vm * (good + bad - caught);
       producedKeys.add(w.product === 'gpu' ? w.node : 'mcu');
+      if (C.sites[w.site].rampD0) producedKeys.add('site:' + w.site);
       return false;
     });
     const r2 = legRoute(m, 'l2', d.legMode.l2);
@@ -949,6 +1015,11 @@
     });
     // Yield learning: every node that produced this quarter lowers its defect density
     producedKeys.forEach((k) => {
+      if (k.indexOf('site:') === 0) {
+        const site = k.slice(5);
+        state.siteRamp[site] = Math.max(1, 1 + (state.siteRamp[site] - 1) * C.sites[site].rampRate);
+        return;
+      }
       const tier = k === 'N3' && state.ramp && state.ramp.n3;
       const rate = tier ? C.rampRisk.n3[tier].d0Rate : C.learning.d0Rate;
       state.d0[k] = Math.max(d0Floor(k), state.d0[k] * rate);
@@ -973,7 +1044,7 @@
       state.fab.rawWafers -= n;
       state.fab.resist -= n * P.resistPerWafer;
       const nodeCost = product === 'gpu' ? C.nodes[node].processCost : P.processCost;
-      pay('fab', n * nodeCost * C.sites[site].costMult);
+      pay('fab', n * nodeCost * C.sites[site].costMult * (m.siteCost[site] || 1));
       if (n > 0) {
         state.fab.wip.push({ product, site, node: product === 'gpu' ? node : 'M28', arch: product === 'gpu' ? arch : 'mono', wafers: n, doneQuarter: q + (product === 'gpu' ? C.nodes[node].cycle : 1) });
       }
@@ -994,6 +1065,12 @@
     const mcuCov = { get: () => state.fab.coverage.mcu, set: (v) => { state.fab.coverage.mcu = v; } };
     fabStats.mcu = startLot('mcu', 'TW', d.mcuStarts, state.sites.TW.mature, mcuCov);
     fabStats.yields.mcu = mcuYield(state, m);
+    fabStats.mcuSites = {};
+    MATURE_SITES.slice(1).forEach((s) => {
+      const cap = Math.floor(state.sites[s].mature * (m.siteCap[s] || 1));
+      fabStats.mcuSites[s] = startLot('mcu', s, d['mcuStarts' + s], cap, mcuCov);
+      fabStats.yields['mcu' + s] = mcuYield(state, m, s);
+    });
     report.stats.fab = fabStats;
 
     // 13. Packaging (GPU needs one HBM kit per unit)
@@ -1004,7 +1081,8 @@
       const P = C.products[p];
       const qd = state.packaging.queue[p];
       const load = lotTotal(qd);
-      let cap = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : state.capacity.stdPkg;
+      const stdCap = Math.floor(state.capacity.stdPkg - state.capacity.stdPkgIN * (1 - (m.siteCap.IN || 1)));
+      let cap = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : stdCap;
       let hbmLimited = false;
       if (p === 'gpu' && state.packaging.hbm < Math.min(load, cap)) { cap = state.packaging.hbm; hbmLimited = true; }
       const lot = takeFromLot(qd, cap);
@@ -1025,7 +1103,7 @@
       pay('packaging', cost);
       addLot(state.testing.queue[p], { good: lot.good - newlyBad, bad: lot.bad + newlyBad, vm });
       report.flows.pkg += n;
-      const capShown = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : state.capacity.stdPkg;
+      const capShown = p === 'gpu' ? Math.floor(state.capacity.cowos * m.cowosFactor * tech.capacity) : stdCap;
       pkgStats[p] = { load, capacity: capShown, processed: n, backlog: load - n, newlyBad, wastedOnBad: lot.bad, yieldEff, hbmLimited };
       if (hbmLimited && load > n) log('warn', 'log.hbmShort', { n: fmtCount(load - n) });
       else if (load > n) log('warn', 'log.pkgBottleneck', { pkg: tr('pkg.' + p), n: fmtCount(load - n), product: tr('prod.' + p) });
@@ -1038,8 +1116,10 @@
     // 14. Final test (FT + burn-in) → ship to customers
     const r3 = legRoute(m, 'l3', d.legMode.l3);
     report.routes.l3 = r3;
-    const testCap = Math.round(state.capacity.testHours * (1 + d.cowork.test));
+    const inHours = state.capacity.testHoursIN * (m.siteCap.IN || 1);
+    const testCap = Math.round((state.capacity.testHours - state.capacity.testHoursIN + inHours) * (1 + d.cowork.test));
     let hoursLeft = testCap;
+    let cheapLeft = inHours; // India OSAT hours are used first and cost less
     let hoursNeeded = 0;
     let hoursUsed = 0;
     const testStats = { mode: tp.mode, coverage: tp.coverage, catchRate: tp.catchRate, timeFactor: tp.timeFactor, hoursCap: testCap };
@@ -1056,7 +1136,9 @@
       const used = n * hpu;
       hoursLeft -= used;
       hoursUsed += used;
-      pay('testing', used * C.test.costPerHour);
+      const cheap = Math.min(used, cheapLeft);
+      cheapLeft -= cheap;
+      pay('testing', (used - cheap + cheap * C.regions.in.testCostMult) * C.test.costPerHour);
       const shipped = lot.good + escaped;
       if (shipped > 0) {
         pay('logistics', shipped * P.freightSea.l3 * r3.costMult);
@@ -1068,8 +1150,8 @@
     testStats.hoursNeeded = hoursNeeded;
     testStats.hoursUsed = hoursUsed;
     report.stats.testing = testStats;
-    if (hoursNeeded > state.capacity.testHours + 1e-6) {
-      log('warn', 'log.testOverload', { need: fmtCount(Math.round(hoursNeeded)), cap: fmtCount(state.capacity.testHours) });
+    if (hoursNeeded > testCap + 1e-6) {
+      log('warn', 'log.testOverload', { need: fmtCount(Math.round(hoursNeeded)), cap: fmtCount(testCap) });
     }
 
     // 15. Contract deliveries (earliest due first); revenue scales with node/HBM value
@@ -1214,10 +1296,10 @@
   }
 
   return {
-    CONFIG, SCENARIOS, COWORK_MAX, PRODUCTS, SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
+    CONFIG, SCENARIOS, COWORK_MAX, PRODUCTS, SITES, MATURE_SITES, NODES, LEG_IDS, EVENTS, ONE_SHOT_KEYS,
     fmtMoney, fmtCount, clampInt,
     newGame, cloneState, suggestedDecisions, normalizeDecisions, testParams,
     getModifiers, rivalStatus, forecast, equipLead, hasYieldPenalty, transitUnits, gpuYield, mcuYield, gpuPkgYield, loanRate, spotPrice, roic,
-    previewQuarter, resolveQuarter
+    previewQuarter, resolveQuarter, equipCost, ensureState
   };
 });

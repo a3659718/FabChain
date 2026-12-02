@@ -78,11 +78,25 @@
     const fc = E.forecast(state, q + 1);
     const fcMcu = fc ? fc.mcu.est : 0;
     const mcuTarget = Math.max(mcuDue - mcuStock, 0) + fcMcu * 0.8;
-    const mcuStarts = Math.min(state.sites.TW.mature, Math.max(0, Math.ceil(mcuTarget / mcuPerWafer / 100) * 100));
-    d.mcuStarts = mcuStarts;
-    note('fab', 'mcuStarts', cnt(mcuStarts), 'why.mcuStarts', {
-      due: cnt(mcuDue), stock: cnt(Math.round(mcuStock)), fc: cnt(Math.round(fcMcu)), per: cnt(Math.round(mcuPerWafer)), n: cnt(mcuStarts), cap: cnt(state.sites.TW.mature)
+    const mcuWant = Math.max(0, Math.ceil(mcuTarget / mcuPerWafer / 100) * 100);
+    const twStarts = Math.min(state.sites.TW.mature, mcuWant);
+    d.mcuStarts = twStarts;
+    note('fab', 'mcuStarts', cnt(twStarts), 'why.mcuStarts', {
+      due: cnt(mcuDue), stock: cnt(Math.round(mcuStock)), fc: cnt(Math.round(fcMcu)), per: cnt(Math.round(mcuPerWafer)), n: cnt(twStarts), cap: cnt(state.sites.TW.mature)
     });
+    // the rest goes to the overseas mature fabs, cheapest wafer cost first
+    E.MATURE_SITES.slice(1).forEach((k) => { d['mcuStarts' + k] = 0; });
+    let mcuLeft = mcuWant - twStarts;
+    let mcuStarts = twStarts;
+    E.MATURE_SITES.slice(1).filter((k) => state.sites[k] && state.sites[k].mature > 0)
+      .sort((a, b) => C.sites[a].costMult - C.sites[b].costMult)
+      .forEach((k) => {
+        const n = Math.min(mcuLeft, state.sites[k].mature);
+        d['mcuStarts' + k] = n;
+        mcuLeft -= n;
+        mcuStarts += n;
+        note('fab', 'mcuStarts' + k, cnt(n), 'why.mcuSpill', { n: cnt(n), cap: cnt(state.sites[k].mature) });
+      });
 
     /* ---------- masks ---------- */
     const gpuCov = state.fab.coverage.gpu[node] || 0;

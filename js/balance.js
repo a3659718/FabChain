@@ -66,13 +66,24 @@
         left -= n;
       });
       const gpuStarts = wafersForCowos - left;
-      d.mcuStarts = 2600;
+      // mature-node plan: TW first, then any overseas mature fab the strategy built
+      let mcuWafers = 2600;
+      const mat = opts && opts.mature;
+      if (mat) {
+        if (q === 1) mat.forEach((k) => { d['fab' + k] = 1; });
+        if (q === 2) d.osatIN = 1;
+        if (q === 3) d.tester = 1;
+        E.MATURE_SITES.slice(1).forEach((k) => { mcuWafers += s.sites[k].mature; });
+      }
+      d.mcuStarts = Math.min(mcuWafers, s.sites.TW.mature);
+      let mLeft = mcuWafers - d.mcuStarts;
+      E.MATURE_SITES.slice(1).forEach((k) => { const n = Math.min(mLeft, s.sites[k].mature); d['mcuStarts' + k] = n; mLeft -= n; });
       const gpuPerQ = cowos * 0.85;
-      d.acceptOrders = pickOrders(s, gpuPerQ, 2.6e6, 2.2);
+      d.acceptOrders = pickOrders(s, gpuPerQ, mcuWafers * 1000, 2.2);
       if (s.fab.coverage.gpu[node] < gpuStarts * 1.5) d.gpuBlueprints = Math.ceil(gpuStarts * 2 / 400);
-      if (s.fab.coverage.mcu < 5000) d.mcuBlueprints = 2;
-      d.waferOrder = gpuStarts + d.mcuStarts + 200;
-      d.resistOrder = Math.min(m.resistMaxOrder, gpuStarts * 2 + d.mcuStarts + 300);
+      if (s.fab.coverage.mcu < Math.max(5000, mcuWafers * 2)) d.mcuBlueprints = Math.max(2, Math.ceil((mcuWafers * 2 - s.fab.coverage.mcu) / 3000));
+      d.waferOrder = gpuStarts + mcuWafers + 200;
+      d.resistOrder = Math.min(m.resistMaxOrder, gpuStarts * 2 + mcuWafers + 300);
       d.hbmOrder = Math.max(0, Math.round(cowos * 1.1 - s.packaging.hbm + cowos));
       d.legMode = { l1: 'air', l2: 'air', l3: 'air', l4: 'air' };
       if (q === 2 || q === 5) { d.cowos = 1; d.euv = 1; }
@@ -91,7 +102,10 @@
     cowosR(s) { return STRATEGIES.grow(s, { pkg: 'cowosR' }); },
     tcncf(s) { return STRATEGIES.grow(s, { pkg: 'tcncf' }); },
     cowosL(s) { return STRATEGIES.grow(s, { pkg: 'cowosL' }); },
-    soic(s) { return STRATEGIES.grow(s, { pkg: 'soic' }); }
+    soic(s) { return STRATEGIES.grow(s, { pkg: 'soic' }); },
+    jp(s) { return STRATEGIES.grow(s, { mature: ['JP'] }); },
+    de(s) { return STRATEGIES.grow(s, { mature: ['DE'] }); },
+    india(s) { return STRATEGIES.grow(s, { mature: ['IN'] }); }
   };
 
   function play(scenario, seed, strat) {
@@ -102,7 +116,7 @@
 
   function runBalance(n) {
     const rows = [];
-    ['standard', 'tutorial', 'aiBoom', 'geoStorm'].forEach((scenario) => {
+    ['standard', 'tutorial', 'aiBoom', 'geoStorm', 'chipsAct', 'autoShortage'].forEach((scenario) => {
       Object.keys(STRATEGIES).forEach((strat) => {
         const scores = [];
         const grades = {};

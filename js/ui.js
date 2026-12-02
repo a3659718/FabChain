@@ -94,7 +94,7 @@
     }
   };
   const NODE_IDS = ['design', 'equipment', 'materials', 'fab', 'packaging', 'testing', 'market'];
-  const NODE_LOC = { design: 'US · TW', equipment: 'NL · US · JP', materials: 'JP · DE · KR', fab: 'TW · KR · US', packaging: 'TW · MY', testing: 'TW · SEA', market: null };
+  const NODE_LOC = { design: 'US · TW', equipment: 'NL · US · JP', materials: 'JP · DE · KR', fab: 'TW · KR · US · JP · DE · IN', packaging: 'TW · MY · IN', testing: 'TW · SEA · IN', market: null };
   const LINK_DEFS = [
     { id: 'bp', leg: null, kind: 'data' }, { id: 'eq', leg: 'eq', kind: 'tools' }, { id: 'l1', leg: 'l1', kind: 'freight' },
     { id: 'l4', leg: 'l4', kind: 'freight' }, { id: 'l2', leg: 'l2', kind: 'freight' }, { id: 'pkg', leg: null, kind: 'local' },
@@ -118,7 +118,14 @@
       (ready > C.totalQuarters ? ' ' + t('h.tooLate') : '');
     return blocked || ready > C.totalQuarters ? '<b class="bad">' + s + '</b>' : s;
   }
-  function eqCost(type) { const Eq = C.equipment[type]; return money(Eq.cost * (1 - (Eq.subsidy || 0))); }
+  function eqCost(type) { return money(E.equipCost(state, type)); }
+  function subsidyPct(type) { return Math.round((1 - E.equipCost(state, type) / C.equipment[type].cost) * 100) + '%'; }
+  /** MCU wafer starts requested across every mature site, and whether any hit one of the given limits. */
+  function mcuReq(fab) { return fab.mcu.requested + Object.keys(fab.mcuSites || {}).reduce((a, k) => a + fab.mcuSites[k].requested, 0); }
+  function mcuLimited(fab, keys) {
+    return keys.indexOf(fab.mcu.limitedBy) >= 0 || Object.keys(fab.mcuSites || {}).some((k) => keys.indexOf(fab.mcuSites[k].limitedBy) >= 0);
+  }
+  function matureCap() { return E.MATURE_SITES.reduce((a, k) => a + state.sites[k].mature, 0); }
   function legHint(leg) {
     const m = mods();
     if (m.blockedLegs.indexOf(leg) >= 0) return '<b class="bad">' + t('h.legBlocked', { m: C.logistics.blockedAirMultiplier }) + (leg === 'l2' ? t('h.legL2') : '') + '</b>';
@@ -206,8 +213,10 @@
         { key: 'cowos', min: 0, max: 5, step: 1, hint: () => t('h.cowos', { cost: eqCost('cowos'), when: whenText('cowos') }) },
         { key: 'tester', min: 0, max: 5, step: 1, hint: () => t('h.tester', { cost: eqCost('tester'), when: whenText('tester') }) },
         { key: 'fabKR', min: 0, max: 5, step: 1, hint: () => t('h.fabKR', { cost: eqCost('fabKR'), when: whenText('fabKR') }) },
-        { key: 'fabUS', min: 0, max: 5, step: 1, hint: () => t('h.fabUS', { cost: eqCost('fabUS'), when: whenText('fabUS') }) }
-      ]
+        { key: 'fabUS', min: 0, max: 5, step: 1, hint: () => t('h.fabUS', { cost: eqCost('fabUS'), sub: subsidyPct('fabUS'), when: whenText('fabUS') }) }
+      ].concat(['fabJP', 'fabDE', 'fabIN', 'osatIN'].map((k) => ({
+        key: k, min: 0, max: 5, step: 1, hint: () => t('h.' + k, { cost: eqCost(k), sub: subsidyPct(k), when: whenText(k) })
+      })))
     },
     {
       node: 'fab', fields: E.SITES.map((s) => ({
@@ -215,7 +224,12 @@
         disabled: () => state.sites[s].adv <= 0,
         hint: () => (state.sites[s].adv <= 0 ? t('h.siteLocked') : startsHint(preview && preview.report.stats.fab.gpu[s]))
       })).concat([
-        { key: 'mcuStarts', min: 0, max: 100000, step: 100, hint: () => startsHint(preview && preview.report.stats.fab.mcu) },
+        { key: 'mcuStarts', min: 0, max: 100000, step: 100, hint: () => startsHint(preview && preview.report.stats.fab.mcu) }
+      ]).concat(['JP', 'DE', 'IN'].map((s) => ({
+        key: 'mcuStarts' + s, min: 0, max: 100000, step: 100,
+        disabled: () => state.sites[s].mature <= 0,
+        hint: () => (state.sites[s].mature <= 0 ? t('h.siteLockedM') : startsHint(preview && preview.report.stats.fab.mcuSites && preview.report.stats.fab.mcuSites[s]))
+      }))).concat([
         { key: 'dispatchEngineers', type: 'select', options: yesNo,
           hint: () => (E.hasYieldPenalty(mods()) ? '<b class="warn">' + t('h.engineers', { cost: money(C.engineers.cost) }) + '</b>' : t('h.engineersIdle')) }
       ])
@@ -262,7 +276,7 @@
     }
   ];
   const CARD_TITLE = { design: 'card.design', materials: 'card.materials', equipment: 'card.equipment', fab: 'card.fab', packaging: 'card.packaging', testing: 'card.testing', logistics: 'card.logistics', finance: 'card.finance' };
-  const CARD_SUB = { design: 'US · TW', materials: 'JP · DE · KR', equipment: 'NL · US · JP', fab: 'TW · KR · US', packaging: 'TW · MY', testing: 'CP + FT', logistics: '✈ / ⛴', finance: '$' };
+  const CARD_SUB = { design: 'US · TW', materials: 'JP · DE · KR', equipment: 'NL · US · JP', fab: 'TW · KR · US · JP · DE · IN', packaging: 'TW · MY', testing: 'CP + FT', logistics: '✈ / ⛴', finance: '$' };
   const ALL_FIELDS = [];
   CARDS.forEach((c) => c.fields.forEach((f) => ALL_FIELDS.push(f)));
 
@@ -474,8 +488,8 @@
     switch (id) {
       case 'design': {
         const ug = gpuReq / Math.max(1, fab.gpu.TW.limits.blueprints);
-        const um = fab.mcu.requested / Math.max(1, fab.mcu.limits.blueprints);
-        const limited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'blueprints') || fab.mcu.limitedBy === 'blueprints';
+        const um = mcuReq(fab) / Math.max(1, fab.mcu.limits.blueprints);
+        const limited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'blueprints') || mcuLimited(fab, ['blueprints']);
         return {
           lines: [t('nl.masks', { node: t('node.' + fab.node), n: cnt(s.fab.coverage.gpu[fab.node]) }), t('nl.mcuMasks', { n: cnt(s.fab.coverage.mcu) })],
           util: Math.max(ug, um), bottleneck: limited
@@ -483,10 +497,10 @@
       }
       case 'materials': {
         const a = fab.materialsAvailable;
-        const needW = gpuReq + fab.mcu.requested;
-        const needR = gpuReq * P.gpu.resistPerWafer + fab.mcu.requested * P.mcu.resistPerWafer;
+        const needW = gpuReq + mcuReq(fab);
+        const needR = gpuReq * P.gpu.resistPerWafer + mcuReq(fab) * P.mcu.resistPerWafer;
         const lim = ['wafers', 'resist'];
-        const limited = E.SITES.some((k) => lim.indexOf(fab.gpu[k].limitedBy) >= 0) || lim.indexOf(fab.mcu.limitedBy) >= 0;
+        const limited = E.SITES.some((k) => lim.indexOf(fab.gpu[k].limitedBy) >= 0) || mcuLimited(fab, lim);
         const hbmUtil = st.packaging.gpu.load > 0 ? Math.min(st.packaging.gpu.load, st.packaging.gpu.capacity) / Math.max(1, st.packaging.gpu.processed + st.packaging.hbmStock) : 0;
         return {
           lines: [t('nl.stock', { w: cnt(s.fab.rawWafers), r: cnt(s.fab.resist) }), t('nl.hbm', { h: cnt(s.packaging.hbm), s: cnt(E.transitUnits(s, 'l4')) })],
@@ -497,15 +511,16 @@
       case 'equipment': {
         const pend = s.pendingInstalls.reduce((x, i) => x + i.qty, 0);
         return {
-          lines: [t('nl.cap', { a: cnt(s.sites.TW.adv + s.sites.KR.adv + s.sites.US.adv), m: cnt(s.sites.TW.mature) }),
+          lines: [t('nl.cap', { a: cnt(s.sites.TW.adv + s.sites.KR.adv + s.sites.US.adv), m: cnt(matureCap()) }),
             t('nl.installing', { n: pend }) + (st.equipment.blocked ? t('nl.licenses') : '')],
           util: null, bottleneck: st.equipment.blocked
         };
       }
       case 'fab': {
         let util = fab.mcu.requested / Math.max(1, s.sites.TW.mature);
+        Object.keys(fab.mcuSites || {}).forEach((k) => { if (s.sites[k].mature > 0) util = Math.max(util, fab.mcuSites[k].requested / s.sites[k].mature); });
         E.SITES.forEach((k) => { if (s.sites[k].adv > 0) util = Math.max(util, fab.gpu[k].requested / s.sites[k].adv); });
-        const capLimited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'capacity') || fab.mcu.limitedBy === 'capacity';
+        const capLimited = E.SITES.some((k) => fab.gpu[k].limitedBy === 'capacity') || mcuLimited(fab, ['capacity']);
         return {
           lines: [t('nl.sites', { tw: cnt(s.sites.TW.adv), kr: cnt(s.sites.KR.adv), us: cnt(s.sites.US.adv) }),
             t('nl.yield', { node: t('node.' + fab.node), y: pct(fab.yields.TW), m: pct(fab.yields.mcu) })],
@@ -677,7 +692,9 @@
       case 'equipment':
         h += '<p>' + t('i.equipment') + '</p>' + equipmentGallery();
         E.SITES.forEach((k) => { h += row(t('i.siteCap', { site: t('site.' + k) }), s.sites[k].adv > 0 ? cnt(s.sites[k].adv) + ' wf/Q' : t('ui.notBuilt')); });
-        h += row(t('i.cowosCap'), cnt(s.capacity.cowos)) + row(t('i.testCap'), cnt(s.capacity.testHours) + ' h');
+        E.MATURE_SITES.forEach((k) => { h += row(t('i.matureCap', { site: t('site.' + k) }), s.sites[k].mature > 0 ? cnt(s.sites[k].mature) + ' wf/Q' : t('ui.notBuilt')); });
+        h += row(t('i.cowosCap'), cnt(s.capacity.cowos)) + row(t('i.testCap'), cnt(s.capacity.testHours) + ' h' + (s.capacity.testHoursIN ? ' · ' + t('i.testIN', { n: cnt(s.capacity.testHoursIN) }) : ''));
+        if (s.sites.IN.mature > 0 || s.siteRamp.IN < C.sites.IN.rampD0) h += row(t('i.rampIN'), '×' + s.siteRamp.IN.toFixed(2), s.siteRamp.IN > 1.2 ? 'warn' : '');
         E.NODES.forEach((n) => { h += row(t('i.d0', { node: t('node.' + n) }), s.d0[n].toFixed(3)); });
         break;
       case 'fab': {
@@ -696,8 +713,15 @@
         const y = st.fab.yields.mcu;
         h += '<h4>' + t('prod.mcu') + ' · 28nm</h4>' + row(t('i.startsReq'), cnt(f.requested) + ' → ' + cnt(f.started), f.limitedBy ? 'bad' : '') +
           row(t('i.fabYield'), pct(y)) +
-          '<div class="formula">' + t('i.formula', { w: cnt(f.started), dpw: P.mcu.diesPerWafer, fy: pct(y), py: pct(s.pkgYield.mcu), n: cnt(Math.round(f.started * P.mcu.diesPerWafer * y * s.pkgYield.mcu)), q: s.quarter + 1 }) + '</div>' +
-          row(t('i.outputQ'), 'GPU ' + cnt(st.fab.out.gpu.good) + ' · MCU ' + cnt(st.fab.out.mcu.good));
+          '<div class="formula">' + t('i.formula', { w: cnt(f.started), dpw: P.mcu.diesPerWafer, fy: pct(y), py: pct(s.pkgYield.mcu), n: cnt(Math.round(f.started * P.mcu.diesPerWafer * y * s.pkgYield.mcu)), q: s.quarter + 1 }) + '</div>';
+        Object.keys(st.fab.mcuSites || {}).forEach((k) => {
+          const g = st.fab.mcuSites[k];
+          if (s.sites[k].mature <= 0 && g.requested === 0) return;
+          const yk = st.fab.yields['mcu' + k];
+          h += '<h4>' + t('prod.mcu') + ' · ' + t('site.' + k) + ' · 28nm</h4>' + row(t('i.startsReq'), cnt(g.requested) + ' → ' + cnt(g.started), g.limitedBy ? 'bad' : '') +
+            row(t('i.fabYield'), pct(yk), yk < y - 0.02 ? 'warn' : '') + '<div class="note small">' + t('perk.' + k) + '</div>';
+        });
+        h += row(t('i.outputQ'), 'GPU ' + cnt(st.fab.out.gpu.good) + ' · MCU ' + cnt(st.fab.out.mcu.good));
         break;
       }
       case 'packaging':
@@ -742,6 +766,7 @@
   const MATERIALS = ['wafer', 'resist', 'hbm'];
   const FIELD_ART = {
     euv: 'euv', duv: 'duv', cowos: 'cowos', tester: 'tester', fabKR: 'fabKR', fabUS: 'fabUS',
+    fabJP: 'fabJP', fabDE: 'fabDE', fabIN: 'fabIN', osatIN: 'osatIN',
     waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm',
     pkgTech: 'cowos', hbmStack: 'hbm'
   };
@@ -758,6 +783,8 @@
       case 'tester': return Math.round((state.capacity.testHours - I.testHours) / Q.tester.testHours);
       case 'fabKR': return Math.round(state.sites.KR.adv / Q.fabKR.adv);
       case 'fabUS': return Math.round(state.sites.US.adv / Q.fabUS.adv);
+      case 'fabJP': case 'fabDE': case 'fabIN': return Math.round(state.sites[Q[type].site].mature / Q[type].mature);
+      case 'osatIN': return Math.round(state.capacity.testHoursIN / Q.osatIN.testHours);
       default: return 0;
     }
   }
@@ -765,7 +792,7 @@
   function machineStat(type) {
     const pend = state.pendingInstalls.filter((i) => i.type === type);
     const pendN = pend.reduce((x, i) => x + i.qty, 0);
-    const base = type === 'fabKR' || type === 'fabUS' ? '' : t('g.base') + ' + ';
+    const base = ['euv', 'duv', 'cowos', 'tester'].indexOf(type) < 0 ? '' : t('g.base') + ' + ';
     return base + t('g.installed', { n: installedCount(type) }) +
       (pendN ? ' · <span class="warn">' + t('g.pending', { n: pendN, q: Math.min.apply(null, pend.map((i) => i.readyQuarter)) }) + '</span>' : '') +
       ' · ' + eqCost(type);

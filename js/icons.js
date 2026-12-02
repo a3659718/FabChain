@@ -92,7 +92,7 @@
     gpuNode: 'blueprint', gpuArch: 'chiplet', rdProject: 'chiplet', gpuBlueprints: 'blueprint', mcuBlueprints: 'blueprint',
     waferOrder: 'wafer', resistOrder: 'resist', hbmOrder: 'hbm', hbmGen: 'hbm',
     euv: 'euv', duv: 'duv', cowos: 'cowos', tester: 'tester', fabKR: 'fab', fabUS: 'fab',
-    gpuStartsTW: 'wafer', gpuStartsKR: 'wafer', gpuStartsUS: 'wafer', mcuStarts: 'wafer', dispatchEngineers: 'wrench',
+    gpuStartsTW: 'wafer', gpuStartsKR: 'wafer', gpuStartsUS: 'wafer', mcuStarts: 'wafer', mcuStartsJP: 'wafer', mcuStartsDE: 'wafer', mcuStartsIN: 'wafer', dispatchEngineers: 'wrench',
     pkgTech: 'cowos', hbmStack: 'hbm',
     testMode: 'tester', sampleCoverage: 'tester',
     leg_l1: 'ship', leg_l2: 'ship', leg_l3: 'plane', leg_l4: 'ship',
