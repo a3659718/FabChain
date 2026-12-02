@@ -86,7 +86,8 @@
         l1: { d: 'M 320 118 L 320 202' },
         eq: { d: 'M 200 250 L 230 250', hide: true },
         l2: { d: 'M 300 298 L 300 392' },
-        l4: { d: 'M 410 90 C 438 160 438 380 410 430', dx: -6 },
+        // no room for a label beside this edge route; its ship icons and the Materials node show the cargo
+        l4: { d: 'M 410 90 C 438 160 438 380 410 430', dx: -6, hide: true },
         pkg: { d: 'M 230 440 L 200 440', hide: true },
         l3: { d: 'M 110 488 L 110 572' }
       },
@@ -617,7 +618,7 @@
         const g = st.packaging.gpu;
         const mc = st.packaging.mcu;
         return {
-          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('pkgts.' + (st.packaging.tech || 'cowosS')) + ' · ' + t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? t('nl.crunch') : '' })],
+          lines: [t('nl.cowos', { l: cnt(g.load), c: cnt(g.capacity) }), t('pkgts.' + (st.packaging.tech || 'cowosS')) + ' · ' + t('nl.hbmLine', { h: cnt(st.packaging.hbmStock + g.processed), crunch: m.cowosFactor < 1 ? ' ⚠' : '' })],
           util: Math.max(g.load / Math.max(1, g.capacity), mc.load / Math.max(1, mc.capacity)),
           bottleneck: g.backlog > 0 || mc.backlog > 0
         };
@@ -694,6 +695,23 @@
     host.innerHTML = h;
   }
 
+  /** Sets a node line, shrinking its font (then its spacing) when it would run past the node's edge. */
+  function fitLine(el, text, room) {
+    el.textContent = text;
+    el.style.fontSize = '';
+    el.removeAttribute('textLength');
+    el.removeAttribute('lengthAdjust');
+    const w = el.getComputedTextLength ? el.getComputedTextLength() : 0;
+    if (!w || w <= room) return;
+    const base = parseFloat(getComputedStyle(el).fontSize) || 12;
+    const fs = Math.max(9.5, base * room / w);
+    el.style.fontSize = fs + 'px';
+    if (el.getComputedTextLength() > room) {
+      el.setAttribute('textLength', room);
+      el.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+  }
+
   function renderMap() {
     renderGauges();
     renderTransit();
@@ -701,8 +719,10 @@
     NODE_IDS.forEach((id) => {
       const g = $('#node-' + id);
       const v = nodeView(id);
-      $('.l1', g).textContent = v.lines[0];
-      $('.l2', g).textContent = v.lines[1];
+      // keep each line inside the node, clear of the stock gauge on the right edge
+      const room = NODE_W - 16 - (GAUGE_NODES.indexOf(id) >= 0 ? 18 : 8);
+      fitLine($('.l1', g), v.lines[0], room);
+      fitLine($('.l2', g), v.lines[1], room);
       const bar = $('.ubar', g);
       const utilText = $('.node-util', g);
       if (v.util == null) {
@@ -755,7 +775,10 @@
       tx.textContent = text;
       const w = Math.max(30, measure(text) + 16);
       $('rect', lbl).setAttribute('width', w);
-      lbl.setAttribute('transform', 'translate(' + (geo.mid.x - w / 2) + ',' + (geo.mid.y - 10) + ')');
+      // keep the label inside the map (routes along the edge would push it out)
+      const vbW = $('#map').viewBox.baseVal.width || 1100;
+      const lx = Math.min(Math.max(4, geo.mid.x - w / 2), vbW - w - 4);
+      lbl.setAttribute('transform', 'translate(' + lx + ',' + (geo.mid.y - 10) + ')');
       tx.setAttribute('x', w / 2);
 
       let count = flow > 0 ? Math.min(9, 2 + Math.round(Math.log10(flow + 1))) : 0;
